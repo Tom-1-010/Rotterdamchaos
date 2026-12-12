@@ -1,0 +1,245 @@
+<!DOCTYPE html>
+<html lang="nl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+
+
+<link href="https://fonts.googleapis.com/css2?family=Bebas+Neue&family=Rajdhani:wght@500;600;700&display=swap" rel="stylesheet">
+<style>
+  *{margin:0;padding:0;box-sizing:border-box}
+  html,body{width:100%;height:100%;overflow:hidden;background:#12041f;font-family:'Rajdhani',sans-serif;color:#fff;-webkit-user-select:none;user-select:none}
+  #game{position:fixed;inset:0}
+  #game canvas{display:block;filter:saturate(1.09) contrast(1.03)}
+  #vignette{position:fixed;inset:0;z-index:6;pointer-events:none;background:radial-gradient(ellipse at center,transparent 56%,rgba(16,3,28,.16) 82%,rgba(10,2,20,.42) 100%)}
+  /* ---------- TITLE ---------- */
+  #titleScreen{position:fixed;inset:0;z-index:50;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;padding-bottom:5vh;background:linear-gradient(to top,rgba(20,2,32,.88) 0%,rgba(20,2,32,.25) 45%,rgba(20,2,32,0) 70%);transition:opacity .6s}
+  #titleScreen.hidden{opacity:0;pointer-events:none}
+  .t-top{position:absolute;top:4vh;width:100%;text-align:center;letter-spacing:.55em;font-weight:700;color:#ffe9fb;text-shadow:0 0 18px #ff71ce;font-size:clamp(11px,1.6vw,16px)}
+  .game-title{font-family:'Bebas Neue',sans-serif;font-size:clamp(54px,11vw,150px);line-height:.9;text-align:center;background:linear-gradient(180deg,#fff6fd 0%,#ff9de2 32%,#ff2e88 55%,#ff9a3c 78%,#01cdfe 115%);-webkit-background-clip:text;background-clip:text;color:transparent;filter:drop-shadow(0 4px 0 #2b0a45) drop-shadow(0 0 26px rgba(255,46,136,.55));letter-spacing:.03em}
+  .game-title span{display:block;font-size:.42em;letter-spacing:.34em;background:linear-gradient(90deg,#01cdfe,#b967ff,#ff71ce);-webkit-background-clip:text;background-clip:text}
+  .t-sub{margin-top:1vh;font-size:clamp(13px,2vw,20px);font-weight:600;letter-spacing:.18em;color:#cfefff;text-shadow:0 0 12px #01cdfe;text-transform:uppercase}
+  .t-buttons{margin-top:3vh;display:flex;gap:16px;flex-wrap:wrap;justify-content:center}
+  .vbtn{font-family:'Bebas Neue',sans-serif;font-size:24px;letter-spacing:.14em;padding:10px 34px 6px;color:#fff;background:linear-gradient(90deg,#ff2e88,#ff71ce);border:2px solid #ffd7f2;transform:skewX(-8deg);cursor:pointer;box-shadow:0 0 22px rgba(255,46,136,.65),inset 0 -3px 0 rgba(0,0,0,.35);transition:transform .15s,box-shadow .15s}
+  .vbtn:hover{transform:skewX(-8deg) scale(1.07);box-shadow:0 0 34px rgba(255,46,136,.95)}
+  .vbtn.cyan{background:linear-gradient(90deg,#0090c8,#01cdfe);box-shadow:0 0 22px rgba(1,205,254,.6)}
+  .vbtn.ghost{background:rgba(20,4,36,.55);border-color:#8be9ff;color:#bdf3ff}
+  .t-controls{margin-top:2.6vh;display:flex;gap:10px 22px;flex-wrap:wrap;justify-content:center;font-size:14px;font-weight:600;color:#f3d9ff;text-shadow:0 1px 4px #000;max-width:900px;padding:0 16px;text-align:center}
+  .t-controls b{color:#ffe45e;font-weight:700}
+  .t-foot{margin-top:1.4vh;font-size:12px;letter-spacing:.3em;color:rgba(255,255,255,.55)}
+  /* ---------- HUD ---------- */
+  #hud{position:fixed;inset:0;z-index:20;pointer-events:none;opacity:0;transition:opacity .5s}
+  #hud.on{opacity:1}
+  #topRight{position:absolute;top:14px;right:18px;text-align:right}
+  #money{font-family:'Bebas Neue',sans-serif;font-size:40px;line-height:1;color:#7dff9a;text-shadow:2px 2px 0 #043315,0 0 14px rgba(60,255,130,.5);letter-spacing:.04em}
+  #clockRow{font-size:19px;font-weight:700;color:#fff;text-shadow:1px 1px 0 #000;letter-spacing:.08em}
+  #radioHud{font-size:14px;font-weight:700;color:#ff9de2;text-shadow:1px 1px 3px #000;letter-spacing:.12em}
+  #stars{font-size:30px;letter-spacing:4px;line-height:1.1;color:#ffd9d9;text-shadow:1px 1px 0 #000}
+  #stars .on{color:#ffe45e;text-shadow:0 0 10px #ffd23c,1px 1px 0 #000}
+  #stars.hiding{animation:blink .5s steps(2) infinite}
+  @keyframes blink{50%{opacity:.25}}
+  #objective{position:absolute;top:14px;left:50%;transform:translateX(-50%);max-width:min(620px,72vw);text-align:center;background:rgba(18,3,30,.55);border:1px solid rgba(255,113,206,.65);border-radius:4px;padding:7px 20px 5px;backdrop-filter:blur(3px)}
+  #objective .mname{font-family:'Bebas Neue',sans-serif;font-size:21px;letter-spacing:.16em;color:#ff9de2;line-height:1.05}
+  #objective .mdesc{font-size:16px;font-weight:600;color:#eaf7ff;line-height:1.2}
+  #missionTimer{font-family:'Bebas Neue',sans-serif;font-size:19px;color:#ffe45e;letter-spacing:.1em}
+  #minimapWrap{position:absolute;left:18px;bottom:18px;width:196px;height:196px;border-radius:50%;border:4px solid #1b1026;outline:2px solid #ff71ce;box-shadow:0 0 20px rgba(0,0,0,.6),0 0 14px rgba(255,113,206,.35);overflow:hidden;background:#2b6f6a}
+  #minimap{width:100%;height:100%}
+  #bars{position:absolute;right:22px;bottom:92px;width:220px}
+  .barRow{display:flex;align-items:center;gap:8px;margin-top:5px}
+  .barRow .blab{font-family:'Bebas Neue',sans-serif;font-size:15px;width:52px;text-align:right;letter-spacing:.08em;text-shadow:1px 1px 0 #000}
+  .bar{flex:1;height:13px;background:rgba(0,0,0,.55);border:1px solid rgba(255,255,255,.75);transform:skewX(-14deg)}
+  .bar>i{display:block;height:100%;transition:width .15s}
+  #healthFill{background:linear-gradient(90deg,#ff2e88,#ff71ce);width:100%}
+  #armorFill{background:linear-gradient(90deg,#0077ff,#01cdfe);width:0%}
+  #speedo{position:absolute;right:26px;bottom:20px;text-align:right;font-family:'Bebas Neue',sans-serif;color:#cfefff;text-shadow:2px 2px 0 #000;display:none}
+  #speedo .num{font-size:46px;line-height:.9}
+  #speedo .unit{font-size:15px;letter-spacing:.3em;color:#ff9de2}
+  #speedo.on{display:block}
+  #prompt{position:absolute;left:50%;bottom:21%;transform:translateX(-50%);background:rgba(10,2,20,.72);border:1px solid #ffe45e;color:#fff;font-weight:700;font-size:18px;padding:7px 20px;border-radius:3px;letter-spacing:.05em;display:none}
+  #prompt b{color:#ffe45e}
+  #subtitle{position:absolute;left:50%;bottom:9%;transform:translateX(-50%);max-width:760px;width:max-content;max-width:92vw;text-align:center;font-size:clamp(17px,2.4vw,24px);font-weight:700;color:#fff;text-shadow:2px 2px 0 #000,-1px -1px 0 #000;opacity:0;transition:opacity .25s}
+  #subtitle.show{opacity:1}
+  #subtitle .who{color:#ff9de2;font-family:'Bebas Neue',sans-serif;letter-spacing:.12em;margin-right:8px}
+  #toast{position:absolute;left:50%;top:32%;transform:translate(-50%,-50%) scale(.8);text-align:center;opacity:0;transition:all .25s;pointer-events:none}
+  #toast.show{opacity:1;transform:translate(-50%,-50%) scale(1)}
+  #toast .big{font-family:'Bebas Neue',sans-serif;font-size:clamp(38px,7vw,76px);letter-spacing:.14em;color:#ffe45e;text-shadow:3px 3px 0 #7a2b00,0 0 30px rgba(255,200,40,.6)}
+  #toast .small{font-family:'Bebas Neue',sans-serif;font-size:clamp(20px,3vw,34px);letter-spacing:.2em;color:#7dff9a;text-shadow:2px 2px 0 #043315}
+  #controlsHint{position:absolute;right:18px;bottom:150px;font-size:13px;font-weight:600;color:rgba(255,255,255,.75);text-shadow:1px 1px 2px #000;text-align:right;line-height:1.5;transition:opacity 1s}
+  #controlsHint b{color:#ffe45e}
+  #wastedText{position:fixed;left:50%;top:42%;transform:translate(-50%,-50%);z-index:40;font-family:'Bebas Neue',sans-serif;font-size:clamp(50px,11vw,130px);letter-spacing:.3em;color:#ff71ce;text-shadow:4px 4px 0 #2b0a45,0 0 40px rgba(255,46,136,.7);opacity:0;pointer-events:none;transition:opacity .5s;text-align:center;width:100%}
+  #wastedText.show{opacity:1}
+  #fade{position:fixed;inset:0;background:#000;z-index:35;opacity:0;pointer-events:none;transition:opacity .45s}
+  #fade.on{opacity:1}
+  #dmgVin{position:fixed;inset:0;z-index:15;pointer-events:none;background:radial-gradient(ellipse at center,transparent 52%,rgba(220,0,30,.55) 100%);opacity:0;transition:opacity .2s}
+  /* ---------- MODALS ---------- */
+  .modal{position:fixed;inset:0;z-index:60;display:none;align-items:center;justify-content:center;background:rgba(10,1,20,.72);backdrop-filter:blur(4px)}
+  .modal.on{display:flex}
+  .modal .card{background:linear-gradient(160deg,#2a0a44,#12041f);border:2px solid #ff71ce;box-shadow:0 0 40px rgba(255,46,136,.45);padding:28px 36px;max-width:min(640px,92vw);max-height:88vh;overflow:auto;text-align:center}
+  .modal h2{font-family:'Bebas Neue',sans-serif;font-size:42px;letter-spacing:.18em;color:#ff9de2;text-shadow:2px 2px 0 #000;margin-bottom:14px}
+  .modal table{margin:0 auto;text-align:left;font-size:16px;font-weight:600;color:#eaf7ff;line-height:1.85}
+  .modal table b{color:#ffe45e;font-family:'Bebas Neue',sans-serif;letter-spacing:.1em;margin-right:10px}
+  .modal .row{display:flex;gap:12px;justify-content:center;margin-top:20px;flex-wrap:wrap}
+  #bigMapModal{background:rgba(8,1,16,.85)}
+  #bigMapCanvas{max-width:92vw;max-height:74vh;border:3px solid #ff71ce;box-shadow:0 0 30px rgba(255,46,136,.5)}
+  .mapHint{margin-top:10px;font-weight:700;color:#cfefff;letter-spacing:.15em}
+  /* ---------- TOUCH ---------- */
+  #touchUI{position:fixed;inset:0;z-index:30;pointer-events:none;display:none}
+  body.touch #touchUI{display:block}
+  body.touch #minimapWrap{width:128px;height:128px;left:12px;bottom:auto;top:12px}
+  body.touch #controlsHint{display:none}
+  body.touch #objective{top:auto;bottom:196px}
+  #joyBase{position:absolute;left:26px;bottom:26px;width:124px;height:124px;border-radius:50%;background:rgba(255,255,255,.08);border:2px solid rgba(255,255,255,.4);pointer-events:auto;touch-action:none}
+  #joyNob{position:absolute;left:50%;top:50%;width:56px;height:56px;border-radius:50%;background:rgba(255,113,206,.55);border:2px solid #ffd7f2;transform:translate(-50%,-50%)}
+  .tbtn{position:absolute;width:66px;height:66px;border-radius:50%;background:rgba(20,4,36,.6);border:2px solid #8be9ff;color:#bdf3ff;font-family:'Bebas Neue',sans-serif;font-size:15px;letter-spacing:.06em;pointer-events:auto;touch-action:none}
+  .tbtn:active{background:rgba(255,46,136,.6)}
+  #btnAct{right:26px;bottom:120px}
+  #btnJump{right:104px;bottom:44px}
+  #btnRadio{right:26px;bottom:44px;width:54px;height:54px;font-size:19px}
+  @media (max-width:700px){
+    #minimapWrap{width:132px;height:132px}
+    #money{font-size:30px}
+    #bars{width:160px;bottom:74px}
+    #speedo .num{font-size:34px}
+  }
+  :root{--radar:clamp(112px,18vh,164px);--paper:#f8f4e9;--gold:#ffca71}
+  body{font-family:Arial,sans-serif}
+  #game canvas{filter:saturate(.77) contrast(1.05)}
+  #vignette{background:radial-gradient(ellipse,transparent 58%,#130e092e)}
+  #titleScreen{align-items:flex-start;justify-content:center;padding:0 7vw;background:linear-gradient(90deg,#0b1318ed,#10191eb0 30%,transparent 78%)}
+  .t-top{position:static;width:auto;text-align:left;color:var(--gold);letter-spacing:.23em;font:700 12px Arial;text-shadow:none;margin-bottom:20px}
+  .game-title,.game-title span{background:none;color:var(--paper);text-align:left;filter:none;font:400 clamp(40px,7.1vw,110px)/.98 Impact,'Arial Black',Arial;letter-spacing:.015em}
+  .game-title span{color:var(--gold);font-size:1.04em;font-style:italic;letter-spacing:.015em}
+  .t-sub,.t-foot,.t-controls,#controlsHint,.blab{display:none}
+  .t-sub{color:white;text-shadow:none;max-width:70vw}
+  .t-buttons{margin-top:6vh;gap:7px;flex-direction:column;width:min(280px,80vw)}
+  .vbtn,.vbtn.cyan,.vbtn.ghost{background:#121a1ed9;color:var(--paper);font:700 16px Arial;letter-spacing:0;border:1px solid #ffffff36;transform:none;padding:14px 20px;box-shadow:none;text-align:left;transition:background .15s}
+  #startBtn,.vbtn:hover,.vbtn:focus-visible{background:var(--gold);color:#171717;box-shadow:none;transform:none}
+  #startBtn:hover{background:#ffdf9a}
+  #startBtn:after{content:'→';float:right}
+  .modal,#bigMapModal{background:#071015ac}
+  .modal .card,#bigMapCanvas{border:1px solid #ffffff35;background:#172024;box-shadow:0 16px 70px #0005}
+  .modal h2,.modal table b,#missionTimer,#subtitle .who,#speedo .unit{font-family:Arial;color:var(--gold);letter-spacing:.03em}
+  #hud{text-shadow:0 1px 3px #000,0 1px 7px #000}
+  #topRight{display:grid;grid-template-columns:auto auto;align-items:baseline;gap:3px 10px;right:2vw;top:3vh}
+  #money{font:400 28px Impact,'Arial Black',Arial;color:#a6e688;letter-spacing:0;text-shadow:1px 2px 2px #101910,-1px -1px 1px #101910}
+  #clockRow{grid-area:1/1;font:700 15px Arial;letter-spacing:0}
+  #stars,#radioHud{grid-column:1/3;font-size:17px}
+  #radioHud{display:none;font-size:11px;color:white}
+  #hud:has(#speedo.on) #radioHud{display:block}
+  #objective{top:3vh;left:2vw;transform:none;text-align:left;width:min(345px,50vw);background:linear-gradient(90deg,#11181bd9,transparent);border:0;border-left:3px solid var(--gold);border-radius:0;padding:7px 15px;backdrop-filter:none}
+  #objective .mname{font:800 12px Arial;letter-spacing:.13em;color:var(--gold);margin-bottom:4px}
+  #objective .mdesc,#missionTimer{font:600 14px/1.35 Arial;color:white}
+  #minimapWrap{left:2vw;bottom:40px;width:var(--radar);height:var(--radar);border:3px solid #241f1c;outline:1px solid #d5cfbf;box-shadow:0 3px 13px #0007;background:#748c90}
+  #minimapWrap:after{position:absolute;content:'N';top:2%;left:50%;transform:translateX(-50%);font:bold 11px Arial}
+  #bars{left:2vw;width:var(--radar);bottom:19px}
+  .barRow{margin-top:2px}.bar{height:6px;transform:none;border:1px solid #131818}
+  #healthFill{background:#f8f5e8}#armorFill{background:#72b9ce}
+  #speedo{font-family:Impact,Arial;color:white}
+  #subtitle{bottom:4%;max-width:60vw;font:700 clamp(14px,1.45vw,20px)/1.35 Arial;text-shadow:1px 1px 2px black,-1px -1px 2px black,0 2px 5px black}
+  #toast .big,#toast .small,#wastedText{font-family:Impact,Arial;letter-spacing:.04em;color:var(--paper);text-shadow:1px 3px 6px black}
+  .tbtn,#joyNob{border-color:#ffffff8c;background:#13191bbb;color:white;font:700 12px Arial}
+  body.touch #minimapWrap{width:88px;height:88px}
+  body.touch #bars{top:103px;left:12px;width:88px;bottom:auto}
+  body.touch #objective{top:10px;left:110px;bottom:auto;width:calc(100vw - 245px)}
+  body.touch #subtitle{max-width:calc(100vw - 340px);bottom:6%}
+  @media(max-width:700px){
+    #money{font-size:20px}#clockRow{font-size:12px}
+    #objective .mdesc,#objective .mname{font-size:11px}
+    #objective{padding:5px 8px}#subtitle{max-width:52vw}
+    .modal .card{padding:16px}.modal .row{flex-wrap:wrap}
+  }
+  @media(max-width:530px){
+    body.touch #objective{left:112px;top:62px;width:calc(100vw - 118px)}
+    body.touch #subtitle{bottom:204px;max-width:91vw}
+    #speedo{bottom:200px}body:not(.touch) #subtitle{bottom:170px;max-width:88vw}
+  }
+</style>
+</head>
+<body>
+<div id="game"></div>
+<div id="dmgVin"></div>
+<div id="vignette"></div>
+
+<div id="titleScreen">
+  <div class="t-top">ZUID-HOLLAND &nbsp; / &nbsp; 1986</div>
+  <div class="game-title">MAASSLUIS<span>VICE</span></div>
+  <div class="t-sub">Een 3D open-wereld aan de Scheur</div>
+  <div class="t-buttons">
+    <button class="vbtn" id="startBtn">Nieuw spel</button>
+    <button class="vbtn cyan" id="continueBtn" style="display:none">Verder spelen</button>
+    <button class="vbtn ghost" id="howBtn">Besturing</button>
+  </div>
+  <div class="t-controls">
+    <span><b>WASD</b> lopen / rijden</span><span><b>Shift</b> sprinten</span><span><b>Spatie</b> springen / handrem</span>
+    <span><b>F</b> in- / uitstappen</span><span><b>Muis</b> camera</span><span><b>R</b> radio</span><span><b>M</b> kaart</span>
+  </div>
+  <div class="t-foot">HAVEN • KERK • KONINGSPLEIN • SCHEURBRUG • POLITIE ACHTER JE AAN</div>
+</div>
+
+<div id="hud">
+  <div id="objective"><div class="mname" id="mName">Welkom in Maassluis</div><div class="mdesc" id="mDesc"></div><div id="missionTimer"></div></div>
+  <div id="topRight">
+    <div id="money">$00000250</div>
+    <div id="clockRow"><span id="clock">18:42</span></div>
+    <div id="radioHud">MSK SYNTHWAVE 85.5</div>
+    <div id="stars"></div>
+  </div>
+  <div id="minimapWrap"><canvas id="minimap" width="392" height="392"></canvas></div>
+  <div id="bars">
+    <div class="barRow"><div class="blab">LEVEN</div><div class="bar"><i id="healthFill"></i></div></div>
+    <div class="barRow"><div class="blab">VEST</div><div class="bar"><i id="armorFill"></i></div></div>
+  </div>
+  <div id="speedo"><div class="num" id="speedNum">0</div><div class="unit">KM/U</div></div>
+  <div id="controlsHint"><b>F</b> voertuig &nbsp;<b>R</b> radio &nbsp;<b>M</b> kaart<br><b>LMB</b> mep uitdelen &nbsp;<b>H</b> toeter</div>
+  <div id="prompt"></div>
+  <div id="subtitle"></div>
+  <div id="toast"><div class="big" id="toastBig">MISSIE VOLTOOID</div><div class="small" id="toastSmall">+$500</div></div>
+</div>
+
+<div id="touchUI">
+  <div id="joyBase"><div id="joyNob"></div></div>
+  <button class="tbtn" id="btnAct">ACTIE</button>
+  <button class="tbtn" id="btnJump">SPRING</button>
+  <button class="tbtn" id="btnRadio">♪</button>
+</div>
+
+<div class="modal" id="howModal"><div class="card">
+  <h2>BESTURING</h2>
+  <table>
+    <tr><td><b>W A S D</b></td><td>lopen / rijden / zwemmen is er niet — pas op voor de Scheur</td></tr>
+    <tr><td><b>SHIFT</b></td><td>sprinten (te voet)</td></tr>
+    <tr><td><b>SPATIE</b></td><td>springen / handrem in auto</td></tr>
+    <tr><td><b>F</b></td><td>in- of uitstappen</td></tr>
+    <tr><td><b>MUIS</b></td><td>camera draaien (slepen) · scroll = zoom</td></tr>
+    <tr><td><b>LINKSMUIS</b></td><td>mep uitdelen als je te voet bent</td></tr>
+    <tr><td><b>H</b></td><td>toeteren</td></tr>
+    <tr><td><b>R</b></td><td>radiozender wisselen</td></tr>
+    <tr><td><b>M</b></td><td>grote kaart van Maassluis</td></tr>
+    <tr><td><b>ESC / P</b></td><td>pauze</td></tr>
+  </table>
+  <div class="row"><button class="vbtn" id="howClose">Sluiten</button></div>
+</div></div>
+
+<div class="modal" id="pauseModal"><div class="card">
+  <h2>PAUZE</h2>
+  <p style="font-weight:600;color:#cfefff">Maassluis wacht op je. De politie ook.</p>
+  <div class="row">
+    <button class="vbtn" id="resumeBtn">Verder</button>
+    <button class="vbtn cyan" id="saveBtn">Bewaar spel</button>
+    <button class="vbtn ghost" id="newGameBtn">Nieuw spel</button>
+  </div>
+</div></div>
+
+<div class="modal" id="bigMapModal">
+  <div style="text-align:center">
+    <canvas id="bigMapCanvas" width="860" height="860"></canvas>
+    <div class="mapHint">MAASSLUIS — DE SCHEUR &nbsp;•&nbsp; DRUK <b style="color:#ffe45e">M</b> OM TE SLUITEN</div>
+  </div>
+</div>
+
+<div id="wastedText">VERPLETTERD</div>
+<div id="fade"></div>
+
+<script type="module" src="/src/main.js"></script>
+</body>
+</html>

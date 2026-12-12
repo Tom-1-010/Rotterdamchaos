@@ -1,0 +1,24 @@
+Original prompt: De game UI is bagger, gebouwen niet realistische etc. Pas dat allemaal aan. Zie fotos als voorbeeld
+Winkelstraat, metselwerk, daglicht, camera en lokale kaart toegevoegd. Eerste Playwright-controle gestart.
+HUD, menus en speelmodel aangepast. Eerste beeld gecontroleerd. Klok, stoep, winkelglas, bomen en missie-indicator bijgewerkt.
+Start, lopen en sprinten, kaart, pauze en hervatten gecontroleerd. De speler haalt het pakket op bij het plein. Overlappende kaartlabels en titelletters gecorrigeerd.
+Chromium controle zonder consolefouten. Eerste bezorging voltooid, saldo 250 naar 500. Nog te testen op echte apparaten: mobiele bediening en framerate met hardwareversnelling.
+Aanvullende screenshot met continu renderen liep tegen de 30s-limiet van Playwright. De afzonderlijke test met vaste tijdstappen leverde beelden en een volledige eerste missie op.
+12 december 2026. Start en savepad gecontroleerd in apart Chromium-profiel. Autostart wist de save. Vite met Three 0.160.0 start via de gewone knop op (11.6,54), missie pickup. De oude camera zet de speler erg groot in beeld en de weg laat links veel ruimte open.
+
+## Loodsstraat, 12 december 2026
+
+Start met npm run dev. De gewone ingang is index.html via Vite. Druk op Nieuw spel of Doorgaan. De oorsprong van een Vite-server verschilt van een lokaal geopend bestand. Daardoor kan een oude save in een ander browserprofiel of op een andere poort staan. De sleutel maassluisViceSaveV1 en het formaat bleven gelijk. Autostart kiest nu een beschikbare save.
+
+De winkelstraat ligt tussen x 27 en 37, van z 7,5 tot 72,5. De speler begint op (32,61) en kijkt naar het noorden. De twee uitgangen sluiten aan op de bestaande dwarswegen. De verkeersgraaf bleef gelijk. De zes winkelende voetgangers volgen eigen routes tussen z 11 en 69. In 90 seconden simulatietijd geen overlap met vaste obstakels bij een gecontroleerde straal van 0,4 m.
+
+De console bleef schoon bij de oude en nieuwe start. De oude camera gaf een spelerhoogte van circa 32 procent. Bij 8,1 m en 60 graden is dat circa 18 procent. De beeldbestanden voor.png en na.png zijn 1600 bij 900. Van de genoemde afbeeldingen was alleen winkelstraat.png in de projectmap beschikbaar.
+
+Browsercontrole in een apart Chromium-profiel met vaste tijdstappen en vaste toevalsreeks. W gedurende zes seconden bracht de speler van z 61 naar 35,2. Zes seconden sprinten daarna eindigde op z -9,2. De oostgevel stopte de speler op x 36,31 en het noordelijke paaltje op z 9,63. M opende de kaart. F werkte in beide richtingen bij een geparkeerde auto. Nieuw spel vanuit pauze herstelde de start. De eerste bezorging lukte met loopinvoer vanaf de spawn via het Koningsplein. Na herladen en Doorgaan verscheen de tweede opdracht met saldo 500.
+
+Bij een kwartslag met de muis naast de oostgevel bedekte eerst een luifel het beeld. showAwnings verbergt nu de luifel die de zichtlijn kruist. De camera schuift bij de test in tot 0,31 m en veert terug tot 8,08 m. Het zicht is vlak aan de muur steil van boven.
+
+Productiebuild geslaagd met een waarschuwing voor de bundel van 640 kB (180 kB gzip). Autostart op de productiebuild behield een vooraf ingevulde V1-save met saldo 721, gezondheid 84, pantser 31 en missie-index 1. Er is geen persoonlijk profiel geopend.
+
+Prestatieproef op 1600 bij 900 in geïsoleerd Chromium met software-WebGL. Zelfde vaste seed, startknop, 500 ms simulatie en 14 stappen van 16 ms. Per stap is de tijd inclusief synchrone readPixels gemeten en renderer.info.render.calls uitgelezen. Mediaan voor 2832,5 ms en 2223 calls. Mediaan na 3574 ms en 1314 calls. De dichtere straat is in deze softwaretest trager ondanks minder calls. Nog te meten op een fysieke GPU en mobiel. De overige missies en een volledige dag-nachtcyclus zijn niet doorgespeeld.
+De aanvullende opname met continu renderen overschreed 30 seconden. Een herhaling met 720 bij 405 en vertraagde frames slaagde en onthulde een willekeurige kist. De plaatsing van kisten en pionnen sluit nu het straatvlak met marge uit. De uitsluiting is op een halve-meterrooster getest. Na twee verbindingsfouten van de tijdelijke Python-server slaagde de laatste productiecontrole via Vite preview.
