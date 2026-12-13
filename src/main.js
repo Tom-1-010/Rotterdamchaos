@@ -1,4 +1,17 @@
-import {resetFollow,followDistance} from './game/follow-camera.js';
+import * as THREE from 'three';
+import {angleDiff,angleLerp,choice,clamp,dist2d,lerp,rand,randInt,smoothstep} from './engine/math.js';
+import {$,pad} from './engine/dom.js';
+import {AudioSys} from './systems/audio.js';
+import {amb,camera,container,glowSprite,headSpot,hemi,moonSprite,renderer,scene,skyDome,skyMat,sunLight,sunSprite} from './engine/stage.js';
+import {canvasTex,speckle,darkMat,signTexture,textPlane} from './assets/textures.js';
+import {addCollider,removeCollider,collideAABBs,colliders,rectsOverlap} from './engine/collision.js';
+import {createWorld} from './world/loader.js';
+import {WorldRuntime} from './world/runtime.js';
+import {registerEmc,updateEmc,setEmcNight} from './world/emc.js';
+import {MaterialLibrary} from './assets/materials.js';
+import {PerformanceController,detectProfile,PROFILES} from './engine/performance.js';
+import {cranes,dynamicProps,flags,lampPools,peds,pickups,ships,vehicles} from './entities/registry.js';
+import {resetFollow,followDistance} from './engine/follow-camera.js';
 import {createInventory} from './game/inventory.js';
 import {mountWheel} from './game/wheel.js';
 import {RW,loadRealWorld,updateRealWorld,preloadAround} from './world/realworld.js';
@@ -18,285 +31,17 @@ function pushFromTrams(pos,r){
   }
   return hit;
 }
-import {PEOPLE,loadPeople,makeRealPerson,updatePerson,playGesture} from './game/people.js';
+import {PEOPLE,loadPeople,makeRealPerson,updatePerson,playGesture} from './entities/people.js';
 import {makeVehicleModel,SPECS as VSPECS,TYPE_NAMES,randomTrafficType,randomParkedType,randomPaint,prewarmVehicles} from './game/vehicles.js';
-import * as THREE from 'three';
 import {mergeGeometries} from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 
-/* ================= UTILS ================= */
-const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
-const lerp=(a,b,t)=>a+(b-a)*t;
-const rand=(a=1,b)=> b===undefined ? Math.random()*a : a+Math.random()*(b-a);
-const randInt=(a,b)=>Math.floor(rand(a,b+1));
-const choice=arr=>arr[Math.floor(Math.random()*arr.length)];
-const dist2d=(ax,az,bx,bz)=>Math.hypot(ax-bx,az-bz);
-function angleDiff(a,b){let d=(b-a)%(Math.PI*2);if(d>Math.PI)d-=Math.PI*2;if(d<-Math.PI)d+=Math.PI*2;return d;}
-function angleLerp(a,b,t){return a+angleDiff(a,b)*clamp(t,0,1);}
-function smoothstep(a,b,x){const t=clamp((x-a)/(b-a),0,1);return t*t*(3-2*t);}
-const $=id=>document.getElementById(id);
-const pad=(n,l=2)=>String(Math.floor(Math.abs(n))).padStart(l,'0');
-
-/* ================= AUDIO (alles gesynthetiseerd) ================= */
-const AudioSys={
-  ctx:null,master:null,musicGain:null,noiseBuf:null,engineOsc:null,engineGain:null,engineFilter:null,
-  sirenOsc:null,sirenGain:null,radio:1,step:0,nextTime:0,timer:null,
-  stations:[
-    {name:'RADIO UIT',tempo:104},
-    {name:'MSK SYNTHWAVE 85.5',tempo:102,roots:[110,87.31,98,130.81],wave:'sawtooth',bass:'square',kick:true},
-    {name:'HAVEN FM 99.5',tempo:112,roots:[130.81,98,110,87.31],wave:'triangle',bass:'square',kick:true,funk:true}
-  ],
-  init(){
-    if(this.ctx) return;
-    try{
-      this.ctx=new (window.AudioContext||window.webkitAudioContext)();
-      this.master=this.ctx.createGain();this.master.gain.value=.55;this.master.connect(this.ctx.destination);
-      this.musicGain=this.ctx.createGain();this.musicGain.gain.value=.5;this.musicGain.connect(this.master);
-      const len=this.ctx.sampleRate*1.2;this.noiseBuf=this.ctx.createBuffer(1,len,this.ctx.sampleRate);
-      const d=this.noiseBuf.getChannelData(0);for(let i=0;i<len;i++)d[i]=Math.random()*2-1;
-      // motor
-      this.engineOsc=this.ctx.createOscillator();this.engineOsc.type='sawtooth';this.engineOsc.frequency.value=55;
-      this.engineFilter=this.ctx.createBiquadFilter();this.engineFilter.type='lowpass';this.engineFilter.frequency.value=320;
-      this.engineGain=this.ctx.createGain();this.engineGain.gain.value=0;
-      this.engineOsc.connect(this.engineFilter).connect(this.engineGain).connect(this.master);this.engineOsc.start();
-      // sirene
-      this.sirenOsc=this.ctx.createOscillator();this.sirenOsc.type='triangle';this.sirenOsc.frequency.value=800;
-      this.sirenGain=this.ctx.createGain();this.sirenGain.gain.value=0;
-      this.sirenOsc.connect(this.sirenGain).connect(this.master);this.sirenOsc.start();
-      this.nextTime=this.ctx.currentTime+.1;
-      this.timer=setInterval(()=>this.schedule(),80);
-    }catch(e){console.warn('Audio niet beschikbaar',e);}
-  },
-  resume(){ if(this.ctx&&this.ctx.state==='suspended')this.ctx.resume(); },
-  freq(root,semi){return root*Math.pow(2,semi/12);},
-  schedule(){
-    if(!this.ctx)return;
-    const st=this.stations[this.radio];
-    if(this.radio===0||!st.roots){this.nextTime=Math.max(this.nextTime,this.ctx.currentTime+.05);return;}
-    const spb=60/st.tempo/4; // 16de noot
-    // na een lange pauze/tabswitch niet honderden noten in één keer inplannen (vastloper)
-    if(this.nextTime<this.ctx.currentTime-.25)this.nextTime=this.ctx.currentTime+.05;
-    let guard=0;
-    while(this.nextTime<this.ctx.currentTime+.18&&guard++<24){
-      this.playStep(this.step,this.nextTime,st,spb);
-      this.step=(this.step+1)%64;this.nextTime+=spb;
-    }
-  },
-  playStep(step,t,st,spb){
-    const bar=Math.floor(step/16),s16=step%16,root=st.roots[bar%st.roots.length];
-    const ctx=this.ctx,out=this.musicGain;
-    // kick
-    if(st.kick&&(s16%4===0)){
-      const o=ctx.createOscillator(),g=ctx.createGain();o.type='sine';
-      o.frequency.setValueAtTime(130,t);o.frequency.exponentialRampToValueAtTime(38,t+.11);
-      g.gain.setValueAtTime(.8,t);g.gain.exponentialRampToValueAtTime(.001,t+.13);
-      o.connect(g).connect(out);o.start(t);o.stop(t+.14);
-    }
-    // hat
-    if(s16%4===2){
-      const src=ctx.createBufferSource();src.buffer=this.noiseBuf;
-      const f=ctx.createBiquadFilter();f.type='highpass';f.frequency.value=6500;
-      const g=ctx.createGain();g.gain.setValueAtTime(.14,t);g.gain.exponentialRampToValueAtTime(.001,t+.05);
-      src.connect(f).connect(g).connect(out);src.start(t);src.stop(t+.06);
-    }
-    // bas (8sten)
-    if(s16%2===0){
-      const pat=[0,0,12,0,0,7,0,10];const semi=pat[Math.floor(s16/2)%8];
-      const o=ctx.createOscillator(),g=ctx.createGain(),f=ctx.createBiquadFilter();
-      o.type=st.bass;o.frequency.value=this.freq(root,semi);
-      f.type='lowpass';f.frequency.value=st.funk?900:520;
-      g.gain.setValueAtTime(.26,t);g.gain.exponentialRampToValueAtTime(.01,t+spb*1.8);
-      o.connect(f).connect(g).connect(g);g.connect(out);o.start(t);o.stop(t+spb*2);
-    }
-    // pad aan het begin van de maat
-    if(s16===0){
-      const chord=[0,3,7,12];
-      chord.forEach(semi=>{
-        const o=ctx.createOscillator(),g=ctx.createGain(),f=ctx.createBiquadFilter();
-        o.type=st.wave;o.frequency.value=this.freq(root*2,semi);o.detune.value=rand(-6,6);
-        f.type='lowpass';f.frequency.value=st.funk?1600:1100;
-        const dur=spb*16;
-        g.gain.setValueAtTime(0.0001,t);g.gain.exponentialRampToValueAtTime(.055,t+.4);
-        g.gain.setValueAtTime(.055,t+dur-.4);g.gain.exponentialRampToValueAtTime(.0001,t+dur);
-        o.connect(f).connect(g);g.connect(out);o.start(t);o.stop(t+dur+.05);
-      });
-    }
-    // sparkle-melodie op 16den
-    const scale=[0,3,5,7,10,12,15];
-    if(s16%2===1&&Math.random()<.55){
-      const semi=choice(scale)+12;
-      const o=ctx.createOscillator(),g=ctx.createGain();
-      o.type=st.funk?'square':'sawtooth';o.frequency.value=this.freq(root*2,semi);
-      const f=ctx.createBiquadFilter();f.type='lowpass';f.frequency.value=2400;
-      g.gain.setValueAtTime(.06,t);g.gain.exponentialRampToValueAtTime(.001,t+.22);
-      o.connect(f).connect(g);g.connect(out);o.start(t);o.stop(t+.25);
-    }
-  },
-  beep(freq,dur=.12,type='square',vol=.15){
-    if(!this.ctx)return;const t=this.ctx.currentTime;
-    const o=this.ctx.createOscillator(),g=this.ctx.createGain();o.type=type;o.frequency.value=freq;
-    g.gain.setValueAtTime(vol,t);g.gain.exponentialRampToValueAtTime(.001,t+dur);
-    o.connect(g).connect(this.master);o.start(t);o.stop(t+dur+.02);
-  },
-  noiseHit(dur=.18,vol=.3,freq=1200){
-    if(!this.ctx)return;const t=this.ctx.currentTime;
-    const s=this.ctx.createBufferSource();s.buffer=this.noiseBuf;s.loop=true;
-    const f=this.ctx.createBiquadFilter();f.type='lowpass';f.frequency.value=freq;
-    const g=this.ctx.createGain();g.gain.setValueAtTime(vol,t);g.gain.exponentialRampToValueAtTime(.001,t+dur);
-    s.connect(f).connect(g).connect(this.master);s.start(t);s.stop(t+dur+.02);
-  },
-  cash(){this.beep(880,.09,'square',.12);setTimeout(()=>this.beep(1320,.16,'square',.12),70);},
-  pickup(){this.beep(660,.1,'triangle',.2);setTimeout(()=>this.beep(990,.18,'triangle',.2),80);},
-  punch(){this.noiseHit(.09,.35,700);},
-  crash(intensity=1){this.noiseHit(.25,.4*intensity,900);this.beep(70,.2,'sine',.3*intensity);},
-  door(){this.noiseHit(.07,.25,500);this.beep(160,.08,'sine',.2);},
-  horn(){this.beep(370,.32,'sawtooth',.12);this.beep(440,.32,'sawtooth',.12);},
-  missionDone(){[523,659,784,1046].forEach((f,i)=>setTimeout(()=>this.beep(f,.22,'square',.13),i*110));},
-  missionFail(){[392,330,262,196].forEach((f,i)=>setTimeout(()=>this.beep(f,.25,'sawtooth',.1),i*130));},
-  explosion(){this.noiseHit(.8,.7,420);this.beep(48,.7,'sine',.6);},
-  trainHorn(){if(!this.ctx)return;const t=this.ctx.currentTime;[311,370].forEach(f=>{const o=this.ctx.createOscillator(),g=this.ctx.createGain();o.type='sawtooth';o.frequency.value=f;g.gain.setValueAtTime(.0001,t);g.gain.exponentialRampToValueAtTime(.09,t+.15);g.gain.setValueAtTime(.09,t+1.1);g.gain.exponentialRampToValueAtTime(.0001,t+1.5);o.connect(g).connect(this.master);o.start(t);o.stop(t+1.6);});},
-  setEngine(speed,maxSpeed,active){
-    if(!this.ctx||!this.engineGain)return;
-    const target=active? .05+Math.abs(speed)/Math.max(1,maxSpeed)*.09 : 0;
-    this.engineGain.gain.setTargetAtTime(target,this.ctx.currentTime,.08);
-    this.engineOsc.frequency.setTargetAtTime(48+Math.abs(speed)*3.4,this.ctx.currentTime,.06);
-    this.engineFilter.frequency.setTargetAtTime(240+Math.abs(speed)*9,this.ctx.currentTime,.1);
-  },
-  setSiren(vol){
-    if(!this.ctx||!this.sirenGain)return;
-    this.sirenGain.gain.setTargetAtTime(clamp(vol,0,.16),this.ctx.currentTime,.15);
-    this.sirenOsc.frequency.setTargetAtTime(700+Math.sin(performance.now()*.006)*180,this.ctx.currentTime,.05);
-  },
-  cycleRadio(){
-    this.radio=(this.radio+1)%this.stations.length;
-    this.step=0;if(this.ctx)this.nextTime=this.ctx.currentTime+.06;
-    return this.stations[this.radio].name;
-  }
-};
-
-/* ================= RENDERER / SCENE ================= */
-const container=$('game');
-const renderer=new THREE.WebGLRenderer({antialias:true,powerPreference:'high-performance'});
-renderer.setPixelRatio(Math.min(devicePixelRatio,innerWidth<820?1.5:2));
-renderer.setSize(innerWidth,innerHeight);
-renderer.shadowMap.enabled=true;
-renderer.shadowMap.type=THREE.PCFSoftShadowMap;
-renderer.outputColorSpace=THREE.SRGBColorSpace;
-renderer.toneMapping=THREE.ACESFilmicToneMapping;
-renderer.toneMappingExposure=1.0;
-container.appendChild(renderer.domElement);
-
-const scene=new THREE.Scene();
-// Atmosferische nevel; kleur en afstand volgen de dagcyclus (HDRI-lucht + PMREM-omgeving komen uit realworld.js)
-scene.fog=new THREE.Fog(0xc4d0da,220,2400);
-const camera=new THREE.PerspectiveCamera(60,innerWidth/innerHeight,.25,5200);
-camera.position.set(-300,60,-300);
-
-const hemi=new THREE.HemisphereLight(0xdfe8f2,0x8a8478,.35);scene.add(hemi);
-const sunLight=new THREE.DirectionalLight(0xfff1de,2.6);
-sunLight.castShadow=true;
-const SHADOW_R=innerWidth<820?70:105;
-sunLight.shadow.mapSize.set(innerWidth<820?2048:4096,innerWidth<820?2048:4096);
-sunLight.shadow.camera.left=-SHADOW_R;sunLight.shadow.camera.right=SHADOW_R;
-sunLight.shadow.camera.top=SHADOW_R;sunLight.shadow.camera.bottom=-SHADOW_R;
-sunLight.shadow.camera.near=20;sunLight.shadow.camera.far=1100;
-sunLight.shadow.bias=-0.0002;
-sunLight.shadow.normalBias=.05;
-sunLight.shadow.radius=3;
-scene.add(sunLight);scene.add(sunLight.target);
-const amb=new THREE.AmbientLight(0xfff4df,.05);scene.add(amb);
-// Eén gedeelde koplamp-spot voor de spelerwagen (een SpotLight per voertuig = 60+ lampen:
-// elke pixel rekent dan 60+ lampen door en spawnen/despawnen triggert shader-hercompilatie = vastloper)
-const headSpot=new THREE.SpotLight(0xffe9b8,0,55,.62,.55,1.2);
-scene.add(headSpot);scene.add(headSpot.target);
-
-// Hemelkoepel met de HDRI-foto (Poly Haven, CC0), getint voor ochtend/avond/nacht
-const skyMat=new THREE.ShaderMaterial({
-  side:THREE.BackSide,depthWrite:false,fog:false,
-  uniforms:{map:{value:null},tint:{value:new THREE.Color(1,1,1)},night:{value:0},nightTop:{value:new THREE.Color(0x070b18)},nightHor:{value:new THREE.Color(0x1b2640)},
-    rot:{value:0},sunDir:{value:new THREE.Vector3(0,1,0)},sunCol:{value:new THREE.Color(0xffffff)},haze:{value:new THREE.Color(0xc4d0da)}},
-  vertexShader:'varying vec3 vW;void main(){vW=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);gl_Position.z=gl_Position.w*.99999;}',
-  fragmentShader:`uniform sampler2D map;uniform vec3 tint;uniform float night;uniform vec3 nightTop;uniform vec3 nightHor;uniform float rot;uniform vec3 sunDir;uniform vec3 sunCol;uniform vec3 haze;varying vec3 vW;
-  void main(){vec3 d=normalize(vW);float a=atan(d.z,d.x)+rot;vec2 uv=vec2(fract(a/6.2831853+.5),clamp(asin(clamp(d.y,-1.,1.))/3.14159265+.5,.002,.998));
-  vec3 c=texture2D(map,uv).rgb*tint;
-  float hz=1.-smoothstep(0.,.18,abs(d.y));c=mix(c,haze,hz*.55);
-  if(d.y<0.)c=mix(c,haze*.9,smoothstep(0.,-.08,d.y));
-  float sd=max(dot(d,normalize(sunDir)),0.);c+=sunCol*(pow(sd,900.)*6.+pow(sd,24.)*.12);
-  vec3 nc=mix(nightHor,nightTop,pow(max(d.y,0.),.5));c=mix(c,nc,night);
-  float n=fract(sin(dot(gl_FragCoord.xy,vec2(12.9898,78.233)))*43758.5453);
-  gl_FragColor=vec4(pow(c,vec3(1./2.2))+(n-.5)/255.,1.);}`
-});
-skyMat.toneMapped=false;
-const skyDome=new THREE.Mesh(new THREE.SphereGeometry(4000,48,24),skyMat);skyDome.frustumCulled=false;skyDome.renderOrder=-1;scene.add(skyDome);
-
-// sterren
-{
-  const n=700,pos=new Float32Array(n*3);
-  for(let i=0;i<n;i++){
-    const th=rand(Math.PI*2),ph=Math.acos(rand(.02,1)),r=1500;
-    pos[i*3]=r*Math.sin(ph)*Math.cos(th);pos[i*3+1]=r*Math.cos(ph);pos[i*3+2]=r*Math.sin(ph)*Math.sin(th);
-  }
-  const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.BufferAttribute(pos,3));
-  var starMat=new THREE.PointsMaterial({color:0xffffff,size:2.2,sizeAttenuation:false,transparent:true,opacity:0,fog:false});
-  const stars=new THREE.Points(g,starMat);stars.name='stars';skyDome.add(stars);scene.userData.starMat=starMat;
-}
-// zon- en maan-sprite
-function glowSprite(color,inner='rgba(255,255,255,1)'){
-  const c=document.createElement('canvas');c.width=c.height=128;const x=c.getContext('2d');
-  const g=x.createRadialGradient(64,64,2,64,64,62);
-  g.addColorStop(0,inner);g.addColorStop(.25,color);g.addColorStop(1,'rgba(0,0,0,0)');
-  x.fillStyle=g;x.fillRect(0,0,128,128);
-  const t=new THREE.CanvasTexture(c);
-  const m=new THREE.SpriteMaterial({map:t,transparent:true,depthWrite:false,fog:false});
-  return new THREE.Sprite(m);
-}
-const sunSprite=glowSprite('rgba(255,170,60,.9)');sunSprite.scale.set(340,340,1);scene.add(sunSprite);
-const moonSprite=glowSprite('rgba(190,210,255,.85)','rgba(255,255,255,1)');moonSprite.scale.set(130,130,1);scene.add(moonSprite);
-
-/* ================= TEXTUREN ================= */
-function canvasTex(w,h,draw,repX=1,repY=1){
-  const c=document.createElement('canvas');c.width=w;c.height=h;
-  draw(c.getContext('2d'),w,h);
-  const t=new THREE.CanvasTexture(c);
-  t.wrapS=t.wrapT=THREE.RepeatWrapping;t.repeat.set(repX,repY);
-  t.colorSpace=THREE.SRGBColorSpace;t.anisotropy=Math.min(8,renderer.capabilities.getMaxAnisotropy());
-  return t;
-}
-function speckle(x,w,h,n,colors,s=2){
-  for(let i=0;i<n;i++){x.fillStyle=choice(colors);x.globalAlpha=rand(.05,.3);x.fillRect(rand(w),rand(h),rand(1,s+1),rand(1,s+1));}
-  x.globalAlpha=1;
-}
-const darkMat=new THREE.MeshStandardMaterial({color:0x22242e,roughness:.9,envMapIntensity:.3});
-
-function signTexture(text,{w=512,h=128,bg='#ff2e88',fg='#ffffff',sub=null,subColor='#ffe45e'}={}){
-  return canvasTex(w,h,(x)=>{
-    x.fillStyle=bg;x.fillRect(0,0,w,h);
-    x.strokeStyle='rgba(255,255,255,.85)';x.lineWidth=6;x.strokeRect(8,8,w-16,h-16);
-    x.fillStyle=fg;x.textAlign='center';x.textBaseline='middle';
-    x.font=`900 ${sub?h*.36:h*.44}px Arial, sans-serif`;
-    x.shadowColor='rgba(0,0,0,.5)';x.shadowBlur=6;x.shadowOffsetY=3;
-    x.fillText(text,w/2,sub?h*.36:h*.52);
-    if(sub){x.font=`700 ${h*.2}px Arial`;x.fillStyle=subColor;x.fillText(sub,w/2,h*.74);}
-  });
-}
-function textPlane(text,w,h,opts){
-  const m=new THREE.Mesh(new THREE.PlaneGeometry(w,h),new THREE.MeshBasicMaterial({map:signTexture(text,opts),transparent:false}));
-  return m;
-}
 /* ================= ECHTE WERELD (3D Rotterdam + BGT + NWB) ================= */
 // Coördinaten: meters, +x oost, +z zuid, y = NAP. Zie src/world/realworld.js en tools/worldgen.
 const WORLD={min:-1600,max:1100,zMax:900,zMin:-1850};
 let MAPV={x0:-1600,z0:-1850,span:2750};
-const colliders=[];           // {x1,x2,z1,z2} — losse procedurele obstakels
+const SPAWN={x:0,z:0,yaw:0};   // alleen dev-wereld: districts.json spawn
 const nodes=new Map();        // "x,z" -> {x,z,y,lane,neighbors:[key],name}
 const nodeList=[];
-const dynamicProps=[];
-const vehicles=[];
-const peds=[];
-const pickups=[];
-const lampPools=[];
-const cranes=[];
-const ships=[];
-const flags=[];
 let train=null,lighthouseHead=null;
 
 function nodeKey(x,z){return x+','+z;}
@@ -306,10 +51,6 @@ function inWater(x,z,y){return RW.ready?RW.water(x,z,y):false;}
 function groundHeight(x,z,y){return RW.ready?RW.height(x,z,y):0;}
 function isBridgeX(){return false;}
 function bridgeHeightAt(){return 0;}
-function addCollider(x1,z1,x2,z2,low=false){
-  const c={x1:Math.min(x1,x2),x2:Math.max(x1,x2),z1:Math.min(z1,z2),z2:Math.max(z1,z2),low};
-  colliders.push(c);return c;
-}
 function clampToWorld(pos,pad=4){
   pos.x=clamp(pos.x,WORLD.min+pad,WORLD.max-pad);pos.z=clamp(pos.z,WORLD.zMin+pad,WORLD.zMax-pad);
 }
@@ -425,33 +166,15 @@ function resolveLocations(){
 const P=k=>[LOC[k].x,LOC[k].z];
 function roadPt(lat,lon,hint){const n=snapNode(lat,lon,hint);return {x:n.x,z:n.z};}
 
-/* ================= COLLISIE-HELPERS ================= */
-// pandcontouren (RW) + losse obstakels (AABB)
-function collideCircle(pos,r){
-  let hit=RW.ready?RW.collideCircle(pos,r):false;
-  for(const c of colliders){
-    if(pos.x<c.x1-r||pos.x>c.x2+r||pos.z<c.z1-r||pos.z>c.z2+r)continue;
-    const cx=clamp(pos.x,c.x1,c.x2),cz=clamp(pos.z,c.z1,c.z2);
-    const dx=pos.x-cx,dz=pos.z-cz,d2=dx*dx+dz*dz;
-    if(d2<r*r){
-      hit=true;
-      if(d2<1e-6){
-        const left=pos.x-c.x1,right=c.x2-pos.x,top=pos.z-c.z1,bot=c.z2-pos.z;
-        const m=Math.min(left,right,top,bot);
-        if(m===left)pos.x=c.x1-r;else if(m===right)pos.x=c.x2+r;else if(m===top)pos.z=c.z1-r;else pos.z=c.z2+r;
-      }else{
-        const d=Math.sqrt(d2),push=(r-d)/d;
-        pos.x+=dx*push;pos.z+=dz*push;
-      }
-    }
-  }
-  return hit;
-}
-function rectsOverlap(a,b){return a.x1<b.x2&&a.x2>b.x1&&a.z1<b.z2&&a.z2>b.z1;}
-
 function box(w,h,d,mat,x,y,z,parent=scene,shadow=true){
   const m=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),mat);
   m.position.set(x,y,z);m.castShadow=shadow;m.receiveShadow=true;parent.add(m);return m;
+}
+
+function collideCircle(pos,r){
+  let hit=RW.ready?RW.collideCircle(pos,r):false;
+  if(collideAABBs(pos,r))hit=true;
+  return hit;
 }
 
 /* ================= PERSONEN-MODEL ================= */
@@ -830,7 +553,7 @@ function createPlayer(){
   contact.rotation.x=-Math.PI/2;contact.position.y=.035;ch.group.add(contact);ch.contact=contact;
 
   player.ch=ch;player.group=ch.group;
-  const st=LOC.start;
+  const st=LOC.start||{x:SPAWN.x,y:0,z:SPAWN.z,yaw:SPAWN.yaw};
   player.yaw=st.startYaw??st.yaw;
   player.baseY=st.y;
   player.group.position.set(st.x,st.y+.116,st.z);
@@ -1422,7 +1145,9 @@ function updateProps(dt){
 const keys={};
 const joy={x:0,y:0,active:false};
 let touchJumpQueued=false;
+const INPUT={enabled:true};   // false tijdens editor-modus (src/editor)
 addEventListener('keydown',e=>{
+  if(!INPUT.enabled)return;
   if(['ArrowUp','ArrowDown','ArrowLeft','ArrowRight','Space'].includes(e.code))e.preventDefault();
   keys[e.code]=true;
   if(!G.started||G.paused&&e.code!=='Escape'&&e.code!=='KeyP')return;
@@ -1468,10 +1193,12 @@ const wheel=mountWheel(inventory,()=>G.started&&!G.dead&&!G.paused&&!G.mapOpen,(
   for(const key in keys)keys[key]=false;
 });
 renderer.domElement.addEventListener('pointerdown',e=>{
+  if(!INPUT.enabled)return;
   camDrag={x:e.clientX,y:e.clientY,moved:0,t:performance.now(),id:e.pointerId};
   renderer.domElement.setPointerCapture(e.pointerId);
 });
 renderer.domElement.addEventListener('pointermove',e=>{
+  if(!INPUT.enabled)return;
   if(!camDrag||e.pointerId!==camDrag.id)return;
   const dx=e.clientX-camDrag.x,dy=e.clientY-camDrag.y;
   camDrag.x=e.clientX;camDrag.y=e.clientY;
@@ -1488,6 +1215,7 @@ renderer.domElement.addEventListener('pointerup',e=>{
 });
 renderer.domElement.addEventListener('pointercancel',()=>{camDrag=null;});
 renderer.domElement.addEventListener('wheel',e=>{
+  if(!INPUT.enabled)return;
   CAM.targetDist=clamp(CAM.targetDist+Math.sign(e.deltaY)*.8,2.6,14);
 },{passive:true});
 addEventListener('resize',()=>{
@@ -1525,7 +1253,35 @@ if('ontouchstart' in window||navigator.maxTouchPoints>0)document.body.classList.
   bindBtn('btnJump',press=>{touchJumpQueued=press;if(press)player.jumpQueued=true;});
   bindBtn('btnRadio',press=>{if(press)cycleRadioStation();});
 }
+/* ---- Performance Engine (src/engine/performance.js) ----
+   ?gfx=low|medium|high|ultra forceert een profiel; ?adaptive=0 schakelt de automatische regeling uit (reproduceerbare tests). */
+const IS_DEV_WORLD=!!new URLSearchParams(location.search).get('world')&&new URLSearchParams(location.search).get('world')!=='legacy';
+const BASE_PIXEL_RATIO=Math.min(devicePixelRatio,innerWidth<820?1.5:2);
+const PERF={viewScale:1,pedLimit:99,dynamicRes:1};
+const gfxParam=new URLSearchParams(location.search).get('gfx');
+const perf=new PerformanceController({
+  profile:PROFILES[gfxParam]?gfxParam:detectProfile({mobile:matchMedia('(pointer:coarse)').matches||innerWidth<820,cores:navigator.hardwareConcurrency||4,memoryGB:navigator.deviceMemory||4,width:innerWidth,
+    gpu:(()=>{try{const e=renderer.getContext().getExtension('WEBGL_debug_renderer_info');return e?renderer.getContext().getParameter(e.UNMASKED_RENDERER_WEBGL):'';}catch{return '';}})()}),
+  targetFps:(matchMedia('(pointer:coarse)').matches||innerWidth<820)?30:60,
+  onChange:applyPerf
+});
+function applyPerf(s){
+  const pr=Math.max(.5,Math.min(BASE_PIXEL_RATIO,s.pixelRatioMax)*s.resolutionScale);
+  if(Math.abs(renderer.getPixelRatio()-pr)>.01){renderer.setPixelRatio(pr);renderer.setSize(innerWidth,innerHeight);}
+  sunLight.castShadow=s.shadowOn;
+  if(s.shadowOn&&sunLight.shadow.mapSize.x!==s.shadowSize){sunLight.shadow.mapSize.set(s.shadowSize,s.shadowSize);if(sunLight.shadow.map){sunLight.shadow.map.dispose();sunLight.shadow.map=null;}}
+  PERF.viewScale=s.viewDistance/330*s.viewScale;PERF.pedLimit=IS_DEV_WORLD?0:s.pedLimit;trafficTarget=IS_DEV_WORLD?0:s.trafficTarget;
+}
+applyPerf(perf.state);
+
+const CAM_OVERRIDE={active:false,position:new THREE.Vector3(),target:new THREE.Vector3(),fov:56};
+const LIGHT={scale:1,timeFrozen:false};
 function updateCamera(dt,t){
+  if(CAM_OVERRIDE.active){   // AI-API / visuele tests: vaste camera (rc.camera.setPosition)
+    camera.position.copy(CAM_OVERRIDE.position);camera.lookAt(CAM_OVERRIDE.target);
+    if(Math.abs(camera.fov-CAM_OVERRIDE.fov)>.01){camera.fov=CAM_OVERRIDE.fov;camera.updateProjectionMatrix();}
+    skyDome.position.copy(camera.position);return;
+  }
   if(G.debugCam){camera.position.set(...G.debugCam.cam);camera.lookAt(...G.debugCam.look);if(camera.fov!==(G.debugCam.fov||60)){camera.fov=G.debugCam.fov||60;camera.updateProjectionMatrix();}skyDome.position.copy(camera.position);return;}
   if(!G.started){
     // titelbeeld: langzame vlucht over de Maas met de Erasmusbrug en de Kop van Zuid
@@ -1567,7 +1323,7 @@ function updateCamera(dt,t){
   // voorkom door gebouwen/muren camereren: inkorten als het pad een collider kruist
   {
     // botsing met echte panden (dakhoogte-raster) + losse obstakels
-    let limit=Math.min(RW.clipRay(CAM.targetPos,off,dist),followDistance({...CAM,clearance:undefined},off,colliders,1));
+    let limit=Math.min((RW.ready?RW.clipRay(CAM.targetPos,off,dist):dist),followDistance({...CAM,clearance:undefined},off,colliders,1));
     const old=CAM.clearance??limit;
     const desired=limit<dist?limit*.92:limit;
     CAM.clearance=Math.min(limit,old+(desired-old)*(1-Math.exp(-dt*(old>desired?18:3.5))));
@@ -2295,7 +2051,7 @@ function stopColor(a,b,key,t,out){out.setHex(a[key]);_c3.setHex(b[key]);out.lerp
 let nightFactor=0,envSet=false;
 const HDRI_SUN_AZ=.628; // azimut van de zon in de HDRI-foto (gemeten)
 function updateDayCycle(dt){
-  if(G.started)G.timeMinutes=(G.timeMinutes+dt*2)%(24*60); // 1 echte seconde = 2 spelminuten
+  if(G.started&&!LIGHT.timeFrozen)G.timeMinutes=(G.timeMinutes+dt*2)%(24*60); // 1 echte seconde = 2 spelminuten
   if(!envSet&&RW.envMap){scene.environment=RW.envMap;skyMat.uniforms.map.value=RW.skyTexture;envSet=true;}
   skyDome.visible=!!skyMat.uniforms.map.value;
   const h=G.timeMinutes/60;
@@ -2306,9 +2062,9 @@ function updateDayCycle(dt){
   stopColor(a,b,'fog',t,scene.fog.color);
   skyMat.uniforms.haze.value.copy(scene.fog.color);
   _c1.setHex(a.sun);_c2.setHex(b.sun);sunLight.color.lerpColors(_c1,_c2,t);
-  sunLight.intensity=lerp(a.sunI,b.sunI,t);
+  sunLight.intensity=lerp(a.sunI,b.sunI,t)*LIGHT.scale;
   hemi.intensity=lerp(a.hemi,b.hemi,t);
-  scene.fog.near=lerp(a.fogNear,b.fogNear,t);scene.fog.far=lerp(a.fogFar,b.fogFar,t);
+  scene.fog.near=lerp(a.fogNear,b.fogNear,t);scene.fog.far=lerp(a.fogFar,b.fogFar,t)*PERF.viewScale;
   const envI=lerp(a.env,b.env,t);
   if(Math.abs(envI-(scene.userData.envI??-1))>.01){
     scene.userData.envI=envI;
@@ -2348,6 +2104,7 @@ function updateDayCycle(dt){
   updateDeckNight(nightFactor);
   setTramNight(nightFactor);
   setBikeNight(nightFactor);
+  setEmcNight(nightFactor);
   if(RW.setFacadeGlow)RW.setFacadeGlow(.1+.32*(1-nightFactor)*clamp(sunLight.intensity/2.6,.4,1));
   for(const v of vehicles){
     const parts=v.group.userData.parts;
@@ -2820,7 +2577,7 @@ function talkTo(kind){
   else{showSubtitle(choice(talkLines.insult),1800,who);startPedFlee(ped,player.group.position);}
 }
 addEventListener('keydown',e=>{
-  if(!G.started||G.paused||G.dead||e.repeat)return;
+  if(!INPUT.enabled||!G.started||G.paused||G.dead||e.repeat)return;
   if(e.code==='KeyG')talkTo('greet');
   else if(e.code==='KeyT')talkTo('flirt');
   else if(e.code==='KeyV')talkTo('insult');
@@ -2965,7 +2722,7 @@ function drawPlayerArrow(ctx,x,y,heading,s){
   ctx.beginPath();ctx.moveTo(0,-s);ctx.lineTo(-s*.66,s*.72);ctx.lineTo(0,s*.36);ctx.lineTo(s*.66,s*.72);ctx.closePath();
   ctx.fill();ctx.stroke();ctx.restore();
 }
-function drawMinimap(){
+function drawMinimap(){if(!RW.ready)return;
   const c=$('minimap');if(!c||!RW.ready)return;
   const ctx=c.getContext('2d'),p=player.group.position,W=c.width,R=W/2;
   const t=performance.now()/1000;
@@ -3002,7 +2759,7 @@ function drawMinimap(){
   ctx.fillStyle='rgba(20,22,26,.8)';ctx.beginPath();ctx.arc(0,0,12,0,7);ctx.fill();
   ctx.fillStyle='#fff';ctx.font='900 15px Arial';ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillText('N',0,1);ctx.restore();
 }
-function drawBigMap(){
+function drawBigMap(){if(!RW.ready)return;
   const c=$('bigMapCanvas');if(!c||!RW.ready)return;
   const ctx=c.getContext('2d'),W=c.width,H=c.height,A=RW.area;
   const t=performance.now()/1000;
@@ -3063,6 +2820,7 @@ function resetGame(){
   $('wastedText').classList.remove('show');
   $('fade').classList.remove('on');
   G.timeMinutes=14*60+12;
+  if(IS_DEV_WORLD){teleportPlayer(SPAWN.x,SPAWN.z,SPAWN.yaw);resetFollow(CAM,player.yaw);saveGame();return;}
   teleportPlayer(LOC.start.x,LOC.start.z,LOC.start.startYaw??LOC.start.yaw);
   resetFollow(CAM,player.yaw);
   startMission(0);
@@ -3102,6 +2860,9 @@ document.addEventListener('visibilitychange',()=>{if(document.hidden&&G.started&
 /* ================= WERELD OPBOUWEN ================= */
 const scenery=[];
 function initWorld(){
+  if(IS_DEV_WORLD){   // ontwikkelwereld: geen echte stad; geografische wereld komt uit config/worlds via de WorldRuntime
+    createPlayer();createMissionMarker();updateDayCycle(0);return;
+  }
   buildGraph();
   resolveLocations();
   resolveMissions();
@@ -3177,12 +2938,15 @@ function simulate(nowMs,step,render=true){
   }
   if(render){
     for(const v of vehicles)v.group.visible=v.group.position.distanceToSquared(camera.position)<450*450;
-    for(const ped of peds)ped.group.visible=ped.group.position.distanceToSquared(camera.position)<180*180;
-    updateRealWorld(camera,dt,t,nightFactor);
+    for(let pi=0;pi<peds.length;pi++){const ped=peds[pi];ped.group.visible=pi<PERF.pedLimit&&ped.group.position.distanceToSquared(camera.position)<180*180;}
+    if(worldEngine)worldEngine.runtime.update(player.group.position.x,player.group.position.z,camera.position);
+    if(!IS_DEV_WORLD){updateRealWorld(camera,dt,t,nightFactor);updateEmc(camera);}
     renderer.render(scene,camera);
+    if(adaptivePerf)perf.sample(dtRaw);
   }
 }
 
+const adaptivePerf=new URLSearchParams(location.search).get('adaptive')!=='0';
 // testhaken (Playwright visuele check)
 window.__debugView=v=>{
   if(v.time!==undefined)G.timeMinutes=v.time*60;
@@ -3221,6 +2985,51 @@ window.render_game_to_text=()=>JSON.stringify({
   health:player.health,money:player.money,wanted:wantedStars(),mission:mission.stage,
   target:G.started?missionTargetPos():null,enter:!!player.enterCandidate
 });
+/* ================= WERELD-ENGINE & AI-API ================= */
+const URLQ=new URLSearchParams(location.search);
+const WORLD_ID=URLQ.get('world')||'legacy';
+async function initWorldEngine(){
+  let records=[];
+  try{records=(await (await fetch(import.meta.env.BASE_URL+'assets/registry.json')).json()).assets||[];}catch(e){console.warn('assetregister niet geladen',e);}
+  const world=await createWorld(WORLD_ID,records);
+  const {AssetLoader}=await import('./assets/loader.js');
+  const assetLoader=new AssetLoader({registry:world.assets,renderer});
+  const materials=new MaterialLibrary(assetLoader);
+  const runtime=new WorldRuntime({scene,registry:world.registry,loader:assetLoader,materials,collision:{addCollider,removeCollider},
+    loadRadius:perf.profile.viewDistance*.9,unloadRadius:perf.profile.viewDistance*1.15});
+  registerEmc(runtime);   // Erasmus MC-gebouwen (procedural 'emc.building')
+  if(IS_DEV_WORLD)(await import('./world/geo-builder.js')).registerGeoBuilders(runtime);   // alleen nodig voor geodata-werelden
+  const firstDistrict=Object.keys(world.config.districts)[0];
+  runtime.loadDistrict(firstDistrict);
+  const spawn=world.config.districts[firstDistrict].spawn;
+  if(IS_DEV_WORLD&&spawn){SPAWN.x=spawn[0];SPAWN.z=spawn[1];SPAWN.yaw=spawn[2]||0;}
+  if(IS_DEV_WORLD&&spawn&&player.group){player.group.position.set(spawn[0],0,spawn[1]);player.yaw=spawn[2]||0;CAM.init=false;CAM.yaw=(spawn[2]||0)+Math.PI;}
+  worldEngine={world,runtime,assetLoader,materials,firstDistrict};
+  if(import.meta.env.DEV||URLQ.has('rc')){
+    const ctx={registry:world.registry,runtime,assets:world.assets,assetLoader,materials,perf,renderer,scene,camera,THREE,activeDistrict:firstDistrict,projection:world.projection,
+      budgets:{drawCalls:2500,triangles:1500000,fpsDesktop:60,fpsMobile:30},
+      game:{
+        setTime:h=>{G.timeMinutes=((h%24)+24)%24*60;updateDayCycle(0);},getTime:()=>+(G.timeMinutes/60).toFixed(3),
+        freezeTime:f=>{LIGHT.timeFrozen=f;},isTimeFrozen:()=>LIGHT.timeFrozen,setLightScale:v=>{LIGHT.scale=v;updateDayCycle(0);},
+        setCameraOverride:c=>{
+          if(!c){CAM_OVERRIDE.active=false;return;}
+          CAM_OVERRIDE.active=true;CAM_OVERRIDE.position.set(...c.position);CAM_OVERRIDE.target.set(...(c.target||[c.position[0],c.position[1],c.position[2]-10]));CAM_OVERRIDE.fov=c.fov||56;
+          camera.position.copy(CAM_OVERRIDE.position);camera.lookAt(CAM_OVERRIDE.target);camera.fov=CAM_OVERRIDE.fov;camera.updateProjectionMatrix();
+        },
+        isCameraLocked:()=>CAM_OVERRIDE.active,
+        setInputEnabled:v=>{INPUT.enabled=v;if(!v)for(const k in keys)keys[k]=false;},
+        getCamera:()=>camera,
+        entities:()=>({vehicles:vehicles.map((v,i)=>({i,driver:v.driver,police:!!v.isPolice,x:+v.group.position.x.toFixed(2),y:+v.group.position.y.toFixed(2),z:+v.group.position.z.toFixed(2),yaw:+v.yaw.toFixed(3)})),peds:peds.map((p,i)=>({i,x:+p.group.position.x.toFixed(2),y:+p.group.position.y.toFixed(2),z:+p.group.position.z.toFixed(2)}))}),
+        teleport:(x,z)=>{player.group.position.set(x,groundHeight(x,z),z);CAM.init=false;return true;}
+      }};
+    const [{createApi},{createEditor}]=await Promise.all([import('./api/index.js'),import('./editor/index.js')]);   // dev-only chunks: niet in het speelpad
+    window.rc=createApi(ctx);window.rc._ctx=ctx;ctx.api=window.rc;
+    ctx.editor=createEditor(ctx);
+    if(URLQ.has('editor'))setTimeout(()=>ctx.editor.enable(),0);
+    window.dispatchEvent(new CustomEvent('rc-ready'));
+  }
+}
+let worldEngine=null;
 /* ================= BOOT ================= */
 async function boot(){
   const btns=['startBtn','continueBtn','howBtn'].map($).filter(Boolean);
@@ -3228,11 +3037,13 @@ async function boot(){
   const say=txt=>{if(sub){sub.style.display='block';sub.textContent=txt;}};
   for(const b of btns)b.disabled=true;
   try{
-    // 1) echte stad: hoogtes, wegen, gebouwen (3D Rotterdam), bruggen
+    // 1) echte stad: hoogtes, wegen, gebouwen (3D Rotterdam), bruggen (niet in de ontwikkelwereld)
     const focus={x:-150,z:-230};
-    await loadRealWorld({scene,renderer,focus},(f,label)=>say(`Rotterdam laden… ${Math.round(f*100)}%  (${label})`));
+    if(!IS_DEV_WORLD)await loadRealWorld({scene,renderer,focus},(f,label)=>say(`Rotterdam laden… ${Math.round(f*100)}%  (${label})`));
+    if(!IS_DEV_WORLD){
     try{buildErasmusDeck(scene,RW);}catch(err){console.warn('Erasmusbrug-dek',err);}
     try{const tr=buildTrams(scene,RW,10);console.log('trams',tr);}catch(err){console.warn('trams',err);}
+    }
     prewarmVehicles();
     // 2) mensen
     say('Mensen laden…');
@@ -3242,7 +3053,8 @@ async function boot(){
     initWorld();
     // 3) straten rond de start en het titelbeeld
     say('Straten rond de Erasmusbrug laden…');
-    await preloadAround(LOC.start.x,LOC.start.z,260);
+    if(!IS_DEV_WORLD)await preloadAround(LOC.start.x,LOC.start.z,260);
+    try{await initWorldEngine();}catch(err){console.error('World engine mislukt:',err);}
     if(sub){sub.style.display='';sub.textContent='';}
     for(const b of btns)b.disabled=false;
   }catch(err){
