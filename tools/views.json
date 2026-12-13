@@ -1,0 +1,139 @@
+[
+ {
+  "name": "10-brugdek",
+  "cam": [
+   -172,
+   13.5,
+   -168
+  ],
+  "look": [
+   -40,
+   13,
+   -76
+  ],
+  "realWait": 7000
+ },
+ {
+  "name": "11-lucht-zuid",
+  "cam": [
+   -380,
+   120,
+   -380
+  ],
+  "look": [
+   60,
+   10,
+   120
+  ],
+  "realWait": 7000
+ },
+ {
+  "name": "12-boompjes",
+  "cam": [
+   -110,
+   4.2,
+   -505
+  ],
+  "look": [
+   60,
+   3,
+   -690
+  ],
+  "realWait": 7000
+ },
+ {
+  "name": "13-wilhelminaplein",
+  "cam": [
+   385,
+   4.5,
+   215
+  ],
+  "look": [
+   250,
+   10,
+   110
+  ],
+  "realWait": 7000
+ },
+ {
+  "name": "14-leuvehaven",
+  "cam": [
+   -232,
+   8,
+   -470
+  ],
+  "look": [
+   -160,
+   2,
+   -760
+  ],
+  "realWait": 7000
+ },
+ {
+  "name": "15-pyloon",
+  "cam": [
+   150,
+   14,
+   40
+  ],
+  "look": [
+   60,
+   40,
+   0
+  ],
+  "realWait": 7000
+ },
+ {
+  "name": "17-tram-brug",
+  "tramAt": [
+   -64,
+   -93
+  ],
+  "cyclists": 10,
+  "cam": [
+   -95,
+   17,
+   -128
+  ],
+  "look": [
+   -55,
+   13,
+   -88
+  ],
+  "wait": 2500,
+  "realWait": 5000
+ },
+ {
+  "name": "18-straat-fietsers",
+  "atCyclist": 3,
+  "wait": 50,
+  "realWait": 3000
+ },
+ {
+  "name": "16-auto-start",
+  "player": [
+   -213,
+   -122,
+   0
+  ],
+  "car": "sedan",
+  "wait": 1500,
+  "realWait": 7000
+ },
+ {
+  "name": "19-nacht-brug",
+  "time": 22.5,
+  "cam": [
+   -172,
+   13.5,
+   -168
+  ],
+  "look": [
+   -40,
+   13,
+   -76
+  ],
+  "wait": 2000,
+  "realWait": 4000
+ }
+]
