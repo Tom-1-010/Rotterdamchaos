@@ -97,3 +97,20 @@ export function waterLine(ax, az, bx, bz, isWater, step = 6) {
   for (let k = 0; k <= n; k++) if (!isWater(ax + (bx - ax) * k / n, az + (bz - az) * k / n)) return false;
   return true;
 }
+
+// Richting van het dichtstbijzijnde wegsegment (NWB-graaf) bij punt (x,z), gezocht vanuit kandidaat-knopen.
+// roads[i] = [x, z, y, ..., buren]; und[i] = Set van ongerichte buren. Geeft {ux, uz, d, i, j} of null.
+export function nearestSegmentDir(roads, und, candidates, x, z, maxD = 12) {
+  let best = null;
+  for (const i of candidates) {
+    const a = roads[i];
+    for (const j of und[i]) {
+      const b = roads[j], dx = b[0] - a[0], dz = b[1] - a[1], L2 = dx * dx + dz * dz;
+      if (L2 < 1e-6) continue;
+      const t = Math.max(0, Math.min(1, ((x - a[0]) * dx + (z - a[1]) * dz) / L2));
+      const d = Math.hypot(a[0] + dx * t - x, a[1] + dz * t - z);
+      if (d < maxD && (!best || d < best.d)) { const L = Math.sqrt(L2); best = {ux: dx / L, uz: dz / L, d, i, j}; }
+    }
+  }
+  return best;
+}

@@ -70,9 +70,9 @@ export function registerStadhuisplein(RW) {
   RW.addInterior({name: SKIHUT.name, cx: SKIHUT.cx, cz: SKIHUT.cz, yaw: SKIHUT.yaw, hw: SKIHUT.hw, hd: SKIHUT.hd,
     floor, ceil: floor + SKIHUT.ceilH, door: SKIHUT.door});
   SKIHUT.floor = floor;
-  // wintertuinen: glaswand aan de pleinkant met openingen, plus kopse kanten
-  const W = PLEIN.WINTERTUIN, a = W[2], b = W[3], wall = (p, q) => RW.extraSegs.push([p[0], p[1], q[0], q[1]]);
-  wall(W[0], b); wall(W[1], a);
+  // wintertuinen: glaswand aan de pleinkant (W0→W1) met openingen, plus kopse kanten
+  const W = PLEIN.WINTERTUIN, a = W[1], b = W[0], wall = (p, q) => RW.extraSegs.push([p[0], p[1], q[0], q[1]]);
+  wall(W[0], W[3]); wall(W[1], W[2]);
   const L = Math.hypot(a[0] - b[0], a[1] - b[1]), n = 5, gap = 1.6;
   for (let k = 0; k < n; k++) {
     const t0 = k / n + (k ? gap / 2 / L : 0), t1 = (k + 1) / n - (k < n - 1 ? gap / 2 / L : 0);
@@ -256,9 +256,10 @@ export function buildStadhuisplein(scene, RW) {
 
   // ---- wintertuinen: stalen kozijn, glazen pui en dak tegen de gevel ----
   {
-    const W = PLEIN.WINTERTUIN, a = W[3], b = W[2], L = Math.hypot(b[0] - a[0], b[1] - a[1]);
+    // a→b = pleinzijde (glazen pui), back = naar de gevel
+    const W = PLEIN.WINTERTUIN, a = W[0], b = W[1], L = Math.hypot(b[0] - a[0], b[1] - a[1]);
     const yaw = Math.atan2(b[0] - a[0], b[1] - a[1]) + Math.PI / 2, ux = (b[0] - a[0]) / L, uz = (b[1] - a[1]) / L;
-    const back = [W[0][0] - a[0], W[0][1] - a[1]], H = 2.9;
+    const back = [W[3][0] - a[0], W[3][1] - a[1]], H = 2.9;
     const nP = Math.round(L / 3);
     for (let k = 0; k <= nP; k++) {
       const x = a[0] + ux * L * k / nP, z = a[1] + uz * L * k / nP, y = gy(x, z);
@@ -274,9 +275,37 @@ export function buildStadhuisplein(scene, RW) {
     const dept = Math.hypot(back[0], back[1]);
     const roof = new THREE.BoxGeometry(L, .04, dept);
     Pg.add(m.glass, roof, cx + back[0] / 2, y0 + H + .18, cz + back[1] / 2, yaw, -.05);
-    for (const e of [[W[0], a], [W[1], b]]) { // kopse kanten
+    for (const e of [[W[3], a], [W[2], b]]) { // kopse kanten
       const ex = (e[0][0] + e[1][0]) / 2, ez = (e[0][1] + e[1][1]) / 2;
       Pg.box(m.glass, ex, y0 + H / 2, ez, .03, H - .2, dept, yaw);
+    }
+    // naamborden van de echte zaken (OSM/Overture) op de dakrand van de wintertuin
+    const names = (RW.osm?.pois || []).filter(p => ['eten', 'koffie', 'kroeg'].includes(p[3])).map(p => {
+      const t = ((p[0] - a[0]) * ux + (p[1] - a[1]) * uz) / L, d = Math.abs((p[0] - a[0]) * uz - (p[1] - a[1]) * ux);
+      return {p, t, d};
+    }).filter(o => o.t > .03 && o.t < .97 && o.d < 9).sort((q, r) => q.t - r.t);
+    const placed = [];
+    for (const o of names) if (!placed.length || (o.t - placed[placed.length - 1].t) * L > 5.2) placed.push(o);
+    if (placed.length) {
+      const rows = placed.length, tex = canvasTex(512, 64 * rows, (g, w) => placed.forEach((o, i) => {
+        const st = {eten: ['#5a1d18', '#fff1d6'], koffie: ['#1f2b24', '#e9dcc0'], kroeg: ['#1a1a1a', '#f2d27a']}[o.p[3]];
+        g.fillStyle = st[0]; g.fillRect(0, i * 64, w, 64);
+        g.fillStyle = st[1]; g.textAlign = 'center'; g.textBaseline = 'middle';
+        let fs = 34; g.font = `bold ${fs}px "Helvetica Neue", Arial, sans-serif`;
+        while (g.measureText(o.p[2]).width > w * .9 && fs > 16) { fs -= 2; g.font = `bold ${fs}px "Helvetica Neue", Arial, sans-serif`; }
+        g.fillText(o.p[2], w / 2, i * 64 + 34);
+      }));
+      const signMat = new THREE.MeshStandardMaterial({map: tex, emissiveMap: tex, emissive: 0xffffff, emissiveIntensity: .25, roughness: .5});
+      M.pleinSigns = signMat;
+      placed.forEach((o, i) => {
+        const x = a[0] + ux * L * o.t, z = a[1] + uz * L * o.t, g = new THREE.PlaneGeometry(4.2, .55);
+        const uv = g.attributes.uv, v0 = 1 - (i + 1) / rows, v1 = 1 - i / rows;
+        for (let k = 0; k < uv.count; k++) uv.setY(k, uv.getY(k) > .5 ? v1 : v0);
+        // naar het plein gericht (zuidzijde = weg van de achterwand)
+        const out = [-back[0] / dept, -back[1] / dept];
+        P.add(signMat, g, x + out[0] * .1, y0 + H - .35, z + out[1] * .1, Math.atan2(out[0], out[1]));
+      });
+      pleinInfo.signs = placed.map(o => o.p[2]);
     }
     // binnen: een rij tafels
     for (let k = 1; k < nP * 2; k += 2) {
@@ -458,6 +487,7 @@ export function setPleinNight(f) {
   if (!M) return;
   for (const k of ['planksIn', 'floorIn', 'darkWood']) M[k].emissiveIntensity = M[k].userData.baseEmissive * (1 + f * 1.6);
   M.sign.emissiveIntensity = .25 + f * 1.1;
+  if (M.pleinSigns) M.pleinSigns.emissiveIntensity = .25 + f * 1.1;
   M.bulbs.color.set(0xffd28a).multiplyScalar(.8 + f * .6);
 }
 // Ondertitel bij binnenkomst/verlaten (main.js toont hem)

@@ -92,7 +92,8 @@
     "index": 0,
     "distance": 6.5,
     "height": 1.7
-   }
+   },
+   "diffMax": 6
   },
   {
    "name": "personage",
@@ -105,7 +106,7 @@
     "targetHeight": 1.2
    },
    "fov": 40,
-   "diffMax": 8
+   "diffMax": 80
   },
   {
    "name": "nacht",
@@ -122,7 +123,8 @@
      2,
      -1140
     ]
-   }
+   },
+   "diffMax": 12
   },
   {
    "name": "water",
@@ -154,7 +156,8 @@
      2.4,
      -1130
     ]
-   }
+   },
+   "diffMax": 3
   },
   {
    "name": "mobiel",
@@ -203,7 +206,42 @@
     "name": "Beurs",
     "distance": 3.2
    },
-   "fov": 50
+   "fov": 50,
+   "diffMax": 3
+  },
+  {
+   "name": "stadhuisplein",
+   "desc": "Stadhuisplein: terrassen, wintertuinen en De Après Skihut (luchtfoto-gemeten)",
+   "camera": {
+    "position": [
+     -612,
+     1.8,
+     -1468
+    ],
+    "target": [
+     -622,
+     3.0,
+     -1490
+    ]
+   },
+   "fov": 60
+  },
+  {
+   "name": "skihut",
+   "desc": "Interieur De Après Skihut (Stadhuisplein 29), begaanbaar",
+   "camera": {
+    "position": [
+     -635.44,
+     0.77,
+     -1486.19
+    ],
+    "target": [
+     -641.05,
+     0.32,
+     -1491.92
+    ]
+   },
+   "fov": 62
   },
   {
    "name": "dev-overzicht",

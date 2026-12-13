@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
-import {pointGrid,signalNodes,nodeSpeedMS,stopsAlongPath,linesOnRoute,terminus,waterLine} from '../../src/world/osm-data.js';
+import {pointGrid,signalNodes,nodeSpeedMS,stopsAlongPath,linesOnRoute,terminus,waterLine, nearestSegmentDir} from '../../src/world/osm-data.js';
 
 const osm=JSON.parse(fs.readFileSync('public/world/osm.json','utf8'));
 const roads=JSON.parse(fs.readFileSync('public/world/roads.json','utf8')).nodes;
@@ -64,4 +64,17 @@ test('waterLine controleert of een vaarlijn over water blijft',()=>{
   const water=(x)=>x<100;
   assert.equal(waterLine(0,0,90,0,water),true);
   assert.equal(waterLine(0,0,150,0,water),false);
+});
+
+test('nearestSegmentDir: richting van het dichtstbijzijnde wegsegment', () => {
+  // L-vormige weg: (0,0)-(20,0)-(20,20)
+  const roads = [[0, 0, 0, 0, [1]], [20, 0, 0, 0, [2]], [20, 20, 0, 0, []]];
+  const und = roads.map(() => new Set());
+  roads.forEach((n, i) => n[4].forEach(j => { und[i].add(j); und[j].add(i); }));
+  const a = nearestSegmentDir(roads, und, [0, 1, 2], 8, 1.5);
+  assert.ok(a && Math.abs(Math.abs(a.ux) - 1) < 1e-9 && Math.abs(a.uz) < 1e-9);
+  assert.ok(Math.abs(a.d - 1.5) < 1e-9);
+  const b = nearestSegmentDir(roads, und, [0, 1, 2], 19, 12);
+  assert.ok(b && Math.abs(Math.abs(b.uz) - 1) < 1e-9);
+  assert.equal(nearestSegmentDir(roads, und, [0, 1, 2], 50, 50, 10), null);
 });

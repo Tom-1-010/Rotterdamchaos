@@ -59,6 +59,12 @@ Netwerkaanroepen lopen via `fetch.mjs` met een lokale cache (`tools/worldgen/cac
 - Kaart: tramhaltes, metro (M), steigers en veerroutes; bij inzoomen zaken met naam. Bezorgklussen gebruiken naast landmarks ook ±30 echte zaken als adres.
 - `geo.js` zet WGS84 om naar lokale coördinaten. Missies en locaties zijn daarmee op echte plekken gedefinieerd: Markthal, Witte Huis, Erasmus MC, Euromast, Centraal en Hotel New York.
 
+## Stadhuisplein en begaanbare interieurs
+
+`src/world/stadhuisplein.js` bouwt het Stadhuisplein na op basis van de PDOK-luchtfoto (`service.pdok.nl/hwh/luchtfotorgb/wms`, laag `Actueel_orthoHR`, 8 px/m; CC BY 4.0, alleen als referentie gebruikt) met de BGT-pandcontouren als controle, plus de OSM/Overture-POI's (namen en posities van de zaken). Coördinaten van de terrasvelden, wintertuinen en het monumentplateau staan in `PLEIN`.
+
+Begaanbare interieurs: `RW.addInterior({name,cx,cz,yaw,hw,hd,floor,ceil,door:{u,w}})` registreert een georiënteerde doos. Binnen gelden eigen wanden (`RW.extraSegs`) in plaats van de pandcontouren, de deur opent de contour, `RW.height` geeft de vloer, `RW.solidAt` is onwaar, `RW.clipRay` houdt de camera binnen en het 3D Rotterdam-fotomodel wordt binnen de ruimte tot net boven het plafond weggesneden (`cullGeometryBy`). Registreer interieurs vóór het laden van de gebouw- en grondchunks (zie `registerStadhuisplein` in `loadRealWorld`).
+
 ## Visuele controle
 
 ```

@@ -27,7 +27,8 @@ src/world/             geometry (water/brughoogte), navgraph (verkeersgraaf), ge
                        loader (config/districts.json + config/worlds/**), geo-layers + geo-builder (BGT/3D BAG → gemerged meshes),
                        format (compacte JSON), details/materials/rotterdam/shopping-street (legacy procedurele bouwers),
                        realworld (ECHTE stad: 3D Rotterdam-tiles, 3D BGT, NWB; dit is de hoofdwereld 'legacy'), streetprops, trams, boats,
-                       osm-data (puur: koppelt public/world/osm.json — haltes, verkeerslichten, maxspeed — aan de game)
+                       osm-data (puur: koppelt public/world/osm.json — haltes, verkeerslichten, maxspeed, zebra's — aan de game),
+                       stadhuisplein (Stadhuisplein + begaanbare De Après Skihut; gemeten op PDOK-luchtfoto)
 src/entities/          registry (vehicles/peds/pickups-lijsten), people (Rocketbox-avatars)
 src/systems/           audio (gesynthetiseerd), trafficlights
 src/game/              inventory (+wheel UI)
@@ -150,11 +151,12 @@ Console-errors bij opstarten; spel niet meer startbaar (`#startBtn`, `?autostart
 |---|---|
 | 1 Architectuur/regressietests | **Deels klaar:** utils, audio, stage, texturen, wereldconfig, geometrie, navgraph, collision uit `main.js`; eslint-vangnet; unit-, smoke-, e2e- en visuele tests. `main.js` is nog ±4000 regels. |
 | 2 Asset Manager, World Engine, AI-API | **Klaar en getest** (assets zoeken/importeren/optimaliseren/registreren, chunk-streaming, registry, `window.rc`, CLI). Sketchfab, KTX2, Draco, Blender: niet getest/niet beschikbaar. |
-| 3 Editor + kwaliteitscontrole | **Klaar en getest** (editor-e2e, 14 visuele scenes op echte Rotterdamse plekken; baselines 13-12-2026 vernieuwd omdat ze nog de oude procedurele stad toonden). Animatie-editor en LOD-editor zijn minimaal (clipnaam, max-afstand). |
+| 3 Editor + kwaliteitscontrole | **Klaar en getest** (editor-e2e, 16 visuele scenes op echte Rotterdamse plekken (incl. Stadhuisplein en Skihut-interieur); baselines 13-12-2026 vernieuwd omdat ze nog de oude procedurele stad toonden). Animatie-editor en LOD-editor zijn minimaal (clipnaam, max-afstand). |
 | 4 Afgewerkt testgebied Erasmusbrug | **Begonnen, niet af:** geografisch correct skelet (BGT-wegen/fietspaden/water/bruggen, 96 panden als blokken, bomen, straatmeubilair) in `rotterdam-dev`. Nog zonder Erasmusbrug-pyloon, gevelassets, voertuigen, mensen, geluid. |
 | 5 Hoogwaardige assets/voertuigen/personages/geluid | **Niet gestart** (één Poly Haven-lantaarn, één baksteenmateriaal en één HDRI zijn als pijplijnproef geïmporteerd). Rocketbox-personages ongewijzigd. |
 | 6 Overige stadsdelen | **Niet gestart.** |
-| 7 OSM-verrijking echte stad | **Klaar en getest** (unit `osm-data.test.js`, smoke, visuele QA): echte tramhaltes + haltepalen + bestemmingsborden, 137 echte verkeerslichtkruisingen, OSM-maxsnelheden voor AI-verkeer, veerdienst/waterbus/watertaxi's, kaartlaag, bezorgklussen naar echte zaken. Beperking: lijnnummers maar deels uit OSM; bootmodellen procedureel. |
+| 7 OSM-verrijking echte stad | **Klaar en getest** (unit `osm-data.test.js`, smoke, visuele QA): echte tramhaltes + haltepalen + bestemmingsborden, 137 echte verkeerslichtkruisingen, OSM-maxsnelheden voor AI-verkeer, veerdienst/waterbus/watertaxi's, kaartlaag, bezorgklussen naar echte zaken, zebrapaden op 687 OSM-oversteekplaatsen, winkelborden met echte zaaknamen (bordatlas per chunk). Beperking: lijnnummers maar deels uit OSM; bootmodellen procedureel. |
+| 8 Stadhuisplein + Skihut | **Klaar en getest** (unit `stadhuisplein.test.js`, smoke-stap 'Skihut begaanbaar', QA-scenes `stadhuisplein`/`skihut`): terrasvelden, wintertuinen met echte naamborden, parasols, schermen, heaters, monumentplateau, De Après Skihut met chaletgevel en interieur. Mechanisme `RW.addInterior` (eigen wanden, deur in pandcontour, camera binnen, fotomodel weggesneden) is herbruikbaar voor andere panden. Beperking: geen Street View/Google-beelden gebruikt (niet toegankelijk/ToS); gevels zijn naar luchtfoto en OSM, interieur is een interpretatie. |
 
 ## 14. Licenties
 

@@ -1,7 +1,7 @@
 // Straatmeubilair, bomen, verkeerslichten, fietsen, wegmarkeringen en tramrails per wereldchunk.
 // Posities komen uit de BGT (PDOK) en de wegengraaf (NWB); alles wordt geïnstancieerd.
 import * as THREE from 'three';
-import {signalNodes} from './osm-data.js';
+import {signalNodes, nearestSegmentDir} from './osm-data.js';
 import {mergeGeometries} from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 
 const SURF = {ASPHALT: 0, KLINKER: 1, TILES: 2, BIKE: 3, GRASS: 4, PLANT: 5, PAVING: 6, WATER: 8, BUILDING: 11};
@@ -280,6 +280,13 @@ function prepare(RW) {
     if (hash(i * 13) < .22) add(k, 'bikes', i);
   });
   RW.undirected = undirected;
+  // zebrapaden op de echte OSM-oversteekplaatsen (public/world/osm.json)
+  for (const [x, z] of RW.osm?.crossings || []) add(key(x, z), 'zebra', [x, z]);
+}
+function nodesNear(x, z) {
+  const out = [], gx = Math.floor(x / NG), gz = Math.floor(z / NG);
+  for (let dx = -1; dx <= 1; dx++) for (let dz = -1; dz <= 1; dz++) for (const i of nodeGrid.get((gx + dx) + ',' + (gz + dz)) || []) out.push(i);
+  return out;
 }
 export function nearestRoad(x, z) {
   let best = -1, bd = 1e9;
@@ -481,6 +488,7 @@ export function buildProps(ch, RW) {
         for (let d = .5; d < 14; d += .5) { if (RW.surf(x + rx * d, z + rz * d) !== SURF.ASPHALT) break; r = d; }
         return [l, r];
       };
+      const zebraAt = [];
       if (b.junction) for (const i of b.junction) {
         const n = RW.roads[i];
         for (const j of RW.undirected[i]) {
@@ -497,9 +505,23 @@ export function buildProps(ch, RW) {
           if (w < 4.5 || w > 22) continue;
           // strepen 0,5 m breed om de 1 m, 3,5 m lang in looprichting = langs de weg
           for (let c = -l + .4; c < r - .45; c += 1.0) quad(cx, cz, dx, dz, -1.75, 1.75, c, c + .5);
+          zebraAt.push([cx, cz]);
           // stopstreep vóór het zebrapad voor het verkeer dat naar het kruispunt rijdt (rechts van de as)
           if (m[4].includes(i)) quad(cx, cz, dx, dz, 3.0, 3.35, .2, r - .2);
         }
+      }
+      // OSM-zebrapaden (niet dubbel met die bij verkeerslichten); strepen evenwijdig aan de rijrichting
+      if (b.zebra) for (const [x, z] of b.zebra) {
+        if (zebraAt.some(([zx, zz]) => (zx - x) ** 2 + (zz - z) ** 2 < 36)) continue;
+        if (RW.surf(x, z) !== SURF.ASPHALT) continue;
+        const sd = nearestSegmentDir(RW.roads, RW.undirected, nodesNear(x, z), x, z, 10);
+        if (!sd) continue;
+        const rx = -sd.uz, rz = sd.ux;
+        const [l, r] = asphaltSpan(x, z, rx, rz);
+        const w = l + r;
+        if (w < 3 || w > 22) continue;
+        for (let c = -l + .4; c < r - .45; c += 1.0) quad(x, z, sd.ux, sd.uz, -1.5, 1.5, c, c + .5);
+        zebraAt.push([x, z]);
       }
       if (b.edge) for (const [i, j] of b.edge) {
         const a = RW.roads[i], c = RW.roads[j];
