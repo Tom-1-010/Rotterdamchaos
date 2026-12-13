@@ -54,6 +54,96 @@
    ]
   },
   {
+   "id": "polyhaven.crowbar_01",
+   "category": "prop",
+   "name": "Crowbar 01",
+   "source": {
+    "provider": "polyhaven",
+    "url": "https://polyhaven.com/a/crowbar_01",
+    "retrieved": "2026-12-13",
+    "author": "Alexander Otterbeck"
+   },
+   "license": {
+    "id": "CC0",
+    "url": "https://polyhaven.com/license"
+   },
+   "files": {
+    "main": "assets/prop/polyhaven/crowbar_01/crowbar_01.glb"
+   },
+   "tags": [
+    "carpentry",
+    "construction",
+    "dirty",
+    "garage",
+    "handheld",
+    "metal",
+    "model",
+    "npc-usable",
+    "shed",
+    "tool",
+    "used",
+    "workshop"
+   ],
+   "cost": {
+    "triangles": 2300,
+    "drawCalls": 1,
+    "textureBytes": 214106,
+    "fileBytes": 241628
+   },
+   "dimensions": {
+    "width": 0.04,
+    "height": 0.555,
+    "depth": 0.128
+   },
+   "materials": [
+    "crowbar_01"
+   ],
+   "animations": []
+  },
+  {
+   "id": "polyhaven.drill_01",
+   "category": "prop",
+   "name": "Drill 01",
+   "source": {
+    "provider": "polyhaven",
+    "url": "https://polyhaven.com/a/Drill_01",
+    "retrieved": "2026-12-13",
+    "author": "Fernando Quinn"
+   },
+   "license": {
+    "id": "CC0",
+    "url": "https://polyhaven.com/license"
+   },
+   "files": {
+    "main": "assets/prop/polyhaven/drill_01/drill_01.glb"
+   },
+   "tags": [
+    "drill",
+    "handheld",
+    "metal",
+    "model",
+    "npc-usable",
+    "plastic",
+    "prop",
+    "tool"
+   ],
+   "cost": {
+    "triangles": 2926,
+    "drawCalls": 1,
+    "textureBytes": 175174,
+    "fileBytes": 213500
+   },
+   "dimensions": {
+    "width": 0.183,
+    "height": 0.185,
+    "depth": 0.052
+   },
+   "materials": [
+    "Drill_01"
+   ],
+   "animations": []
+  },
+  {
    "id": "polyhaven.kloppenheim_06_puresky",
    "category": "hdri",
    "name": "Kloppenheim 06 (Pure Sky)",
@@ -80,6 +170,52 @@
     "textureBytes": 0,
     "fileBytes": 1173154
    }
+  },
+  {
+   "id": "polyhaven.screwdriver",
+   "category": "prop",
+   "name": "Screwdriver",
+   "source": {
+    "provider": "polyhaven",
+    "url": "https://polyhaven.com/a/screwdriver",
+    "retrieved": "2026-12-13",
+    "author": "PierreB3D"
+   },
+   "license": {
+    "id": "CC0",
+    "url": "https://polyhaven.com/license"
+   },
+   "files": {
+    "main": "assets/prop/polyhaven/screwdriver/screwdriver.glb"
+   },
+   "tags": [
+    "aged",
+    "dirty",
+    "flathead",
+    "hand tool",
+    "handheld",
+    "model",
+    "npc-usable",
+    "red",
+    "slotted",
+    "tool",
+    "worn"
+   ],
+   "cost": {
+    "triangles": 3412,
+    "drawCalls": 1,
+    "textureBytes": 185046,
+    "fileBytes": 222172
+   },
+   "dimensions": {
+    "width": 0.027,
+    "height": 0.209,
+    "depth": 0.027
+   },
+   "materials": [
+    "screwdriver"
+   ],
+   "animations": []
   },
   {
    "id": "polyhaven.street_lamp_01",
@@ -165,6 +301,45 @@
    "animations": []
   },
   {
+   "id": "rotterdamchaos.emc_bollards",
+   "category": "furniture",
+   "name": "Erasmus MC bollards",
+   "source": {
+    "provider": "rotterdamchaos",
+    "url": "tools/emc/props.mjs",
+    "retrieved": "2026-12-13",
+    "author": "Rotterdamchaos (procedureel gegenereerd)"
+   },
+   "license": {
+    "id": "CC0",
+    "url": "https://creativecommons.org/publicdomain/zero/1.0/"
+   },
+   "files": {
+    "main": "assets/furniture/rotterdamchaos/emc_bollards.glb"
+   },
+   "tags": [
+    "erasmusmc",
+    "furniture",
+    "procedural"
+   ],
+   "cost": {
+    "triangles": 324,
+    "drawCalls": 2,
+    "textureBytes": 0,
+    "fileBytes": 5900
+   },
+   "dimensions": {
+    "width": 8.14,
+    "height": 0.95,
+    "depth": 0.14
+   },
+   "materials": [
+    "steel",
+    "white"
+   ],
+   "animations": []
+  },
+  {
    "id": "rotterdamchaos.emc_entrance_canopy",
    "category": "furniture",
    "name": "Erasmus MC entrance canopy",
@@ -240,45 +415,6 @@
     "bord",
     "steel",
     "dark"
-   ],
-   "animations": []
-  },
-  {
-   "id": "rotterdamchaos.emc_bollards",
-   "category": "furniture",
-   "name": "Erasmus MC bollards",
-   "source": {
-    "provider": "rotterdamchaos",
-    "url": "tools/emc/props.mjs",
-    "retrieved": "2026-12-13",
-    "author": "Rotterdamchaos (procedureel gegenereerd)"
-   },
-   "license": {
-    "id": "CC0",
-    "url": "https://creativecommons.org/publicdomain/zero/1.0/"
-   },
-   "files": {
-    "main": "assets/furniture/rotterdamchaos/emc_bollards.glb"
-   },
-   "tags": [
-    "erasmusmc",
-    "furniture",
-    "procedural"
-   ],
-   "cost": {
-    "triangles": 324,
-    "drawCalls": 2,
-    "textureBytes": 0,
-    "fileBytes": 5900
-   },
-   "dimensions": {
-    "width": 8.14,
-    "height": 0.95,
-    "depth": 0.14
-   },
-   "materials": [
-    "steel",
-    "white"
    ],
    "animations": []
   }

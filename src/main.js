@@ -17,11 +17,15 @@ import {destination} from './game/errands.js';
 import {clearPose,express,editor} from './game/life-view.js';
 import {createInventory} from './game/inventory.js';
 import {mountWheel} from './game/wheel.js';
-import {RW,loadRealWorld,updateRealWorld,preloadAround} from './world/realworld.js';
+import {createWallet,formatEuro,START_BALANCE} from './game/money.js';
+import {RW,loadRealWorld,loadSkyOnly,updateRealWorld,preloadAround} from './world/realworld.js';
 import {signalJunctions,signalState} from './world/streetprops.js';
 import {ll} from './world/geo.js';
+import {nodeSpeedMS} from './world/osm-data.js';
 import {buildErasmusDeck,updateDeckNight} from './world/bridgedeck.js';
-import {buildTrams,updateTrams,tramCircles,setTramNight,placeTramNear} from './world/trams.js';
+import {buildTrams,updateTrams,tramCircles,setTramNight,placeTramNear,tramInfo,stopSignPose} from './world/trams.js';
+import {buildBoats,updateBoats,setBoatsNight,boatInfo} from './world/boats.js';
+import {buildStadhuisplein,setPleinNight,pleinUpdate,SKIHUT,pleinInfo} from './world/stadhuisplein.js';
 import {makeBicycle,poseCyclist,setBikeNight,BIKE} from './game/cyclists.js';
 const TRAMC=[];
 // duw een cirkel (pos, r) buiten de trams; true bij contact
@@ -65,7 +69,8 @@ function segmentClear(x1,z1,x2,z2){
 // wegengraaf uit het Nationaal Wegenbestand (gerichte randen, grootste sterk samenhangende component)
 function buildGraph(){
   nodes.clear();nodeList.length=0;
-  const list=RW.roads.map((n,i)=>({x:n[0],z:n[1],y:n[2],lane:n[3],name:n[5],idx:i,neighbors:[]}));
+  // vmax: echte maximumsnelheid (OSM maxspeed via osm.json) in m/s, of null
+  const list=RW.roads.map((n,i)=>({x:n[0],z:n[1],y:n[2],lane:n[3],name:n[5],idx:i,neighbors:[],vmax:nodeSpeedMS(RW.osm,RW.roads.length,i)}));
   const sig=signalJunctions(RW);for(const i of sig)list[i].signal=true;
   // NWB-knoophoogtes met uitschieters (brugdek vs maaiveld) gladstrijken met de buren
   {const nb=list.map(()=>[]);RW.roads.forEach((n,i)=>n[4].forEach(j=>{nb[i].push(j);nb[j].push(i);}));
@@ -142,6 +147,9 @@ const LOC_DEF={
 const LOC={};
 function snapNode(lat,lon,hint){
   const [x,z]=ll(lat,lon);
+  return snapNodeXZ(x,z,hint);
+}
+function snapNodeXZ(x,z,hint){
   let best=null,bd=1e9;
   for(const n of nodeList){
     const d=dist2d(x,z,n.x,n.z)+(hint&&n.name!==hint?120:0);
@@ -539,7 +547,7 @@ const G={
 const CAM={yaw:2.6,pitch:.13,dist:4.2,targetDist:4.2,shake:0,autoT:0,targetPos:new THREE.Vector3(),init:false};
 const player={
   group:null,ch:null,yaw:Math.PI,mode:'foot',vehicle:null,
-  health:100,armor:0,money:250,walkPhase:0,
+  health:100,armor:0,walkPhase:0,
   jumpY:0,vy:0,onGround:true,jumpQueued:false,
   punchAnim:0,punchCool:0,lastHurt:-99,vel:new THREE.Vector3(),lastPos:new THREE.Vector3(),
   enterCandidate:null,hasPackage:false,carHitCool:0,
@@ -564,11 +572,15 @@ function createPlayer(){
   player.lastPos.copy(player.group.position);
   scene.add(player.group);
 }
-function addMoney(n,quiet=false){
-  player.money=Math.max(0,Math.round(player.money+n));
-  G.saveDirty=true;
-  if(n>0&&!quiet)AudioSys.cash();
+/* Geldsysteem (euro): zie src/game/money.js. player.money blijft als alias voor oude code/tests. */
+const wallet=createWallet();
+Object.defineProperty(player,'money',{get:()=>wallet.balance,set:v=>wallet.set(v)});
+wallet.onChange(()=>{G.saveDirty=true;});
+function addMoney(n,quiet=false,reason=''){
+  if(n>=0){const got=wallet.earn(n,reason);if(got>0&&!quiet)AudioSys.cash();return got;}
+  return wallet.take(-n,reason);
 }
+function spendMoney(n,reason=''){return wallet.spend(n,reason);}
 function damagePlayer(amount,attackerPos){
   if(!G.started||G.dead||amount<=0)return;
   let rem=amount;
@@ -969,7 +981,7 @@ function makePickupMesh(type){
   if(type==='cash'){
     const bag=new THREE.Mesh(new THREE.CylinderGeometry(.32,.42,.6,9),pickupMeshMats.cash);bag.position.y=.5;bag.castShadow=true;g.add(bag);
     const knot=new THREE.Mesh(new THREE.CylinderGeometry(.14,.22,.22,7),pickupMeshMats.cash);knot.position.y=.88;g.add(knot);
-    const doll=textPlane('$',.55,.55,{bg:'#123b1e',fg:'#7dff9a',w:96,h:96});doll.position.set(0,.55,.42);g.add(doll);
+    const doll=textPlane('€',.55,.55,{bg:'#123b1e',fg:'#7dff9a',w:96,h:96});doll.position.set(0,.55,.42);g.add(doll);
   }else if(type==='health'){
     box(.75,.75,.5,pickupMeshMats.health,0,.55,0,g);
     const c1=new THREE.Mesh(new THREE.BoxGeometry(.2,.55,.06),new THREE.MeshBasicMaterial({color:0xff2233}));c1.position.set(0,.55,.28);g.add(c1);
@@ -1153,7 +1165,7 @@ function updatePickups(dt,t){
     const rr=inCar?3.1:1.7;
     if(d<rr){
       if(p.type==='cash'){
-        addMoney(p.amount,true);AudioSys.cash();
+        addMoney(p.amount,true,'gevonden geld');AudioSys.cash();
         showToastSmall('+ $' + p.amount);
       }else if(p.type==='health'){
         if(player.health>=99){continue;}
@@ -1802,8 +1814,9 @@ function updateTraffic(v,dt){
   if(st.dist<4)chooseNextNode(v);
   const look=v.type==='truck'||v.type==='bus'?14:11;
   const blocker=obstacleAhead(v,look);
-  // stadsverkeer: 50 km/h binnen de bebouwde kom, bruggen/hoofdwegen iets harder
-  const cruise=Math.min(v.maxSpeed,(cur.lane<1.5?11.5:13.5)*(v.cruiseK||(v.cruiseK=rand(.88,1.08))));
+  // stadsverkeer: echte maximumsnelheid (30/50 km/h uit OSM); zonder data 50 km/h, hoofdwegen iets harder
+  const lim=Math.min(cur.vmax||99,nxt.vmax||cur.vmax||99);
+  const cruise=Math.min(v.maxSpeed,(lim<99?Math.max(4,lim*1.03):cur.lane<1.5?11.5:13.5)*(v.cruiseK||(v.cruiseK=rand(.88,1.08))));
   let desired=cruise*(Math.abs(st.diff)>1.1?.32:Math.abs(st.diff)>.45?.6:1);
   // verkeerslicht bij de volgende knoop
   if(nxt.signal){
@@ -2188,7 +2201,7 @@ function updateDayCycle(dt){
   nightFactor=clamp(lerp(a.night,b.night,t)*1.15,0,1);
   if(scene.userData.starMat)scene.userData.starMat.opacity=nightFactor*.9;
   updateDeckNight(nightFactor);
-  setTramNight(nightFactor);
+  setTramNight(nightFactor);setBoatsNight(nightFactor);setPleinNight(nightFactor);
   setBikeNight(nightFactor);
   setEmcNight(nightFactor);
   if(RW.setFacadeGlow)RW.setFacadeGlow(.1+.32*(1-nightFactor)*clamp(sunLight.intensity/2.6,.4,1));
@@ -2224,7 +2237,7 @@ function makeIconTexture(symbol,bg,fg){
 }
 function createMissionMarker(){
   iconTextures.generic=makeIconTexture('!','#ffc565','#191919');
-  iconTextures.cash=makeIconTexture('$','#0c7a3c','#7dff9a');
+  iconTextures.cash=makeIconTexture('€','#0c7a3c','#7dff9a');
   iconTextures.car=makeIconTexture('➤','#ff9a00','#ffffff');
   iconTextures.flag=makeIconTexture('⚑','#01cdfe','#ffffff');
   iconTextures.finish=makeIconTexture('★','#ffd23c','#5a3200');
@@ -2299,6 +2312,15 @@ function resolveMissions(){
   RACE2=RACE2_DEF.map(([a,b,h])=>{const p=roadPt(a,b,h);return [p.x,p.z];});
   DELIVERY_SPOTS=['markthal','kubus','witteHuis','hny','deRotterdam','euromast','centraal','stadhuis','blaak','maritiem','noordereiland','willemsplein','garage','hospital']
     .map(k=>({n:LOC[k].name,p:P(k)}));
+  // echte zaken uit OpenStreetMap/Overture (restaurants, cafés, hotels, winkels) als bezorgadressen
+  const pois=(RW.osm?.pois||[]).filter(q=>['eten','koffie','kroeg','hotel','winkel','super'].includes(q[3]));
+  const stepK=Math.max(1,Math.floor(pois.length/32));
+  for(let i=0;i<pois.length;i+=stepK){
+    const [x,z,name]=pois[i],n=snapNodeXZ(x,z);
+    if(!n||dist2d(x,z,n.x,n.z)>45)continue;
+    const sp=spotFromNode(n);
+    DELIVERY_SPOTS.push({n:n.name?`${name} • ${n.name}`:name,p:[sp.x,sp.z]});
+  }
 }
 function randomDeliveryDef(idx){
   const a=choice(DELIVERY_SPOTS);
@@ -2386,8 +2408,8 @@ function completeMission(){
   player.hasPackage=false;
   if(packageMesh)packageMesh.visible=false;
   hideMarker();
-  addMoney(def.reward,true);AudioSys.missionDone();
-  showToast('MISSIE VOLTOOID','+$'+def.reward+'  •  '+def.name,2600);
+  addMoney(def.reward,true,'missie: '+def.name);AudioSys.missionDone();
+  showToast('MISSIE VOLTOOID','+'+formatEuro(def.reward)+'  •  '+def.name,2600);
   const p=player.group.position.clone();p.y+=2;
   spawnBurst(p,0xffd23c,16,4,2,.8,-4,4);
   spawnBurst(p,0xff71ce,12,3,1.7,.7,-4,4);
@@ -2565,17 +2587,16 @@ function endRun(type){
   AudioSys.setEngine(0,1,false);AudioSys.setSiren(0);
   setTimeout(()=>$('fade').classList.add('on'),750);
   setTimeout(()=>{
-    const fine=type==='busted'?Math.min(player.money,200+stars*300):Math.min(player.money,100+stars*75);
-    player.money=Math.max(0,player.money-fine);
+    const fine=wallet.take(type==='busted'?200+stars*300:100+stars*75,type==='busted'?'boete':'ziekenhuiskosten');
     player.health=100;player.armor=0;player.hasPackage=false;
     G.wantedPoints=0;G.busted=0;G.bustedWarned=false;
     clearPoliceCars();
     if(type==='busted'){
       teleportPlayer(LOC.police.x,LOC.police.z,LOC.police.yaw);
-      showSubtitle(`Borg betaald: -$${fine}. De agenten lachen je uit.`,2800,'AGENT');
+      showSubtitle(`Borg betaald: -${formatEuro(fine)}. De agenten lachen je uit.`,2800,'AGENT');
     }else{
       teleportPlayer(LOC.hospital.x,LOC.hospital.z,LOC.hospital.yaw);
-      showSubtitle(`Je wordt wakker in het Erasmus MC. Kosten: -$${fine}.`,2800,'VERPLEEGSTER');
+      showSubtitle(`Je wordt wakker in het Erasmus MC. Kosten: -${formatEuro(fine)}.`,2800,'VERPLEEGSTER');
     }
     mission.delayT=0;
     if(mission.def&&mission.active)resetMissionToStart();
@@ -2682,7 +2703,7 @@ function vehicleDutchName(v){
   return TYPE_NAMES[v.type]||'wagen';
 }
 function updateHUD(){
-  const moneyTxt='$'+player.money.toLocaleString('nl-NL');
+  const moneyTxt=wallet.format();
   if(hudCache.money!==moneyTxt){hudCache.money=moneyTxt;$('money').textContent=moneyTxt;}
   const mins=G.timeMinutes;
   const clockTxt=pad(Math.floor(mins/60)%24)+':'+pad(Math.floor(mins%60));
@@ -2768,6 +2789,7 @@ function mapOverlays(ctx,t,ppm,big,rot=0){
   };
   const dot=(x,z,r,fill,stroke='#fff',lw=2)=>{ctx.beginPath();ctx.arc(x,z,r/ppm,0,7);ctx.fillStyle=fill;ctx.fill();if(stroke){ctx.lineWidth=lw/ppm;ctx.strokeStyle=stroke;ctx.stroke();}};
   if(!LANDMARK_XY)LANDMARK_XY=LANDMARKS.map(([n,a,b])=>{const [x,z]=ll(a,b);return [n,x,z];});
+  mapOsm(ctx,ppm,big,txt,dot);
   if(big){
     for(const l of RW.labels){if(l[4]==='Water')txt(l[2],l[0],l[1],13,'#bfe6f2');}
     if(ppm>.8)for(const l of RW.labels){if(l[4]==='Weg'){let a=-l[3]*Math.PI/180;if(a>Math.PI/2)a-=Math.PI;if(a<-Math.PI/2)a+=Math.PI;txt(l[2],l[0],l[1],10,'#f2efe6',a);}}
@@ -2800,6 +2822,29 @@ function mapOverlays(ctx,t,ppm,big,rot=0){
     if(!(v.isPolice&&v.driver==='police'))continue;
     dot(v.group.position.x,v.group.position.z,big?6:7,flash?'#ff3344':'#3388ff','#fff',1.5);
   }
+}
+// OpenStreetMap-laag (osm.json): veerroutes, tramhaltes, metro, steigers, zaken
+let OSM_MAP=null;
+const POI_COL={eten:'#e5813a',koffie:'#b7834f',kroeg:'#d9b235',club:'#b05ad9',podium:'#b05ad9',hotel:'#4f8fd9',museum:'#3fae8f',galerie:'#3fae8f',monument:'#9c8a6a',theater:'#c05080',bioscoop:'#c05080',winkel:'#9aa2ad',super:'#6db35a',apotheek:'#4bb07a',kerk:'#8a8f99',sport:'#5aa0b3'};
+function mapOsm(ctx,ppm,big,txt,dot){
+  const O=RW.osm;if(!O)return;
+  if(!OSM_MAP){
+    // tramhaltes per naam samenvoegen (beide richtingen → één label)
+    const by=new Map();
+    for(const [x,z,n] of O.tramStops){const k=n;if(!by.has(k))by.set(k,[]);by.get(k).push([x,z]);}
+    const trams=[];for(const [n,ps] of by){const groups=[];for(const p of ps){const g=groups.find(g=>dist2d(g[0][0],g[0][1],p[0],p[1])<60);if(g)g.push(p);else groups.push([p]);}
+      for(const g of groups)trams.push([g.reduce((a,p)=>a+p[0],0)/g.length,g.reduce((a,p)=>a+p[1],0)/g.length,n]);}
+    OSM_MAP={trams};
+  }
+  ctx.save();
+  ctx.setLineDash([7/ppm,5/ppm]);ctx.strokeStyle='rgba(140,210,255,.85)';ctx.lineWidth=(big?2.2:2)/ppm;
+  for(const f of O.ferries){ctx.beginPath();f.pts.forEach(([x,z],i)=>i?ctx.lineTo(x,z):ctx.moveTo(x,z));ctx.stroke();}
+  ctx.restore();
+  if(big&&ppm>1.4)for(const [x,z,n,k] of O.pois){dot(x,z,2.6,POI_COL[k]||'#aaa',null);if(ppm>2.3)txt(n,x,z-7/ppm,9,'#e8e4da');}
+  for(const [x,z] of O.piers)dot(x,z,big?5:4.5,'#2f7fd0','#fff',1.5);
+  if(pleinInfo.built){const [x,z]=SKIHUT.front;dot(x,z,big?6:5,'#8a5a2b','#fff',1.5);txt('⛷',x,z,big?9:8,'#fff');if(big&&ppm>.9)txt(SKIHUT.name,x,z-12/ppm,11,'#ffe2b8');}
+  for(const [x,z,n] of OSM_MAP.trams){dot(x,z,big?4.5:4,'#d4202a','#fff',1.5);if(big&&ppm>1.0)txt(n,x,z-11/ppm,10,'#ffd9d9');}
+  for(const [x,z,n] of O.metro){dot(x,z,big?7:6,'#e3001b','#fff',1.5);txt('M',x,z,big?9:8,'#fff');if(big&&ppm>.7)txt(n,x,z+13/ppm,11,'#ffb3b3');}
 }
 function drawPlayerArrow(ctx,x,y,heading,s){
   ctx.save();ctx.translate(x,y);ctx.rotate(heading);
@@ -2861,7 +2906,7 @@ function drawBigMap(){if(!RW.ready)return;
   drawPlayerArrow(ctx,W/2+(p.x-cx)*ppm,H/2+(p.z-cz)*ppm,Math.atan2(Math.sin(heading),-Math.cos(heading)),14);
   ctx.fillStyle='rgba(255,255,255,.9)';ctx.font='900 30px Arial';ctx.textAlign='center';ctx.fillText('N ↑',W-50,46);
   ctx.font='600 14px Arial';ctx.textAlign='left';ctx.fillStyle='rgba(255,255,255,.75)';
-  ctx.fillText('Kaart: BGT (Kadaster) + NWB (Rijkswaterstaat), CC0 • scroll = zoom',14,H-14);
+  ctx.fillText('BGT + NWB (CC0) • © OpenStreetMap-bijdragers (ODbL) • scroll = zoom',14,H-14);
 }
 /* ================= OPSLAAN / LADEN / START ================= */
 const SAVE_KEY='maassluisViceSaveV1';
@@ -2885,8 +2930,7 @@ function saveGame(manual=false){
 function applyLoadedSave(){
   if(!loadedSave)return;
   inventory.restore(loadedSave.inventory);
-  player.money=clamp(loadedSave.money||250,0,99999999);
-  if(player.money<250&&loadedSave.money===undefined)player.money=250;
+  wallet.set(loadedSave.money===undefined?START_BALANCE:loadedSave.money);
   mission.idx=clamp(parseInt(loadedSave.missionIdx||0),0,999);
   player.health=clamp(loadedSave.health||100,20,100);
   player.armor=clamp(loadedSave.armor||0,0,100);
@@ -2899,7 +2943,7 @@ function resetGame(){
   const cb=$('continueBtn');if(cb)cb.style.display='none';
   for(let i=vehicles.length-1;i>=0;i--)if(vehicles[i].marked&&vehicles[i]!==player.vehicle)removeVehicle(vehicles[i]);
   mission.vehicle=null;mission.active=false;mission.def=null;mission.delayT=0;
-  player.money=250;player.health=100;player.armor=0;
+  wallet.set(START_BALANCE);player.health=100;player.armor=0;
   G.wantedPoints=0;G.busted=0;G.hiddenT=0;
   clearPoliceCars();
   G.dead=false;
@@ -2918,7 +2962,7 @@ function startGame(withSave){
   else{
     try{localStorage.removeItem(SAVE_KEY);}catch(e){}
     loadedSave=null;
-    player.money=250;mission.idx=0;
+    wallet.set(START_BALANCE);mission.idx=0;
   }
   $('titleScreen').classList.add('hidden');
   $('hud').classList.add('on');
@@ -3003,6 +3047,10 @@ function simulate(nowMs,step,render=true){
       const pp=player.group.position;return (pp.x-x)**2+(pp.z-z)**2<2.2*2.2;
     });
     tramCircles(TRAMC);
+    updateBoats(dt,camera.position);
+    {const pu=pleinUpdate(player.group.position,RW);
+      if(pu.ev==='enter')showToast(SKIHUT.name,SKIHUT.adres+' • Après-ski, het hele jaar',2600);
+      else if(pu.ev==='leave')showToastSmall('Stadhuisplein');}
     maintainCyclists(dt);
     updateCyclists(dt);
     updatePeds(dt);
@@ -3046,12 +3094,19 @@ window.__debugView=v=>{
     const car=spawnVehicle(v.car,p.x,p.z,Math.atan2(hv.x,hv.z),'parked',0x2b3a4a,false,n.y);enterVehicle(car);resetFollow(CAM,car.yaw);}
   if(v.drive)G.debugDrive=v.drive;
   if(v.tramAt)console.log('tram geplaatst',placeTramNear(v.tramAt[0],v.tramAt[1]));
+  if(v.atBoat!==undefined){const b=boatInfo()[v.atBoat];if(b){const w=RW.waterLevel,d=v.dist||22;G.debugCam={cam:[b.x+d*.7,w+(v.h||7),b.z+d*.7],look:[b.x,w+1.5,b.z],fov:55};}}
+  if(v.skihut){const S=SKIHUT,c=Math.cos(S.yaw),s=Math.sin(S.yaw),W=(u,f)=>[S.front[0]+u*c+f*s,S.front[1]-u*s+f*c];
+    if(v.skihut==='outside'){const a=W(1.5,-7.5),b=W(0,1);G.debugCam={cam:[a[0],S.floor+1.7,a[1]],look:[b[0],S.floor+2.8,b[1]],fov:60};}
+    else if(v.skihut==='player'){const a=W(S.door.u,-3);teleportPlayer(a[0],a[1],S.yaw);resetFollow(CAM,player.yaw);}
+    else{const a=W(-1.9,1.2),b=W(1.4,8.5);G.debugCam={cam:[a[0],S.floor+1.65,a[1]],look:[b[0],S.floor+1.2,b[1]],fov:62};}}
+  if(v.atStop){const s=stopSignPose(v.atStop);if(s){const fx=Math.sin(s.yaw),fz=Math.cos(s.yaw),d=v.dist||6;G.debugCam={cam:[s.x+fx*d+fz*2,s.y+1.7,s.z+fz*d-fx*2],look:[s.x,s.y+2.2,s.z],fov:55};}}
   if(v.cyclists)for(let i=0;i<v.cyclists;i++)spawnCyclist(6);
   if(v.atCyclist!==undefined&&cyclists.length){const c=cyclists[v.atCyclist%cyclists.length],p=c.group.position,ry=c.group.rotation.y+(v.side||0);
     const fx=Math.sin(ry),fz=Math.cos(ry);G.debugCam={cam:[p.x-fx*4.5+fz*1.5,p.y+1.9,p.z-fz*4.5-fx*1.5],look:[p.x+fx*2,p.y+.9,p.z+fz*2],fov:50};}
 };
+window.__stopPose=name=>stopSignPose(name);
 window.__stats=()=>({calls:renderer.info.render.calls,tris:renderer.info.render.triangles,geos:renderer.info.memory.geometries,texs:renderer.info.memory.textures,
-  rw:RW.stats,vehicles:vehicles.length,peds:peds.length,cyclists:cyclists.length,player:player.group.position.toArray().map(v=>+v.toFixed(1))});
+  rw:RW.stats,trams:tramInfo(),boats:boatInfo(),plein:pleinInfo,interior:(RW.interiorAt&&RW.interiorAt(player.group.position.x,player.group.position.z)?.name)||null,vehicles:vehicles.length,peds:peds.length,cyclists:cyclists.length,player:player.group.position.toArray().map(v=>+v.toFixed(1))});
 // testhaak: wat ligt er onder schermpunt (nx, ny in -1..1)?
 window.__pick=(nx,ny)=>{
   const rc=new THREE.Raycaster();rc.setFromCamera(new THREE.Vector2(nx,ny),camera);
@@ -3128,9 +3183,12 @@ async function boot(){
     // 1) echte stad: hoogtes, wegen, gebouwen (3D Rotterdam), bruggen (niet in de ontwikkelwereld)
     const focus={x:-150,z:-230};
     if(!IS_DEV_WORLD)await loadRealWorld({scene,renderer,focus},(f,label)=>say(`Rotterdam laden… ${Math.round(f*100)}%  (${label})`));
+    else await loadSkyOnly({scene,renderer}).catch(err=>console.warn('hemel',err));
     if(!IS_DEV_WORLD){
     try{buildErasmusDeck(scene,RW);}catch(err){console.warn('Erasmusbrug-dek',err);}
     try{const tr=buildTrams(scene,RW,10);console.log('trams',tr);}catch(err){console.warn('trams',err);}
+    try{const bt=buildBoats(scene,RW);console.log('boten',bt);}catch(err){console.warn('boten',err);}
+    try{console.log('stadhuisplein',buildStadhuisplein(scene,RW));}catch(err){console.warn('stadhuisplein',err);}
     }
     prewarmVehicles();
     // 2) mensen

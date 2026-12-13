@@ -34,6 +34,9 @@ const MATS = [
   {id: 'brick', src: 'polyhaven', asset: 'brick_wall_02', size: 2.5, res: 1024},
   {id: 'metal', src: 'ambientcg', asset: 'Metal032', size: 1, res: 512},
   {id: 'bark', src: 'polyhaven', asset: 'bark_brown_02', size: 1.5, res: 512},
+  // interieur/gevel De Après Skihut (Stadhuisplein)
+  {id: 'wood_planks', src: 'polyhaven', asset: 'wood_planks', size: 2, res: 1024},
+  {id: 'wood_floor', src: 'polyhaven', asset: 'wood_floor_deck', size: 2, res: 1024},
 ];
 const HDRI = 'kloofendal_48d_partly_cloudy_puresky';
 

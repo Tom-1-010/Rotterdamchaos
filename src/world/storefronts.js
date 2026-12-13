@@ -7,6 +7,8 @@
 // een entree met deur en duwstang, een gevelreclamebord en soms een zonneluifel.
 // Alles wordt per wereldchunk samengevoegd tot een handvol draw calls.
 import * as THREE from 'three';
+import {pointGrid} from './osm-data.js';
+import {inPlein} from './stadhuisplein.js';
 
 const SURF = {ASPHALT: 0, KLINKER: 1, TILES: 2, BIKE: 3, PAVING: 6, BUILDING: 11, WATER: 8};
 const SHOPS = [
@@ -22,6 +24,58 @@ const night = {f: 0};
 
 function hash(i) { let x = (i + 1) * 2654435761 >>> 0; x ^= x >>> 13; x = Math.imul(x, 1274126177) >>> 0; return (x >>> 0) / 4294967296; }
 function canvas(w, h) { const c = document.createElement('canvas'); c.width = w; c.height = h; return c; }
+
+// Echte zaken (OpenStreetMap/Overture-POI's in public/world/osm.json): soort → bordkleur, tekst, interieur
+const POI_STYLE = {
+  eten: ['#8a2a20', '#fff2d8', 1], koffie: ['#1f2b24', '#e9dcc0', 1], kroeg: ['#2a1a10', '#f2d27a', 1], super: ['#d23a1c', '#ffffff', 0],
+  winkel: ['#111111', '#f0f0f0', 5], apotheek: ['#0d7a4a', '#ffffff', 3], hotel: ['#0f3d63', '#ffffff', 7], sport: ['#18324f', '#ffd34a', 4],
+  galerie: ['#e8e8e8', '#111111', 7], podium: ['#3a1f3f', '#f2d27a', 7], museum: ['#202a3a', '#ffffff', 7], bioscoop: ['#101010', '#e8c040', 7],
+  ziekenhuis: ['#0d5a8a', '#ffffff', 3], politie: ['#14286e', '#ffffff', 7],
+};
+let poiIndex = null;
+const chunkSigns = new Set();
+function poisFor(RW) {
+  if (poiIndex !== null) return poiIndex;
+  const list = (RW.osm?.pois || []).filter(p => POI_STYLE[p[3]] && p[2]);
+  poiIndex = list.length ? {list, grid: pointGrid(list, 20)} : false;
+  return poiIndex;
+}
+// dichtstbijzijnde zaak vóór een gevelsegment (binnen ±9 m van het segment, aan de pandzijde of op de stoep)
+function poiForFacade(P, ax, az, bx, bz, nx, nz, used) {
+  const L = Math.hypot(bx - ax, bz - az), tx = (bx - ax) / L, tz = (bz - az) / L;
+  let best = -1, bd = 1e9;
+  // rasterquery op vijf steekpunten 3 m achter de gevel (POI's liggen meestal in het pand)
+  for (let t = 0; t <= 1.001; t += .25) {
+    const px = ax + (bx - ax) * t - nx * 3, pz = az + (bz - az) * t - nz * 3;
+    const i = P.grid.nearest(px, pz, 9);
+    if (i < 0 || used.has(i)) continue;
+    const p = P.list[i], u = (p[0] - ax) * tx + (p[1] - az) * tz, d = (p[0] - ax) * nx + (p[1] - az) * nz;
+    if (u < -1.5 || u > L + 1.5 || d > 4 || d < -14) continue;
+    const score = Math.abs(d + 3) + Math.max(0, -u, u - L) * 2;
+    if (score < bd) { bd = score; best = i; }
+  }
+  return best;
+}
+function drawSign(x, X, Y, cw, ch, name, bg, fg) {
+  x.fillStyle = bg; x.fillRect(X, Y, cw, ch);
+  x.fillStyle = 'rgba(255,255,255,.08)'; x.fillRect(X, Y, cw, ch * .08);
+  x.fillStyle = 'rgba(0,0,0,.25)'; x.fillRect(X, Y + ch * .92, cw, ch * .08);
+  x.fillStyle = fg; x.textAlign = 'center'; x.textBaseline = 'middle';
+  let fs = ch * .44;
+  x.font = `bold ${fs}px "Helvetica Neue", Arial, sans-serif`;
+  while (fs > ch * .2 && x.measureText(name).width > cw * .92) { fs -= 2; x.font = `bold ${fs}px "Helvetica Neue", Arial, sans-serif`; }
+  x.fillText(name, X + cw / 2, Y + ch * .52);
+}
+// atlas per chunk met de echte namen (4 x 4 vakken; hetzelfde UV-schema als de generieke atlas)
+function chunkSignMaterial(labels) {
+  const c = canvas(1024, 256), x = c.getContext('2d');
+  labels.forEach(([name, bg, fg], i) => drawSign(x, (i % 4) * 256, Math.floor(i / 4) * 64, 256, 64, name.length > 26 ? name.slice(0, 25) + '…' : name, bg, fg));
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8;
+  const m = mats.sign.clone(); m.map = m.emissiveMap = t;
+  chunkSigns.add(m);
+  m.addEventListener('dispose', () => { chunkSigns.delete(m); t.dispose(); });
+  return m;
+}
 
 /* ---------- texturen ---------- */
 function signAtlas() {
@@ -204,6 +258,15 @@ export function buildStorefronts(ch, RW) {
   const walk = s => s === SURF.TILES || s === SURF.PAVING || s === SURF.KLINKER;
   let count = 0;
   const terr = [], plant = [];
+  // echte zaaknamen: alleen een eigen bordatlas als er POI's in (de buurt van) dit vak liggen
+  const P = poisFor(RW), used = new Set(), labels = [], cellOf = new Map();
+  const hasReal = P && P.list.some(p => p[0] > x0 - 10 && p[0] < x0 + CS + 10 && p[1] > z0 - 10 && p[1] < z0 + CS + 10);
+  const cellFor = (key, label) => {
+    if (cellOf.has(key)) return cellOf.get(key);
+    if (labels.length >= 16) return -1;
+    labels.push(label); cellOf.set(key, labels.length - 1);
+    return labels.length - 1;
+  };
   for (let [ax, az, bx, bz, id] of segs) {
     const L = Math.hypot(bx - ax, bz - az);
     if (L < 4.5) continue;
@@ -220,14 +283,32 @@ export function buildStorefronts(ch, RW) {
     // alleen panden met meerdere bouwlagen; een deel van de gevels krijgt geen pui (woningen, blinde gevels)
     const roof = RW.roofAt(mx - nx * 1.5, mz - nz * 1.5), g0 = RW.groundAt(mx + nx * 1.2, mz + nz * 1.2);
     if (!(roof - g0 > 5.5)) continue;
-    if (hash(id * 3 + 1) < .22) continue;
+    // eigen gevels (De Après Skihut) en het Stadhuisplein-terrasveld niet overschrijven
+    if (RW.interiorAt && (RW.interiorAt(mx - nx * 1.2, mz - nz * 1.2) || RW.interiorAt(mx + nx * .4, mz + nz * .4))) continue;
+    let poi = hasReal ? poiForFacade(P, ax, az, bx, bz, nx, nz, used) : -1;
+    if (poi < 0 && inPlein(mx, mz)) continue; // op het Stadhuisplein alleen echte zaken (zie stadhuisplein.js)
+    if (poi < 0 && hash(id * 3 + 1) < .22) continue;
     // lokaal stelsel: u langs, v omhoog, d naar buiten (zodat 'oorsprong' bij A op stoephoogte ligt)
     const ox = ax + nx * .1, oz = az + nz * .1;
     // u loopt langs t; zorg dat de rechterhand-regel klopt (t × up = n?)
     const F = (u, v, d) => [ox + tx * u + nx * d, g0 + v, oz + tz * u + nz * d];
     F.t = [tx, tz]; F.n = [nx, nz];
     const shop = Math.floor(hash(id * 7 + 3) * SHOPS.length);
-    const inter = SHOPS[shop][3];
+    let inter = SHOPS[shop][3], cell = shop, name = SHOPS[shop][0], kind = null;
+    if (hasReal) {
+      if (poi >= 0) {
+        const p = P.list[poi], st = POI_STYLE[p[3]];
+        const c = cellFor('p' + poi, [p[2], st[0], st[1]]);
+        if (c >= 0) { used.add(poi); cell = c; inter = st[2]; name = p[2]; kind = p[3]; } else poi = -1;
+      }
+      if (poi < 0) {
+        let c = cellFor('g' + shop, SHOPS[shop]);
+        if (c < 0) c = [...cellOf].find(([k]) => k[0] === 'g')?.[1] ?? 0;
+        cell = c;
+        const lab = labels[c]; name = lab[0];
+      }
+    }
+    const isFood = kind ? ['eten', 'koffie', 'kroeg', 'super'].includes(kind) : [0, 1, 3, 7, 9, 12].includes(shop);
     const mods = Math.max(1, Math.round((L - .6) / 4.2)), w = (L - .6) / mods;
     const H = 2.75, fasc0 = 2.95, fasc1 = 3.6;
     const doorMod = Math.floor(hash(id * 11) * mods);
@@ -246,9 +327,10 @@ export function buildStorefronts(ch, RW) {
         const dw = Math.min(1.2, (g1u - g0u) * .45);
         const ds = hash(id + k) < .5 ? g0u : g1u - dw;
         // deur: glas tot de grond, kozijn eromheen, duwstang
-        if ([0,1,3,7,9,12].includes(shop)) {
+        if (isFood || kind === 'apotheek') {
           const [x,y,z]=F(ds+dw/2,0,1.35);
-          const site={x,y,z,name:SHOPS[shop][0],medical:shop===3,food:shop!==1,drink:shop!==0};
+          const site=kind?{x,y,z,name,medical:kind==='apotheek',food:kind==='eten'||kind==='super'||kind==='koffie',drink:kind!=='apotheek'}
+            :{x,y,z,name,medical:shop===3,food:shop!==1,drink:shop!==0};
           services.add(site);
           (ch.services??=[]).push(site);
         }
@@ -265,7 +347,7 @@ export function buildStorefronts(ch, RW) {
           [[0, v0], [Wp, v0], [Wp, v1], [0, v1]], [tx, tz, nx, nz], [Wp, H + .45, inter, 4.5]);
       }
       // gevelreclame (doorlopend over de pui, bord per module met naam in het midden)
-      const cell = shop, cu = (cell % 4) / 4, cv = 1 - (Math.floor(cell / 4) + 1) / 4;
+      const cu = (cell % 4) / 4, cv = 1 - (Math.floor(cell / 4) + 1) / 4;
       const showName = k === Math.floor(mods / 2);
       boxLocal(B.sign, F, u0, u1, fasc0, fasc1, -.02, .2, 1, showName ? [cu + .002, cv + .02, cu + .248, cv + .228] : [cu + .01, cv + .2, cu + .02, cv + .23]);
       // luifel bij een deel van de winkels (horeca/bakker/bloemen)
@@ -282,7 +364,7 @@ export function buildStorefronts(ch, RW) {
       // terras (horeca) of plantenbak voor de pui, alleen als er ruim stoep is
       const tx2 = F(( u0 + u1) / 2, 0, 2.6), tx4 = F((u0 + u1) / 2, 0, 4.2);
       const yawF = Math.atan2(nx, nz);
-      if ([0, 1].includes(inter) && k !== doorMod && walk(RW.surf(tx2[0], tx2[2])) && walk(RW.surf(tx4[0], tx4[2]))) terr.push([tx2[0], RW.groundAt(tx2[0], tx2[2]), tx2[2], yawF + (hash(id + k * 3) - .5) * .4]);
+      if ([0, 1].includes(inter) && k !== doorMod && !inPlein(mx, mz) && walk(RW.surf(tx2[0], tx2[2])) && walk(RW.surf(tx4[0], tx4[2]))) terr.push([tx2[0], RW.groundAt(tx2[0], tx2[2]), tx2[2], yawF + (hash(id + k * 3) - .5) * .4]);
       else if (hash(id * 13 + k) < .25) { const pp = F(u0 + .45, 0, .55); if (walk(RW.surf(pp[0], pp[2]))) plant.push([pp[0], RW.groundAt(pp[0], pp[2]), pp[2], yawF + Math.PI / 2]); }
       count++;
     }
@@ -292,7 +374,9 @@ export function buildStorefronts(ch, RW) {
   for (const [k, buf] of Object.entries(B)) {
     const geo = buf.geo();
     if (!geo) continue;
-    const m = new THREE.Mesh(geo, mats[k]);
+    const own = k === 'sign' && hasReal && labels.length;
+    const m = new THREE.Mesh(geo, own ? chunkSignMaterial(labels) : mats[k]);
+    if (own) m.userData.ownMaterial = true;
     m.castShadow = k === 'awning' || k === 'sign';
     m.receiveShadow = true;
     m.matrixAutoUpdate = false;
@@ -315,4 +399,5 @@ export function updateStorefrontsNight(f) {
   if (!mats) return;
   mats.glass.userData.u.sfNight.value = f;
   mats.sign.emissiveIntensity = .08 + f * .9;
+  for (const m of chunkSigns) m.emissiveIntensity = mats.sign.emissiveIntensity;
 }
