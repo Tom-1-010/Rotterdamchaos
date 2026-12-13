@@ -118,12 +118,21 @@ export const AudioSys={
   missionFail(){[392,330,262,196].forEach((f,i)=>setTimeout(()=>this.beep(f,.25,'sawtooth',.1),i*130));},
   explosion(){this.noiseHit(.8,.7,420);this.beep(48,.7,'sine',.6);},
   trainHorn(){if(!this.ctx)return;const t=this.ctx.currentTime;[311,370].forEach(f=>{const o=this.ctx.createOscillator(),g=this.ctx.createGain();o.type='sawtooth';o.frequency.value=f;g.gain.setValueAtTime(.0001,t);g.gain.exponentialRampToValueAtTime(.09,t+.15);g.gain.setValueAtTime(.09,t+1.1);g.gain.exponentialRampToValueAtTime(.0001,t+1.5);o.connect(g).connect(this.master);o.start(t);o.stop(t+1.6);});},
-  setEngine(speed,maxSpeed,active){
+  setEngine(speed,maxSpeed,active,profile=null){
     if(!this.ctx||!this.engineGain)return;
-    const target=active? .05+Math.abs(speed)/Math.max(1,maxSpeed)*.09 : 0;
+    const p=profile||{};
+    const ev=p.type==='ev';
+    const sp=Math.abs(speed);
+    const target=active?(ev?.035:.05)+sp/Math.max(1,maxSpeed)*(ev?.05:.09) : 0;
     this.engineGain.gain.setTargetAtTime(target,this.ctx.currentTime,.08);
-    this.engineOsc.frequency.setTargetAtTime(48+Math.abs(speed)*3.4,this.ctx.currentTime,.06);
-    this.engineFilter.frequency.setTargetAtTime(240+Math.abs(speed)*9,this.ctx.currentTime,.1);
+    if(this.engineOsc.type!== (ev?'sine':p.type==='diesel'?'square':'sawtooth')){
+      this.engineOsc.type=ev?'sine':p.type==='diesel'?'square':'sawtooth';
+    }
+    const base=ev?(p.idleHz||900)/3:(p.idleHz||44);
+    const per=ev?(p.hzPerMs||26):(p.hzPerMs||3.3);
+    this.engineOsc.frequency.setTargetAtTime(base+sp*per,this.ctx.currentTime,.06);
+    const filter=ev?(p.filter||2600):(p.filter||300)+sp*(ev?18:9);
+    this.engineFilter.frequency.setTargetAtTime(filter,this.ctx.currentTime,.1);
   },
   setSiren(vol){
     if(!this.ctx||!this.sirenGain)return;

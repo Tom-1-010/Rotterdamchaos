@@ -14,6 +14,7 @@ const out=o=>console.log(typeof o==='string'?o:JSON.stringify(o,null,2));
 const HELP=`rc — Rotterdamchaos CLI
   assets search <zoekterm> [--type model|material|hdri] [--source polyhaven,ambientcg,sketchfab] [--limit 10]
   assets import <provider:id> [--type model|material|hdri] [--res 1k] [--category prop|vehicle|...]
+  assets import-vehicle <bestand.glb> [--id x] [--name x] [--license CC0] [--author x] [--brand x] [--style hatch|van|...]
   assets list [--category x] | info <id> | search-local <term> | validate | optimize <id> [--max-tex 1024]
   world list [--district id] | validate | export     (leest config/worlds/**/*.json)
   geo fetch <overpass|3dbag|pdok> --bbox south,west,north,east --out <bestand>    (echte data, zie scripts/lib/geo.mjs)
@@ -32,6 +33,14 @@ try{
     else if(cmd==='validate'){
       const reg=await loadRegistry();const res=reg.validate({checkFiles:p=>fsSyncExists(path.join(ROOT,'public',p))});
       out({assets:reg.map.size,issues:res});process.exitCode=res.some(r=>r.errors.length)?1:0;}
+    else if(cmd==='import-vehicle'){
+      const {importVehicleAsset}=await import('./lib/vehicle-import.mjs');
+      const r=await importVehicleAsset(pos[0],{
+        id:flags.id,name:flags.name,license:flags.license||'CC0',licenseUrl:flags['license-url']||'',
+        author:flags.author||'onbekend',sourceUrl:flags.url||'',brand:flags.brand||'',modelName:flags.model||'',
+        style:flags.style||'hatch',log:console.error});
+      out({imported:r.record.id,record:r.record,warnings:r.warnings});
+    }
     else if(cmd==='optimize'){
       const reg=await loadRegistry();const a=reg.get(pos[0]);if(!a)throw new Error('onbekend asset');
       const f=path.join(ROOT,'public',a.files.main);const meta=await optimizeModel(f,f+'.opt',{maxTex:+flags['max-tex']||1024});

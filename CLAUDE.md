@@ -31,7 +31,8 @@ src/world/             geometry (water/brughoogte), navgraph (verkeersgraaf), ge
                        stadhuisplein (Stadhuisplein + begaanbare De Après Skihut; gemeten op PDOK-luchtfoto)
 src/entities/          registry (vehicles/peds/pickups-lijsten), people (Rocketbox-avatars)
 src/systems/           audio (gesynthetiseerd), trafficlights
-src/game/              inventory (+wheel UI)
+src/game/              inventory (+wheel UI), legacy procedurele voertuigmodellen (fallback voor truck/bus)
+src/vehicles/         catalogus, parametrische auteur, GLB-runtime/rig, deuren/lichten/schade, voertuiginventaris, HUD
 src/assets/            schema (assetrecord+validatie+budgetten), registry (AssetRegistry), loader (GLB/PBR/HDRI + cache + refcount), materials (MaterialLibrary),
                        textures (legacy canvastexturen), providers/ (polyhaven, ambientcg, sketchfab)
 src/editor/            In-browser World Editor (index.js, ui.js, flycam.js)
@@ -66,6 +67,9 @@ Beschikbaar in dev of met `?rc=1`. Synchroon tenzij vermeld. Alles wat de editor
 | `rc.camera.setPosition({position,target,fov})` (vergrendelt), `release()`, `get()` | Vaste camera voor tests/screenshots |
 | `rc.performance.getStats()` / `setProfile(name)` / `budgets()` | fps, draw calls, driehoeken, geheugen, adaptieve geschiedenis |
 | `rc.game.state()/teleport(x,z)/advance(ms)/entities()` | Spelstatus (zelfde als `render_game_to_text`) |
+| `rc.vehicles.list()/pipeline()/instances()/state(id)` | Voertuigcatalogus, geladen GLB's, actieve voertuigen en hun rig/schade/inventaris |
+| `rc.vehicles.spawn(modelId,{x,z,yaw,color,driver})/studio(modelId)/remove(id)` | Voertuig plaatsen, voor de camera zetten of opruimen |
+| `rc.vehicles.setPart(id,part,open)/setColor/setLights/setIndicator/setDamage/setHandling/setLOD/repair` | Vehicle Studio-besturing (deuren, motorkap, klep, spiegels, lak, lampen, schade, LOD, rijeigenschappen) |
 | `rc.editor.enable()/disable()/select(id)/setTool()/place(cfg)/focus(id)/snapshot()` | Editor |
 
 Test-hooks (altijd aanwezig): `window.advanceTime(ms)` (vaste stappen + render), `window.render_game_to_text()`.
@@ -79,6 +83,7 @@ Test-hooks (altijd aanwezig): `window.advanceTime(ms)` (vaste stappen + render),
 - **Flow:** `rc assets search "bench" --type model` → `rc assets import polyhaven:<id> --type model --res 1k` (download → glTF-Transform: dedup, prune, weld, quantize, WebP-textures ≤1024, Meshopt → `public/assets/<categorie>/<provider>/<id>/*.glb` → record in `public/assets/registry.json`). Materialen: `--type material` (ambientCG `Bricks075A`, Poly Haven). HDRI: `--type hdri`.
 - **Record per asset** (`src/assets/schema.js`): id (`provider.naam`), categorie, bron+url+auteur+datum, licentie (alleen CC0/CC-BY/…; CC-BY vereist `license.attribution`), `files.main`, werkelijke `dimensions` (m), materialen/textures, `lods`, `colliders`, `animations`, `cost` (driehoeken, draw calls, textuurbytes, bestandsgrootte). `rc assets validate` moet foutloos zijn.
 - **Gebruik in de wereld:** `rc.world.addObject({kind:'furniture',asset:'polyhaven.street_lamp_01',position:[..]})`. De `AssetLoader` cachet bron, deelt geometrie/materialen tussen instanties en telt referenties (`disposeUnused()` geeft geheugen vrij).
+- **Voertuigen:** `npm run assets:vehicles` bouwt alle catalogusmodellen naar `public/assets/vehicle/**` (GLB LOD0/1/2 + WebP-detailatlas, Meshopt) en schrijft registry-records. Extern importeren: `node scripts/rc.mjs assets import-vehicle auto.glb --license CC-BY --author ...` (eist `body` + vier `wheel_*`-knooppunten; zie `docs/vehicles.md`). `npm run qa:vehicles` maakt vier aanzichten + actiefoto per model.
 - **Beschikbaar maar niet meegeleverd:** KTX2/Draco (geef `ktx2Path`/`dracoPath` aan `AssetLoader`; transcoders ontbreken), Blender headless (niet geïnstalleerd in de cloudomgeving), `toktx`. Gebruik WebP + Meshopt tot die er zijn.
 - Budget per asset: prop ≤ 20k tris, voertuig ≤ 60k, gebouw ≤ 150k, textuurgeheugen ≤ 8 MB (waarschuwing, geen blokkade — maak dan LOD's).
 
@@ -153,7 +158,7 @@ Console-errors bij opstarten; spel niet meer startbaar (`#startBtn`, `?autostart
 | 2 Asset Manager, World Engine, AI-API | **Klaar en getest** (assets zoeken/importeren/optimaliseren/registreren, chunk-streaming, registry, `window.rc`, CLI). Sketchfab, KTX2, Draco, Blender: niet getest/niet beschikbaar. |
 | 3 Editor + kwaliteitscontrole | **Klaar en getest** (editor-e2e, 16 visuele scenes op echte Rotterdamse plekken (incl. Stadhuisplein en Skihut-interieur); baselines 13-12-2026 vernieuwd omdat ze nog de oude procedurele stad toonden). Animatie-editor en LOD-editor zijn minimaal (clipnaam, max-afstand). |
 | 4 Afgewerkt testgebied Erasmusbrug | **Begonnen, niet af:** geografisch correct skelet (BGT-wegen/fietspaden/water/bruggen, 96 panden als blokken, bomen, straatmeubilair) in `rotterdam-dev`. Nog zonder Erasmusbrug-pyloon, gevelassets, voertuigen, mensen, geluid. |
-| 5 Hoogwaardige assets/voertuigen/personages/geluid | **Niet gestart** (één Poly Haven-lantaarn, één baksteenmateriaal en één HDRI zijn als pijplijnproef geïmporteerd). Rocketbox-personages ongewijzigd. |
+| 5 Hoogwaardige assets/voertuigen/personages/geluid | **Voertuigen gestart/werkend:** 20 CC0 GLB-modellen via `src/vehicles/` + `scripts/build-vehicle-assets.mjs`, met LOD/Meshopt/WebP, deuren, wielen, interieur, verlichting, schade, inventaris en Vehicle Studio. Zie `docs/vehicles.md`. Personages/geluid ongewijzigd. |
 | 6 Overige stadsdelen | **Niet gestart.** |
 | 7 OSM-verrijking echte stad | **Klaar en getest** (unit `osm-data.test.js`, smoke, visuele QA): echte tramhaltes + haltepalen + bestemmingsborden, 137 echte verkeerslichtkruisingen, OSM-maxsnelheden voor AI-verkeer, veerdienst/waterbus/watertaxi's, kaartlaag, bezorgklussen naar echte zaken, zebrapaden op 687 OSM-oversteekplaatsen, winkelborden met echte zaaknamen (bordatlas per chunk). Beperking: lijnnummers maar deels uit OSM; bootmodellen procedureel. |
 | 8 Stadhuisplein + Skihut | **Klaar en getest** (unit `stadhuisplein.test.js`, smoke-stap 'Skihut begaanbaar', QA-scenes `stadhuisplein`/`skihut`): terrasvelden, wintertuinen met echte naamborden, parasols, schermen, heaters, monumentplateau, De Après Skihut met chaletgevel en interieur. Mechanisme `RW.addInterior` (eigen wanden, deur in pandcontour, camera binnen, fotomodel weggesneden) is herbruikbaar voor andere panden. Beperking: geen Street View/Google-beelden gebruikt (niet toegankelijk/ToS); gevels zijn naar luchtfoto en OSM, interieur is een interpretatie. |
