@@ -63,3 +63,15 @@ Nog niet gedaan:
 - KTX2 (toktx ontbreekt; WebP gebruikt)
 - trams op de rails
 - AHN direct inlezen
+
+Testrondes 2 t/m 6 (13 december, `tools/visual-check.mjs`):
+- Gevonden en opgelost:
+  - grond- en gebouwchunks negeerden de kwantisatie-transform, waardoor de grond onzichtbaar en wit was
+  - fotogevels waren te donker
+  - de camera zat in boomkruinen
+  - het water vertoonde pixelruis
+  - de bestuurder stak door het dak
+  - de nacht was zonder licht; er zijn nu lichtvlekken onder de BGT-lantaarns
+  - naden in het brugdekraster bij de Erasmusbrug (beweegbaar deel) lieten auto's door de brug vallen
+- Resultaat: de autopiloot rijdt over de hele Erasmusbrug op 15,5 m NAP en 39 km/u.
+- Bij elke ronde 0 consolefouten.
