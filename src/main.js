@@ -1829,6 +1829,7 @@ function pedsNear(dist){
 }
 function updatePlayerInCar(dt){
   const v=player.vehicle;if(!v)return;
+  if(G.debugDrive){updateTraffic(v,dt);return;} // testhaak: autopiloot over het wegennet
   const axis=inputAxis();
   const handbrake=!!(keys['Space']||touchJumpQueued);
   const controls={throttle:axis.y>-0.05?axis.y:axis.y,steer:-axis.x,handbrake};

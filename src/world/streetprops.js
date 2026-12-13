@@ -185,6 +185,13 @@ function buildLib(RW) {
   const trees = [0, 1, 2].map(k => {
     const g = makeTree(k * 31 + 7, k);
     const lm = new THREE.MeshStandardMaterial({map: leafTexture(leafSets[k]), alphaTest: .42, side: THREE.DoubleSide, vertexColors: true, roughness: .82, envMapIntensity: .35});
+    // bladeren vlak bij de camera wegsnijden (camera kan niet in een kruin 'vastzitten')
+    lm.onBeforeCompile = sh => {
+      sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vLeafW;')
+        .replace('#include <worldpos_vertex>', '#include <worldpos_vertex>\n#ifdef USE_INSTANCING\nvLeafW = (modelMatrix * instanceMatrix * vec4(transformed, 1.0)).xyz;\n#else\nvLeafW = (modelMatrix * vec4(transformed, 1.0)).xyz;\n#endif');
+      sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vLeafW;')
+        .replace('#include <alphatest_fragment>', '#include <alphatest_fragment>\nif (distance(vLeafW, cameraPosition) < 4.5) discard;');
+    };
     return {wood: g.wood, leaves: g.leaves, barkMat, leafMat: lm};
   });
   const lamp = makeLamp();

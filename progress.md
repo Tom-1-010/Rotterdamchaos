@@ -38,3 +38,28 @@ Personages zijn nu realistische Microsoft Rocketbox-avatars (MIT, zie public/mod
 ## Rotterdam, 13 december 2026
 
 De wereld is van Maassluis naar Rotterdam omgebouwd en naar het zuiden uitgebreid: z loopt nu tot 572 (was 335), met drie extra straatrijen (400, 480, 550) en een buitenring op z 550. 95 knooppunten, waarvan 37 in Zuid. De Scheur heet nu de Nieuwe Maas. src/world/rotterdam.js bouwt de Erasmusbrug (witte geknikte pyloon met kabelwaaier en tuien), de Willemsbrug (rode pylonen), de Kop van Zuid (De Rotterdam, Hotel New York, KPN Toren met schuine lichtgevel, Maastoren, Montevideo, kadepromenade), de Euromast met bewegende Euroscoop in Het Park, de Markthal (boog met muurschildering binnen, marktkramen, glazen kopgevels, Amsterdammertjes), de Kubuswoningen met het Potlood, het Witte Huis, het puntdak van Rotterdam Centraal, De Kuip met stalen trappenhuizen en lichtmasten, en molen De Distilleerketel met draaiende wieken. Een RET-tram (lijn 25) rijdt over x -80 van Centraal over de Erasmusbrug naar Zuid, stopt bij vijf haltes en duwt een speler op het spoor opzij met schade. Hoogbouw met vliesgevels rond Centraal, Coolsingel en de Kop van Zuid; Zuid heeft verder portiekflats en rijtjeshuizen. Kaart, minikaart, borden, ondertitels en titel zijn Rotterdams (Schouwburgplein, Laurenskerk, Parkhaven). Gecontroleerd in Chromium: console schoon, verkeer en voetgangers ook in Zuid, circa 1.200 draw calls bij de start. Nog niet: watertaxi, metro, Zuidplein, Hofbogen, missies die naar Zuid gaan.
+
+## Echte Rotterdam-wereld, 13 december 2026
+
+De procedurele rasterwereld (shopping-street.js, rotterdam.js, alle builders in main.js) is vervangen door echte geodata in één ENU-stelsel. De oorsprong ligt op 51.9090 N, 4.4860 O, met x oost, y NAP en z zuid. Het speelgebied is 2,7 × 2,75 km, van Centraal tot Katendrecht en van de Euromast tot de Willemsbrug. Pijplijn en licenties staan in docs/WORLD_DATA.md.
+
+- **Gebouwen en bruggen**: 3D Rotterdam (3D Tiles) in 116 GLB-chunks met gevelatlassen. Een scherpe atlas streamt in binnen 360 m. Omdat de fotogevels belichting ingebakken hebben, krijgen ze een daglichtglow uit hun eigen textuur.
+- **Grond**: 3D BGT, met CC0-PBR per vlakklasse en stoepen 12 cm hoger dan de rijbaan. Grondchunks streamen binnen 430 m, met BGT-straatmeubilair per chunk.
+- **Hoogte**: maaiveld, brugdek en dakhoogte als 2 m-rasters. Auto's, voetgangers en de speler rijden en lopen over brugdekken. Water is een harde grens, en hoogtes gaan nooit onder het wateroppervlak.
+- **Verkeer**: het NWB-wegennet met rijrichtingen. Er wordt rechts gereden, met 40 à 50 km/u in de stad. Verkeerslichten werken met twee fasen per as.
+- **Parkeren en voetgangers**: auto's parkeren op BGT-parkeervakken die rond de speler streamen. Voetgangers lopen op de echte stoep, via de oppervlakteklasse uit het raster.
+- **Missies**: op echte plekken (Markthal, Witte Huis, Kop van Zuid, Erasmus MC, Euromast, Centraal, Coolsingel, Blaak, Boompjes). Respawn is bij het politiebureau Doelwater of het Erasmus MC.
+- **Lucht en licht**: HDRI-lucht (Poly Haven) als koepel, uitgelijnd op de zonnerichting, en PMREM-omgeving. Een gedempte dagcyclus met nevel tot 2,5 km. Schaduwen met een 4K-map over ±105 m.
+- **HUD**: een ronde minimap die meedraait met de camera en uitzoomt bij snelheid, getekend uit de echte BGT-kaart. De grote kaart heeft straatnamen en landmarks.
+- **Auto's**: Nederlandse gele kentekens en politie-striping.
+
+Controles met `tools/visual-check.mjs` (Playwright, software-WebGL):
+- 0 consolefouten.
+- Laadtijd circa 115–125 s in software-rendering.
+- Circa 600–1000 draw calls en 1,2 miljoen driehoeken in beeld.
+
+Nog niet gedaan:
+- meting op een fysieke GPU en mobiel
+- KTX2 (toktx ontbreekt; WebP gebruikt)
+- trams op de rails
+- AHN direct inlezen

@@ -81,7 +81,8 @@ RW.deckAt = (x, z) => {
 };
 // Hoogte van het oppervlak waar iets op y staat (brugdek of maaiveld)
 RW.height = (x, z, y) => {
-  const g = RW.groundAt(x, z);
+  let g = RW.groundAt(x, z);
+  if (g < RW.waterLevel && RW.water(x, z)) g = RW.waterLevel;
   if (y !== undefined) {
     const d = RW.deckAt(x, z);
     if (d > g + .25 && y > d - 1.7) return d;
@@ -247,8 +248,9 @@ function makeWaterMaterial() {
   const n1 = makeWaterNormal(7), n2 = makeWaterNormal(91);
   n1.repeat.set(1 / 18, 1 / 18); n2.repeat.set(1 / 7, 1 / 7);
   waterNormals = [n1, n2];
-  const m = new THREE.MeshPhysicalMaterial({color: 0x2c3a3a, roughness: .08, metalness: 0, normalMap: n1, normalScale: new THREE.Vector2(.55, .55),
-    envMapIntensity: 1.0, clearcoat: .6, clearcoatRoughness: .12, clearcoatNormalMap: n2, clearcoatNormalScale: new THREE.Vector2(.35, .35), reflectivity: .6});
+  const m = new THREE.MeshPhysicalMaterial({color: 0x2c3a3a, roughness: .08, metalness: 0, normalMap: n1, normalScale: new THREE.Vector2(.32, .32),
+    envMapIntensity: .9, clearcoat: .5, clearcoatRoughness: .16, clearcoatNormalMap: n2, clearcoatNormalScale: new THREE.Vector2(.2, .2), reflectivity: .5});
+  m.roughness = .14;
   m.userData.water = true;
   return m;
 }
@@ -402,7 +404,7 @@ RW.setFacadeGlow = k => { for (const m of facadeMats) m.emissiveIntensity = k; }
 
 /* ---------------- gebouw- en brugchunks ---------------- */
 const roofMatFlat = () => pbr('roof_flat', {color: 0x9a968e, size: 4});
-const plainWallMat = () => pbr('concrete', {color: 0xbab4aa, size: 3});
+const plainWallMat = () => pbr('concrete', {color: 0xe2ded6, size: 3});
 async function loadBuildingChunk(kind, info, ch) {
   const g = await gltf.loadAsync(`${WURL}${kind}/${info.key}.glb`);
   g.scene.updateMatrixWorld(true);
@@ -417,7 +419,7 @@ async function loadBuildingChunk(kind, info, ch) {
     const m = o.material;
     if (m.map) {
       m.map.anisotropy = aniso;
-      const mat = new THREE.MeshStandardMaterial({map: m.map, emissiveMap: m.map, emissive: 0xffffff, emissiveIntensity: .32, color: 0xf2f2f2, roughness: kind === 'bridges' ? .55 : .86, metalness: 0, envMapIntensity: .5});
+      const mat = new THREE.MeshStandardMaterial({map: m.map, emissiveMap: m.map, emissive: 0xffffff, emissiveIntensity: .42, color: 0xf2f2f2, roughness: kind === 'bridges' ? .55 : .86, metalness: 0, envMapIntensity: .5});
       facadeMats.push(mat);
       o.material = mat;
       if (info.hi) { ch.bld.push({mesh: o, mat, lo: m.map, hiUrl: `${WURL}${kind}/${info.hi}`, hi: null}); }
@@ -500,7 +502,7 @@ async function loadGroundChunk(ch) {
       const cls = +(o.material.name || 's6').slice(1);
       const mat = surfaceMaterial(cls);
       const geo = bakeWorld(o.geometry, o.matrixWorld);
-      if (cls !== SURF.WATER) worldUV(geo, mat.userData.tileSize || 2);
+      worldUV(geo, cls === SURF.WATER ? 1 : (mat.userData.tileSize || 2)); // water: UV in meters (golfschaal via repeat)
       const mesh = new THREE.Mesh(geo, mat);
       mesh.receiveShadow = true;
       mesh.castShadow = cls === SURF.CURB || cls === SURF.WALL;
