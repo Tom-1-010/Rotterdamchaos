@@ -100,7 +100,7 @@
   },
   {
    "name": "personage",
-   "desc": "Voetganger (Rocketbox) van dichtbij",
+   "desc": "Voetganger (Rocketbox) van dichtbij (loopanimatie: hogere diff-tolerantie)",
    "focus": {
     "type": "ped",
     "index": 0,
@@ -108,7 +108,8 @@
     "height": 1.5,
     "targetHeight": 1.2
    },
-   "fov": 40
+   "fov": 40,
+   "diffMax": 8
   },
   {
    "name": "nacht",

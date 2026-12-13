@@ -91,7 +91,8 @@ export function createApi(ctx){
     editor:{
       enable:()=>ctx.editor?.enable(),disable:()=>ctx.editor?.disable(),toggle:()=>ctx.editor?.toggle(),
       select:id=>ctx.editor?.select(id),get enabled(){return !!ctx.editor?.enabled;},
-      log:(...a)=>ctx.editor?.log?.(...a)
+      log:(...a)=>ctx.editor?.log?.(...a),
+      setTool:t=>ctx.editor?.setTool(t),focus:id=>ctx.editor?.focus(id),place:cfg=>ctx.editor?.place(cfg),snapshot:()=>ctx.editor?.snapshot()
     },
     version:'1'
   };

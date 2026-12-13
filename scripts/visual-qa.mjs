@@ -53,7 +53,7 @@ for(const sc of spec.scenes){
   if(flag('update-baseline')||!fs.existsSync(bp)){fs.copyFileSync(path.join(cur,file),bp);rec.baseline=flag('update-baseline')?'bijgewerkt':'nieuw';}
   else{
     const d=diff(readPng(bp),png,path.join(dif,file));rec.diff=d;
-    if(d.mismatchPercent>spec.thresholds.diffPercentMax){rec.regression=true;}
+    if(d.mismatchPercent>(o.diffMax??spec.thresholds.diffPercentMax)){rec.regression=true;}
   }
   if(rec.regression||rec.consoleErrors.length||(flag('strict')&&findings.length))report.ok=false;
   report.scenes.push(rec);

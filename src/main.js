@@ -20,6 +20,7 @@ import {WorldRuntime} from './world/runtime.js';
 import {AssetLoader} from './assets/loader.js';
 import {MaterialLibrary} from './assets/materials.js';
 import {createApi} from './api/index.js';
+import {createEditor} from './editor/index.js';
 import {PerformanceController,detectProfile,PROFILES} from './engine/performance.js';
 import {amb,camera,container,glowSprite,headSpot,hemi,moonSprite,renderer,scene,skyDome,skyMat,sunLight,sunSprite} from './engine/stage.js';
 import {asphaltMat,asphaltTex,barkTex,brickTex,canvasTex,chimneyMat,concreteMat,darkMat,dutchFlag,facadeMats,facadePalettes,facadeTextures,flags,gableGeo,gableMats,goldMat,grassMat,grassTex,harborWaterMat,intMat,intTex,lampHeadMat,leafMats,leaves,makeWaterMat,metalMat,palmLeafMat,pavementMat,pavementTex,paving,plinthMat,plinthTex,roadMatBase,roadTex,roofMat,roofMats,roofTex,seaWaterMat,shopMat,shopTex,signTexture,speckle,textPlane,tileRoofTex,trunkMat,waterCanvasTex,waterMat,waterTexClone,waterTexs,windowMats} from './assets/textures.js';
@@ -2041,7 +2042,9 @@ const wheel=mountWheel(inventory,()=>G.started&&!G.dead&&!G.paused&&!G.mapOpen,(
   joy.active=false;
   for(const key in keys)keys[key]=false;
 });
+const INPUT={enabled:true};   // false tijdens editor-modus (src/editor)
 addEventListener('keydown',e=>{
+  if(!INPUT.enabled)return;
   if(['ArrowUp','ArrowDown','ArrowLeft','ArrowRight','Space'].includes(e.code))e.preventDefault();
   keys[e.code]=true;
   if(!G.started||G.paused&&e.code!=='Escape'&&e.code!=='KeyP')return;
@@ -2068,10 +2071,12 @@ function inputAxis(){
   return {x,y,mag:Math.min(1,Math.hypot(x,y))};
 }
 renderer.domElement.addEventListener('pointerdown',e=>{
+  if(!INPUT.enabled)return;
   camDrag={x:e.clientX,y:e.clientY,moved:0,t:performance.now(),id:e.pointerId};
   renderer.domElement.setPointerCapture(e.pointerId);
 });
 renderer.domElement.addEventListener('pointermove',e=>{
+  if(!INPUT.enabled)return;
   if(!camDrag||e.pointerId!==camDrag.id)return;
   const dx=e.clientX-camDrag.x,dy=e.clientY-camDrag.y;
   camDrag.x=e.clientX;camDrag.y=e.clientY;
@@ -2088,6 +2093,7 @@ renderer.domElement.addEventListener('pointerup',e=>{
 });
 renderer.domElement.addEventListener('pointercancel',()=>{camDrag=null;});
 renderer.domElement.addEventListener('wheel',e=>{
+  if(!INPUT.enabled)return;
   CAM.targetDist=clamp(CAM.targetDist+Math.sign(e.deltaY)*1.4,4.5,26);
 },{passive:true});
 addEventListener('resize',()=>{
@@ -3505,7 +3511,7 @@ function talkTo(kind){
   else{showSubtitle(choice(talkLines.insult),1800,who);startPedFlee(ped,player.group.position);}
 }
 addEventListener('keydown',e=>{
-  if(!G.started||G.paused||G.dead||e.repeat)return;
+  if(!INPUT.enabled||!G.started||G.paused||G.dead||e.repeat)return;
   if(e.code==='KeyG')talkTo('greet');
   else if(e.code==='KeyT')talkTo('flirt');
   else if(e.code==='KeyV')talkTo('insult');
@@ -4022,10 +4028,14 @@ async function initWorldEngine(){
           camera.position.copy(CAM_OVERRIDE.position);camera.lookAt(CAM_OVERRIDE.target);camera.fov=CAM_OVERRIDE.fov;camera.updateProjectionMatrix();
         },
         isCameraLocked:()=>CAM_OVERRIDE.active,
+        setInputEnabled:v=>{INPUT.enabled=v;if(!v)for(const k in keys)keys[k]=false;},
+        getCamera:()=>camera,
         entities:()=>({vehicles:vehicles.map((v,i)=>({i,driver:v.driver,police:!!v.isPolice,x:+v.group.position.x.toFixed(2),y:+v.group.position.y.toFixed(2),z:+v.group.position.z.toFixed(2),yaw:+v.yaw.toFixed(3)})),peds:peds.map((p,i)=>({i,x:+p.group.position.x.toFixed(2),y:+p.group.position.y.toFixed(2),z:+p.group.position.z.toFixed(2)}))}),
         teleport:(x,z)=>{player.group.position.set(x,groundHeight(x,z),z);CAM.init=false;return true;}
       }};
-    window.rc=createApi(ctx);window.rc._ctx=ctx;
+    window.rc=createApi(ctx);window.rc._ctx=ctx;ctx.api=window.rc;
+    ctx.editor=createEditor(ctx);
+    if(URLQ.has('editor'))setTimeout(()=>ctx.editor.enable(),0);
     window.dispatchEvent(new CustomEvent('rc-ready'));
   }
 }
