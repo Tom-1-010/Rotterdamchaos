@@ -17,6 +17,7 @@ import {destination} from './game/errands.js';
 import {clearPose,express,editor} from './game/life-view.js';
 import {createInventory} from './game/inventory.js';
 import {mountWheel} from './game/wheel.js';
+import {createWallet,formatEuro,START_BALANCE} from './game/money.js';
 import {RW,loadRealWorld,updateRealWorld,preloadAround} from './world/realworld.js';
 import {signalJunctions,signalState} from './world/streetprops.js';
 import {ll} from './world/geo.js';
@@ -539,7 +540,7 @@ const G={
 const CAM={yaw:2.6,pitch:.13,dist:4.2,targetDist:4.2,shake:0,autoT:0,targetPos:new THREE.Vector3(),init:false};
 const player={
   group:null,ch:null,yaw:Math.PI,mode:'foot',vehicle:null,
-  health:100,armor:0,money:250,walkPhase:0,
+  health:100,armor:0,walkPhase:0,
   jumpY:0,vy:0,onGround:true,jumpQueued:false,
   punchAnim:0,punchCool:0,lastHurt:-99,vel:new THREE.Vector3(),lastPos:new THREE.Vector3(),
   enterCandidate:null,hasPackage:false,carHitCool:0,
@@ -564,11 +565,15 @@ function createPlayer(){
   player.lastPos.copy(player.group.position);
   scene.add(player.group);
 }
-function addMoney(n,quiet=false){
-  player.money=Math.max(0,Math.round(player.money+n));
-  G.saveDirty=true;
-  if(n>0&&!quiet)AudioSys.cash();
+/* Geldsysteem (euro): zie src/game/money.js. player.money blijft als alias voor oude code/tests. */
+const wallet=createWallet();
+Object.defineProperty(player,'money',{get:()=>wallet.balance,set:v=>wallet.set(v)});
+wallet.onChange(()=>{G.saveDirty=true;});
+function addMoney(n,quiet=false,reason=''){
+  if(n>=0){const got=wallet.earn(n,reason);if(got>0&&!quiet)AudioSys.cash();return got;}
+  return wallet.take(-n,reason);
 }
+function spendMoney(n,reason=''){return wallet.spend(n,reason);}
 function damagePlayer(amount,attackerPos){
   if(!G.started||G.dead||amount<=0)return;
   let rem=amount;
@@ -969,7 +974,7 @@ function makePickupMesh(type){
   if(type==='cash'){
     const bag=new THREE.Mesh(new THREE.CylinderGeometry(.32,.42,.6,9),pickupMeshMats.cash);bag.position.y=.5;bag.castShadow=true;g.add(bag);
     const knot=new THREE.Mesh(new THREE.CylinderGeometry(.14,.22,.22,7),pickupMeshMats.cash);knot.position.y=.88;g.add(knot);
-    const doll=textPlane('$',.55,.55,{bg:'#123b1e',fg:'#7dff9a',w:96,h:96});doll.position.set(0,.55,.42);g.add(doll);
+    const doll=textPlane('€',.55,.55,{bg:'#123b1e',fg:'#7dff9a',w:96,h:96});doll.position.set(0,.55,.42);g.add(doll);
   }else if(type==='health'){
     box(.75,.75,.5,pickupMeshMats.health,0,.55,0,g);
     const c1=new THREE.Mesh(new THREE.BoxGeometry(.2,.55,.06),new THREE.MeshBasicMaterial({color:0xff2233}));c1.position.set(0,.55,.28);g.add(c1);
@@ -1153,7 +1158,7 @@ function updatePickups(dt,t){
     const rr=inCar?3.1:1.7;
     if(d<rr){
       if(p.type==='cash'){
-        addMoney(p.amount,true);AudioSys.cash();
+        addMoney(p.amount,true,'gevonden geld');AudioSys.cash();
         showToastSmall('+ $' + p.amount);
       }else if(p.type==='health'){
         if(player.health>=99){continue;}
@@ -2224,7 +2229,7 @@ function makeIconTexture(symbol,bg,fg){
 }
 function createMissionMarker(){
   iconTextures.generic=makeIconTexture('!','#ffc565','#191919');
-  iconTextures.cash=makeIconTexture('$','#0c7a3c','#7dff9a');
+  iconTextures.cash=makeIconTexture('€','#0c7a3c','#7dff9a');
   iconTextures.car=makeIconTexture('➤','#ff9a00','#ffffff');
   iconTextures.flag=makeIconTexture('⚑','#01cdfe','#ffffff');
   iconTextures.finish=makeIconTexture('★','#ffd23c','#5a3200');
@@ -2386,8 +2391,8 @@ function completeMission(){
   player.hasPackage=false;
   if(packageMesh)packageMesh.visible=false;
   hideMarker();
-  addMoney(def.reward,true);AudioSys.missionDone();
-  showToast('MISSIE VOLTOOID','+$'+def.reward+'  •  '+def.name,2600);
+  addMoney(def.reward,true,'missie: '+def.name);AudioSys.missionDone();
+  showToast('MISSIE VOLTOOID','+'+formatEuro(def.reward)+'  •  '+def.name,2600);
   const p=player.group.position.clone();p.y+=2;
   spawnBurst(p,0xffd23c,16,4,2,.8,-4,4);
   spawnBurst(p,0xff71ce,12,3,1.7,.7,-4,4);
@@ -2565,17 +2570,16 @@ function endRun(type){
   AudioSys.setEngine(0,1,false);AudioSys.setSiren(0);
   setTimeout(()=>$('fade').classList.add('on'),750);
   setTimeout(()=>{
-    const fine=type==='busted'?Math.min(player.money,200+stars*300):Math.min(player.money,100+stars*75);
-    player.money=Math.max(0,player.money-fine);
+    const fine=wallet.take(type==='busted'?200+stars*300:100+stars*75,type==='busted'?'boete':'ziekenhuiskosten');
     player.health=100;player.armor=0;player.hasPackage=false;
     G.wantedPoints=0;G.busted=0;G.bustedWarned=false;
     clearPoliceCars();
     if(type==='busted'){
       teleportPlayer(LOC.police.x,LOC.police.z,LOC.police.yaw);
-      showSubtitle(`Borg betaald: -$${fine}. De agenten lachen je uit.`,2800,'AGENT');
+      showSubtitle(`Borg betaald: -${formatEuro(fine)}. De agenten lachen je uit.`,2800,'AGENT');
     }else{
       teleportPlayer(LOC.hospital.x,LOC.hospital.z,LOC.hospital.yaw);
-      showSubtitle(`Je wordt wakker in het Erasmus MC. Kosten: -$${fine}.`,2800,'VERPLEEGSTER');
+      showSubtitle(`Je wordt wakker in het Erasmus MC. Kosten: -${formatEuro(fine)}.`,2800,'VERPLEEGSTER');
     }
     mission.delayT=0;
     if(mission.def&&mission.active)resetMissionToStart();
@@ -2682,7 +2686,7 @@ function vehicleDutchName(v){
   return TYPE_NAMES[v.type]||'wagen';
 }
 function updateHUD(){
-  const moneyTxt='$'+player.money.toLocaleString('nl-NL');
+  const moneyTxt=wallet.format();
   if(hudCache.money!==moneyTxt){hudCache.money=moneyTxt;$('money').textContent=moneyTxt;}
   const mins=G.timeMinutes;
   const clockTxt=pad(Math.floor(mins/60)%24)+':'+pad(Math.floor(mins%60));
@@ -2885,8 +2889,7 @@ function saveGame(manual=false){
 function applyLoadedSave(){
   if(!loadedSave)return;
   inventory.restore(loadedSave.inventory);
-  player.money=clamp(loadedSave.money||250,0,99999999);
-  if(player.money<250&&loadedSave.money===undefined)player.money=250;
+  wallet.set(loadedSave.money===undefined?START_BALANCE:loadedSave.money);
   mission.idx=clamp(parseInt(loadedSave.missionIdx||0),0,999);
   player.health=clamp(loadedSave.health||100,20,100);
   player.armor=clamp(loadedSave.armor||0,0,100);
@@ -2899,7 +2902,7 @@ function resetGame(){
   const cb=$('continueBtn');if(cb)cb.style.display='none';
   for(let i=vehicles.length-1;i>=0;i--)if(vehicles[i].marked&&vehicles[i]!==player.vehicle)removeVehicle(vehicles[i]);
   mission.vehicle=null;mission.active=false;mission.def=null;mission.delayT=0;
-  player.money=250;player.health=100;player.armor=0;
+  wallet.set(START_BALANCE);player.health=100;player.armor=0;
   G.wantedPoints=0;G.busted=0;G.hiddenT=0;
   clearPoliceCars();
   G.dead=false;
@@ -2918,7 +2921,7 @@ function startGame(withSave){
   else{
     try{localStorage.removeItem(SAVE_KEY);}catch(e){}
     loadedSave=null;
-    player.money=250;mission.idx=0;
+    wallet.set(START_BALANCE);mission.idx=0;
   }
   $('titleScreen').classList.add('hidden');
   $('hud').classList.add('on');
