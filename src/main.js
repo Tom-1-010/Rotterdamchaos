@@ -3175,6 +3175,15 @@ window.__debugView=v=>{
 };
 window.__stats=()=>({calls:renderer.info.render.calls,tris:renderer.info.render.triangles,geos:renderer.info.memory.geometries,texs:renderer.info.memory.textures,
   rw:RW.stats,vehicles:vehicles.length,peds:peds.length,cyclists:cyclists.length,player:player.group.position.toArray().map(v=>+v.toFixed(1))});
+// testhaak: wat ligt er onder schermpunt (nx, ny in -1..1)?
+window.__pick=(nx,ny)=>{
+  const rc=new THREE.Raycaster();rc.setFromCamera(new THREE.Vector2(nx,ny),camera);
+  const h=rc.intersectObjects(scene.children,true).find(i=>i.object.visible&&!i.object.isSprite);
+  if(!h)return null;
+  const o=h.object,m=Array.isArray(o.material)?o.material[h.face?.materialIndex??0]:o.material;
+  const chain=[];for(let p=o;p;p=p.parent)chain.push(p.name||p.type);
+  return {point:h.point.toArray().map(v=>+v.toFixed(1)),type:o.type,mat:m?.type,color:m?.color?.getHexString(),map:!!m?.map,mapName:m?.map?.name||m?.map?.image?.src?.slice(-40),key:m?.customProgramCacheKey?.(),chain:chain.join('<'),surf:RW.surf(h.point.x,h.point.z)};
+};
 window.advanceTime=ms=>{
   const n=Math.max(1,Math.ceil(ms/50));
   for(let i=0;i<n;i++)simulate(performance.now(),ms/n/1000,i===n-1);

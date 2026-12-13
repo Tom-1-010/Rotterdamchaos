@@ -503,7 +503,7 @@ RW.setFacadeGlow = k => { for (const m of facadeMats) m.emissiveIntensity = k; }
 // worden daarom als glas behandeld: lage ruwheid, hoge spiegelreflectie (vliesgevelcoating ~25%)
 // en geen ingebakken 'eigen licht'. Lichte texels houden hun fotokleur. Daken blijven mat.
 function facadeMaterial(map, kind) {
-  const mat = new THREE.MeshStandardMaterial({map, emissiveMap: map, emissive: 0xffffff, emissiveIntensity: .42, color: 0xf2f2f2, roughness: kind === 'bridges' ? .55 : .86, metalness: 0, envMapIntensity: .55});
+  const mat = new THREE.MeshStandardMaterial({map, emissiveMap: map, emissive: kind === 'bridges' ? 0xb4b4b4 : 0xffffff, emissiveIntensity: .42, color: kind === 'bridges' ? 0xc8c8c8 : 0xf2f2f2, roughness: kind === 'bridges' ? .55 : .86, metalness: 0, envMapIntensity: .55});
   mat.onBeforeCompile = sh => {
     sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying float vWallY;')
       .replace('#include <beginnormal_vertex>', '#include <beginnormal_vertex>\nvWallY = normalize(mat3(modelMatrix) * objectNormal).y;');
@@ -630,7 +630,7 @@ let farMat = null;
 function buildFarTerrain(nx, nz) {
   const tex = new THREE.Texture(RW.mapImage);
   tex.needsUpdate = true; tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = aniso;
-  farMat = new THREE.MeshStandardMaterial({map: tex, roughness: .95, envMapIntensity: .3});
+  farMat = new THREE.MeshStandardMaterial({map: tex, color: 0xb8b4ad, roughness: .95, envMapIntensity: .3});
   const CS = RW.chunkSize, STEP = 6.25, N = Math.round(CS / STEP);
   const W = T.width * T.cell, H = T.height * T.cell;
   for (const ch of RW.chunks.values()) {
@@ -689,7 +689,8 @@ async function loadGroundChunk(ch) {
     try { const sf = buildStorefronts(ch, RW); if (sf) group.add(sf); } catch (e) { console.warn('winkelpuien', ch.key, e); }
     scene.add(group);
     ch.ground = group; ch.gState = 2;
-    if (ch.far) ch.far.visible = false;
+    // verre grond blijft als vangnet onder het detail (gaten in de BGT-vlakken), iets verzonken
+    if (ch.far) { ch.far.position.y = -.45; ch.far.updateMatrix(); }
     RW.stats.ground++;
   } catch (e) {
     console.warn('grond', ch.key, e);
@@ -709,7 +710,7 @@ function unloadGroundChunk(ch) {
     RW.stats.ground--;
   }
   ch.gState = 0;
-  if (ch.far) ch.far.visible = true;
+  if (ch.far) { ch.far.position.y = 0; ch.far.updateMatrix(); }
 }
 
 /* ---------------- per frame ---------------- */

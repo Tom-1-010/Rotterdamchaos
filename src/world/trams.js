@@ -257,11 +257,11 @@ function buildTram() {
     g.add(m);
     // draaistellen
     for (const z of s.nose ? [-s.len / 2 + 2.4, s.len / 2 - 1.6] : [0]) {
-      const b = L.bogie.clone(); b.position.z = k === 2 ? -z : z; g.add(b);
+      const b = L.bogie.clone(); b.position.z = k === 2 ? -z : z; b.userData.detail = true; g.add(b);
     }
     // dakopbouw
     const rb = new THREE.Mesh(L.roofBox, L.dark); rb.position.set(0, ROOF + .14, 0); rb.scale.set(1, 1, s.len / 2.6 * .45); g.add(rb);
-    if (k === 1) g.add(L.panto.clone());
+    if (k === 1) { const pt = L.panto.clone(); pt.userData.detail = true; g.add(pt); }
     if (k > 0) { const bl = new THREE.Mesh(L.bellowGeo, L.bellows); bl.position.set(0, FLOOR + 1.55, -s.len / 2 - GAP / 2); g.add(bl); }
     return g;
   });
@@ -334,10 +334,13 @@ export function updateTrams(dt, camPos, isBlocked) {
     }
     // bakken plaatsen: elke bak op het koord tussen zijn twee draaipunten
     let off = TOTAL / 2;
-    const near = !camPos || Math.hypot(camPos.x - (P.p[Math.floor(Math.max(0, Math.min(P.n - 1, tr.s))) * 3]), camPos.z - P.p[Math.floor(Math.max(0, Math.min(P.n - 1, tr.s))) * 3 + 2]) < 600;
+    const near = !camPos || Math.hypot(camPos.x - (P.p[Math.floor(Math.max(0, Math.min(P.n - 1, tr.s))) * 3]), camPos.z - P.p[Math.floor(Math.max(0, Math.min(P.n - 1, tr.s))) * 3 + 2]) < 450;
     for (let k = 0; k < 3; k++) {
       const s = SECTIONS[k], g = tr.secs[k];
       g.visible = near;
+      // draaistellen en pantograaf alleen dichtbij (scheelt ±30 draw calls per tram)
+      const det = near && camPos && Math.hypot(camPos.x - g.position.x, camPos.z - g.position.z) < 110;
+      if (det !== g.userData.det) { g.userData.det = det; for (const c of g.children) if (c.userData.detail) c.visible = det; }
       const sf = tr.s + tr.dir * (off - .2), sb = tr.s + tr.dir * (off - s.len + .2);
       off -= s.len + GAP;
       if (!near) continue;
@@ -361,7 +364,7 @@ export function tramCircles(out = []) {
   return out;
 }
 export function setTramNight(f) {
-  if (lib) lib.body.emissiveIntensity = .04 + f * 1.4;
+  if (lib) { lib.body.emissiveIntensity = .04 + f * 1.4; lib.body.envMapIntensity = .8 * (1 - .8 * f); lib.body.clearcoat = .6 * (1 - .7 * f); }
 }
 export function tramCount() { return trams.length; }
 export {buildRoutes, polyLen};
