@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {createInventory,WheelState} from '../src/game/inventory.js';
+import {createInventory,WheelState} from '../../src/game/inventory.js';
 
 test('clockwise sectors, center and empty slots',()=>{
   const wheel=new WheelState();
