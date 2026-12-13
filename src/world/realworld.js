@@ -9,15 +9,16 @@ import {MeshoptDecoder} from 'three/examples/jsm/libs/meshopt_decoder.module.js'
 import {RGBELoader} from 'three/examples/jsm/loaders/RGBELoader.js';
 import {mergeGeometries} from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import {buildProps, updatePropsNight} from './streetprops.js';
-import {loadEmcData, EMC_URL, prepareZones, cullGeometry} from './emc-data.js';
+import {loadEmcData, EMC_URL, prepareZones, cullGeometry, cullGeometryBy} from './emc-data.js';
 import {services, buildStorefronts, updateStorefrontsNight} from './storefronts.js';
+import {registerStadhuisplein} from './stadhuisplein.js';
 
 const BASE = (import.meta.env && import.meta.env.BASE_URL) || '/';
 const WURL = BASE + 'world/', TURL = BASE + 'textures/', MURL = BASE + 'models/props/';
 export const SURF = {ASPHALT: 0, KLINKER: 1, TILES: 2, BIKE: 3, GRASS: 4, PLANT: 5, PAVING: 6, RAIL: 7, WATER: 8, WALL: 9, SAND: 10, BUILDING: 11, CURB: 13};
 
 export const RW = {
-  ready: false, area: null, waterLevel: 0, roads: null, parking: [], props: null, labels: [], mapImage: null,
+  ready: false, area: null, waterLevel: 0, roads: null, osm: null, parking: [], props: null, labels: [], mapImage: null,
   chunks: new Map(), stats: {buildings: 0, ground: 0, hiTex: 0, emcCulled: 0}, emcZones: null,
 };
 let T = null, ground, deck, water, roof, surf;
@@ -83,6 +84,7 @@ RW.deckAt = (x, z) => {
 };
 // Hoogte van het oppervlak waar iets op y staat (brugdek of maaiveld)
 RW.height = (x, z, y) => {
+  if (RW.interiors.length) { const I = RW.interiorAt(x, z); if (I) return I.floor; }
   let g = RW.groundAt(x, z);
   if (g < RW.waterLevel && RW.water(x, z)) g = RW.waterLevel;
   if (y !== undefined) {
@@ -110,12 +112,64 @@ RW.roofAt = (x, z) => {
 };
 // massief gebouw op deze plek (BGT-pand met dak ruim boven maaiveld)
 RW.solidAt = (x, z) => {
+  if (RW.interiorAt(x, z)) return false;
   const i = cellI(x), j = cellJ(z);
   if (!inGrid(i, j)) return true;
   const k = j * T.width + i;
   return surf[k] === SURF.BUILDING && roof[k] > ground[k] + 2.5;
 };
 RW.inBounds = (x, z, pad = 0) => T && x > T.x0 + pad && z > T.z0 + pad && x < T.x0 + T.width * T.cell - pad && z < T.z0 + T.height * T.cell - pad;
+
+/* ---------------- begaanbare interieurs ---------------- */
+// Een interieur is een georiënteerde doos in een pand: {cx, cz, yaw, hw (halve breedte langs de gevel),
+// hd (halve diepte), floor, ceil, door: {u, w} (deur in de voorgevel op lokale u, breedte w)}.
+// Lokaal stelsel: u langs de gevel (+u = rechts gezien van buiten), v naar binnen (−v = voorgevel/buiten).
+// Binnen het interieur gelden de eigen wanden als botsing i.p.v. de pandcontouren; de BGT-contour is
+// bij de deur open. Losse extra wandsegmenten (bijv. paviljoens) staan in RW.extraSegs.
+RW.interiors = [];
+RW.extraSegs = [];
+const toLocal = (I, x, z) => { const dx = x - I.cx, dz = z - I.cz, c = Math.cos(I.yaw), s = Math.sin(I.yaw); return [dx * c - dz * s, dx * s + dz * c]; };
+const toWorld = (I, u, v) => { const c = Math.cos(I.yaw), s = Math.sin(I.yaw); return [I.cx + u * c + v * s, I.cz - u * s + v * c]; };
+RW.interiorAt = (x, z, pad = 0) => {
+  for (const I of RW.interiors) {
+    const r = I.r - pad; // omhullende cirkel als snelle voorselectie
+    if (Math.abs(x - I.cx) > r || Math.abs(z - I.cz) > r) continue;
+    const [u, v] = toLocal(I, x, z); if (Math.abs(u) < I.hw - pad && Math.abs(v) < I.hd - pad) return I;
+  }
+  return null;
+};
+RW.interiorLocal = toLocal; RW.interiorWorld = toWorld;
+RW.addInterior = I => {
+  I.r = Math.hypot(I.hw, I.hd) + .01;
+  RW.interiors.push(I);
+  // wanden: achter, links, rechts, voorgevel met deuropening
+  const W = (u0, v0, u1, v1) => { const a = toWorld(I, u0, v0), b = toWorld(I, u1, v1); RW.extraSegs.push([a[0], a[1], b[0], b[1]]); };
+  const {hw, hd} = I, d0 = I.door.u - I.door.w / 2, d1 = I.door.u + I.door.w / 2;
+  W(-hw, hd, hw, hd); W(-hw, -hd, -hw, hd); W(hw, -hd, hw, hd);
+  W(-hw, -hd, d0, -hd); W(d1, -hd, hw, -hd);
+  // deurpost-punten (zodat je niet langs de kozijnkant naar binnen glipt)
+  I.doorWorld = toWorld(I, I.door.u, -hd);
+  return I;
+};
+// in de deuropening (smal strookje rond de voorgevel): pandcontouren negeren
+function inDoor(x, z) {
+  for (const I of RW.interiors) {
+    const [u, v] = toLocal(I, x, z);
+    if (Math.abs(u - I.door.u) < I.door.w / 2 && v > -I.hd - 2.2 && v < -I.hd + 1.2) return true;
+  }
+  return false;
+}
+function pushFromSeg(pos, r, ax, az, bx, bz) {
+  const dx = bx - ax, dz = bz - az, L = dx * dx + dz * dz;
+  let t = L > 0 ? ((pos.x - ax) * dx + (pos.z - az) * dz) / L : 0;
+  t = t < 0 ? 0 : t > 1 ? 1 : t;
+  const cx = ax + dx * t, cz = az + dz * t, ex = pos.x - cx, ez = pos.z - cz, d2 = ex * ex + ez * ez;
+  if (d2 >= r * r) return false;
+  const d = Math.sqrt(d2);
+  if (d > 1e-5) { pos.x += ex / d * (r - d); pos.z += ez / d * (r - d); }
+  else { const l = Math.sqrt(L) || 1; pos.x += -dz / l * r; pos.z += dx / l * r; }
+  return true;
+}
 
 /* ---------------- botsing met pandcontouren ---------------- */
 function buildSegGrid(buf) {
@@ -138,6 +192,13 @@ function buildSegGrid(buf) {
 RW.collideCircle = (pos, r) => {
   if (!segGrid) return false;
   let hit = false;
+  // eigen wanden (interieurs, paviljoens)
+  for (const [ax, az, bx, bz] of RW.extraSegs) {
+    if (Math.min(ax, bx) - r > pos.x || Math.max(ax, bx) + r < pos.x || Math.min(az, bz) - r > pos.z || Math.max(az, bz) + r < pos.z) continue;
+    if (pushFromSeg(pos, r, ax, az, bx, bz)) hit = true;
+  }
+  // binnen een interieur of in de deur: geen pandcontouren
+  if (RW.interiors.length && (RW.interiorAt(pos.x, pos.z) || inDoor(pos.x, pos.z))) return hit;
   for (let iter = 0; iter < 2; iter++) {
     stampId++;
     const i0 = Math.floor((pos.x - r - T.x0) / SEG_CELL), i1 = Math.floor((pos.x + r - T.x0) / SEG_CELL);
@@ -183,6 +244,15 @@ RW.segmentsIn = (x0, z0, x1, z1) => {
 };
 // camera-/zichtlijn: afstand tot het eerste gebouw langs een straal (gebruikt het dakraster)
 RW.clipRay = (o, dir, maxDist, pad = .35) => {
+  const I = RW.interiors.length ? RW.interiorAt(o.x, o.z) : null;
+  if (I) {
+    // binnen: camera blijft in de ruimte (wanden en plafond)
+    for (let t = .2; t < maxDist; t += .1) {
+      const x = o.x + dir.x * t, y = o.y + dir.y * t, z = o.z + dir.z * t;
+      if (!RW.interiorAt(x, z, .3) || y > I.ceil - .25) return Math.max(.3, t - .1);
+    }
+    return maxDist;
+  }
   for (let t = .4; t < maxDist; t += .35) {
     const x = o.x + dir.x * t, y = o.y + dir.y * t, z = o.z + dir.z * t;
     if (RW.solidAt(x, z) && y < RW.roofAt(x, z) + .4) return Math.max(.3, t - pad);
@@ -399,6 +469,8 @@ export async function loadRealWorld(ctx, onProgress = () => {}) {
     fetch(WURL + 'colliders.bin').then(r => r.arrayBuffer()), getJSON(WURL + 'roads.json'), getJSON(WURL + 'props.json'), getJSON(WURL + 'parking.json'),
     getJSON(WURL + 'buildings/index.json'), getJSON(WURL + 'bridges/index.json'), getJSON(WURL + 'ground/index.json'), getJSON(TURL + 'manifest.json'),
   ]);
+  // OSM-laag (Overture): haltes, verkeerslichten, maxsnelheden, veren, POI's — optioneel
+  RW.osm = await getJSON(WURL + 'osm.json').catch(() => null);
   const n = T.width * T.height;
   ground = new Float32Array(n); deck = new Float32Array(n); water = new Uint8Array(n); roof = new Float32Array(n); surf = new Uint8Array(n);
   decodeHeights(h, false, ground, water);
@@ -427,9 +499,11 @@ export async function loadRealWorld(ctx, onProgress = () => {}) {
   // modellen voor straatmeubilair
   step(.12, 'straatmeubilair');
   RW.models = {};
-  await Promise.all(['utility_box', 'trash_can', 'shrub', 'bench', 'terrace_set', 'planter'].map(async id => {
+  await Promise.all(['utility_box', 'trash_can', 'shrub', 'bench', 'terrace_set', 'planter', 'barrel', 'wood_table', 'stool', 'bar_stool', 'hanging_lamp', 'chalkboard'].map(async id => {
     try { RW.models[id] = extractModel(await gltf.loadAsync(MURL + id + '.glb')); } catch (e) { console.warn('model', id, e); }
   }));
+  // begaanbare interieurs (De Après Skihut) vóór de winkelpuien
+  try { registerStadhuisplein(RW); } catch (e) { console.warn('stadhuisplein', e); }
   // Erasmus MC: uitsnijzones (voetafdrukken) vóór het laden van de gebouwchunks
   { const emc = await loadEmcData(EMC_URL); RW.emcZones = emc?.zones ? prepareZones(emc.zones) : null; }
   // bruggen en gebouwen: alles laden (lage textuur) zodat de skyline altijd zichtbaar is
@@ -450,6 +524,12 @@ export async function loadRealWorld(ctx, onProgress = () => {}) {
   step(1, 'klaar');
 }
 
+// Alleen hemel + omgevingslicht (ontwikkelwereld zonder echte stad)
+export async function loadSkyOnly(ctx) {
+  renderer = ctx.renderer;
+  RW.texManifest = await getJSON(TURL + 'manifest.json');
+  await loadSky(ctx);
+}
 async function loadSky(ctx) {
   const m = RW.texManifest.hdri;
   try {
@@ -469,8 +549,18 @@ function extractModel(g) {
   g.scene.updateMatrixWorld(true);
   g.scene.traverse(o => {
     if (!o.isMesh) return;
-    const geo = o.geometry.clone().applyMatrix4(o.matrixWorld);
-    for (const k of Object.keys(geo.attributes)) if (!['position', 'normal', 'uv'].includes(k)) geo.deleteAttribute(k);
+    const geo = o.geometry.clone();
+    for (const k of Object.keys(geo.attributes)) {
+      if (!['position', 'normal', 'uv'].includes(k)) { geo.deleteAttribute(k); continue; }
+      const at = geo.attributes[k]; // gekwantiseerd (Int16/Uint16, genormaliseerd) → Float32, zodat alles samengevoegd kan worden
+      if (at.isInterleavedBufferAttribute || !(at.array instanceof Float32Array) || at.normalized) {
+        const f = new Float32Array(at.count * at.itemSize), get = ['getX', 'getY', 'getZ', 'getW'];
+        for (let i = 0; i < at.count; i++) for (let c = 0; c < at.itemSize; c++) f[i * at.itemSize + c] = at[get[c]](i);
+        geo.setAttribute(k, new THREE.BufferAttribute(f, at.itemSize));
+      }
+    }
+    if (!geo.attributes.uv) geo.setAttribute('uv', new THREE.BufferAttribute(new Float32Array(geo.attributes.position.count * 2), 2));
+    geo.applyMatrix4(o.matrixWorld);
     geos.push(geo); mats.push(o.material);
   });
   // alles naar één geometrie met groepen; materialen houden
@@ -538,6 +628,8 @@ async function loadBuildingChunk(kind, info, ch) {
   for (const src of list) {
     const baked = bakeWorld(src.geometry, src.matrixWorld);
     if (emcZones?.length) RW.stats.emcCulled += cullGeometry(baked, emcZones);   // Erasmus MC: eigen replica i.p.v. fotomodel (emc.js)
+    // begaanbare interieurs: fotomodel binnen de ruimte (tot net boven het plafond) weghalen
+    if (kind === 'buildings' && RW.interiors.length) cullGeometryBy(baked, (x, y, z) => { const I = RW.interiorAt(x, z, -.8); return !!I && y < I.ceil + .4; });
     const o = new THREE.Mesh(baked, src.material);
     o.matrixAutoUpdate = false;
     root.add(o);
@@ -722,7 +814,7 @@ function unloadGroundChunk(ch) {
 }
 
 /* ---------------- per frame ---------------- */
-let checkT = 0, loading = 0;
+let checkT = 0, loading = 0, hiPending = 0;
 const GROUND_IN = 430, GROUND_OUT = 560, HI_IN = 360, HI_OUT = 480;
 export function updateRealWorld(camera, dt, t, night = 0) {
   if (!RW.ready) return;
@@ -747,11 +839,13 @@ export function updateRealWorld(camera, dt, t, night = 0) {
         ch.hiState = 1;
         for (const b of ch.bld) {
           if (b.hi) continue;
+          hiPending++;
           texLoader.load(b.hiUrl, tex => {
+            hiPending--;
             tex.flipY = false; tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = aniso;
             if (ch.hiState === 0) { tex.dispose(); return; }
             b.hi = tex; b.mat.map = tex; b.mat.needsUpdate = true; RW.stats.hiTex++;
-          });
+          }, undefined, () => { hiPending--; });
         }
       } else if (d > HI_OUT && ch.hiState === 1) {
         ch.hiState = 0;
@@ -760,6 +854,8 @@ export function updateRealWorld(camera, dt, t, night = 0) {
     }
   }
   want.sort((a, b) => a[0] - b[0]);
+  // openstaand streamwerk (testhaak: visuele QA wacht tot dit 0 is)
+  RW.stats.pending = loading + want.length + hiPending;
   for (const [, ch] of want) {
     if (loading >= 3) break;
     loading++;

@@ -24,14 +24,19 @@ export function inZones(x,z,zones){
 /** Verwijdert driehoeken waarvan het zwaartepunt (x,z) in een zone valt. Werkt in-place op een niet-geïndexeerde of geïndexeerde BufferGeometry
     (position = wereldcoördinaten). Geeft het aantal verwijderde driehoeken terug. Groepen (materialen) blijven consistent. */
 export function cullGeometry(geo,zones){
+  if(!zones.length)return 0;
+  return cullGeometryBy(geo,(x,y,z)=>inZones(x,z,zones));
+}
+/** Idem met een eigen test op het zwaartepunt (x,y,z), bijv. begaanbare interieurs. */
+export function cullGeometryBy(geo,pred){
   const pos=geo.attributes.position,idx=geo.index;
-  if(!zones.length||!pos)return 0;
+  if(!pos)return 0;
   const tri=idx?idx.count/3:pos.count/3,get=idx?(i=>idx.getX(i)):(i=>i);
   const keep=new Uint8Array(tri);let removed=0;
   for(let t=0;t<tri;t++){
     const a=get(t*3),b=get(t*3+1),c=get(t*3+2);
-    const x=(pos.getX(a)+pos.getX(b)+pos.getX(c))/3,z=(pos.getZ(a)+pos.getZ(b)+pos.getZ(c))/3;
-    if(inZones(x,z,zones))removed++;else keep[t]=1;
+    const x=(pos.getX(a)+pos.getX(b)+pos.getX(c))/3,y=(pos.getY(a)+pos.getY(b)+pos.getY(c))/3,z=(pos.getZ(a)+pos.getZ(b)+pos.getZ(c))/3;
+    if(pred(x,y,z))removed++;else keep[t]=1;
   }
   if(!removed)return 0;
   const groups=geo.groups.length?geo.groups:[{start:0,count:tri*3,materialIndex:0}];

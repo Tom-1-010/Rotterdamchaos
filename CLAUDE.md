@@ -19,13 +19,16 @@ URL-parameters: `?autostart=1` (start direct), `?gfx=low|medium|high|ultra`, `?a
 ## 2. Architectuur (waar staat wat)
 
 ```
-src/main.js            Nog te splitsen game-monoliet (±4000 regels): voertuigen, voetgangers, missies, HUD, kaart, opslaan, hoofdlus.
+src/main.js            Nog te splitsen game-monoliet (±3200 regels): voertuigen, voetgangers, missies, HUD, kaart, opslaan, hoofdlus.
 src/engine/            math, dom, random (deterministisch), stage (renderer/scene/camera/licht/hemel), collision (AABB x/z), follow-camera, performance (profielen + adaptieve regelaar)
 src/config/world.js    Wegenraster, rivier, haven, bruggen van de LEGACY-wereld (alleen constanten)
 src/world/             geometry (water/brughoogte), navgraph (verkeersgraaf), geo (WGS84↔RD↔lokale meters), chunks (ChunkStreamer),
                        registry (WorldRegistry: objecten met permanente id's), runtime (registry→three, chunk-streaming, colliders),
                        loader (config/districts.json + config/worlds/**), geo-layers + geo-builder (BGT/3D BAG → gemerged meshes),
-                       format (compacte JSON), details/materials/rotterdam/shopping-street (legacy procedurele bouwers)
+                       format (compacte JSON), details/materials/rotterdam/shopping-street (legacy procedurele bouwers),
+                       realworld (ECHTE stad: 3D Rotterdam-tiles, 3D BGT, NWB; dit is de hoofdwereld 'legacy'), streetprops, trams, boats,
+                       osm-data (puur: koppelt public/world/osm.json — haltes, verkeerslichten, maxspeed, zebra's — aan de game),
+                       stadhuisplein (Stadhuisplein + begaanbare De Après Skihut; gemeten op PDOK-luchtfoto)
 src/entities/          registry (vehicles/peds/pickups-lijsten), people (Rocketbox-avatars)
 src/systems/           audio (gesynthetiseerd), trafficlights
 src/game/              inventory (+wheel UI)
@@ -83,7 +86,9 @@ Test-hooks (altijd aanwezig): `window.advanceTime(ms)` (vaste stappen + render),
 
 - Coördinaten: lokale meters, **+x oost, +z zuid, +y omhoog**. Wereld `rotterdam-dev`: oorsprong = RD 92960,436066 (Erasmusbrug). `src/world/geo.js` rekent WGS84↔RD↔lokaal (getest tegen PDOK-Locatieserver, < 1 m).
 - Wereldobjecten hebben **permanente id's** (`<district>.<kind>.<n>` of bron-id's zoals `NL.IMBAG.Pand.*`), worden nooit hergebruikt (`nextId` in het bestand) en zijn deterministisch (geen `Math.random` in generatie — gebruik `rngFor(seed,sleutel)` uit `engine/random.js`).
-- Geodata: `rc geo fetch bgt|3dbag` (PDOK BGT: CC0; 3D BAG: CC BY 4.0) → `data/geo/<district>/` → `rc geo build <district>` → `config/worlds/…`. Gebouwvoetafdrukken komen uit BGT `pand`, hoogtes uit 3D BAG (WFS, via BAG-id gekoppeld); zonder 3D BAG-hoogte geldt `DEFAULT_HEIGHT` (feature krijgt `hs:'estimate'`). **Bekend:** 3D BAG levert in het Erasmusbrug-gebied maar ±25 van ±96 panden met hoogte. Overpass (`overpass-api.de`) gaf in de sandbox verbindingsresets; niet vereist.
+- Geodata: `rc geo fetch bgt|3dbag` (PDOK BGT: CC0; 3D BAG: CC BY 4.0) → `data/geo/<district>/` → `rc geo build <district>` → `config/worlds/…`. Gebouwvoetafdrukken komen uit BGT `pand`, hoogtes uit 3D BAG (WFS, via BAG-id gekoppeld); zonder 3D BAG-hoogte geldt `DEFAULT_HEIGHT` (feature krijgt `hs:'estimate'`). **Bekend:** 3D BAG levert in het Erasmusbrug-gebied maar ±25 van ±96 panden met hoogte. Overpass (`overpass-api.de`) geeft in de sandbox verbindingsresets; gebruik **Overture Maps** (zie hieronder).
+- **Hoofdwereld = echte stad** (`src/world/realworld.js`, pijplijn `tools/worldgen/`, zie `docs/WORLD_DATA.md`): oorsprong WGS84 51.9090 N 4.4860 O, x oost, y NAP, z zuid.
+- **OpenStreetMap-data via Overture Maps** (S3 GeoParquet, `overturemaps-us-west-2.s3.us-west-2.amazonaws.com`, geen sleutel): `npm run world:osm` = `tools/worldgen/overture.mjs` (range-requests, cache in `tools/worldgen/cache/overture/`) + `osm-build.mjs` → `public/world/osm.json` (tramhaltes + `route_ref`, metro, verkeerslichten, zebra's, maxspeed per NWB-knoop, veerroutes, steigers, POI's, S-routes). Overture `places` heeft geen `categories` meer maar `basic_category`/`taxonomy`. OV-lijnrelaties zitten **niet** in Overture: lijnnummers alleen waar haltes `route_ref` hebben. `osm.json` hoort bij `roads.json` (`roadsCount`); bouw het opnieuw na `pdok-build.mjs`.
 - Handmatig geplaatste objecten (zonder tag `geo`) blijven behouden bij `geo build`.
 - Streaming: `WorldRuntime.update(x,z)` laadt/ontlaadt chunks (128 m) met hysterese; `loadDistrict` zet een district vast. Geo-lagen worden per chunk/laag tot 1–3 meshes gemerged; gebouwen krijgen een AABB-collider per voetafdruk.
 - Procedurele bouwers registreer je met `runtime.registerProcedural(naam,(obj,runtime)=>Object3D)` (zie `geo-builder.js`).
@@ -104,7 +109,8 @@ Doel is een geloofwaardig Rotterdam (GTA IV/V-niveau van sfeer, geen fotorealism
 ## 8. Visuele QA-procedure
 
 `scripts/visual-qa.mjs` + `test/visual/scenes.json`: vaste camera, tijd (`freezeTime`), seed (Math.random wordt gemulberry32'd vóór game-code), resolutie, `gfx=high&adaptive=0`, HUD verborgen (behalve mobiel). Output `test/visual/{current,diff,baseline}` + `report.json`.
-- Nieuwe scene: voeg toe aan `scenes.json` (`camera.position/target`, of `focus:{type:'vehicle'|'ped',index,distance,height}`), draai met `--scene naam --update-baseline`, **bekijk het beeld** (camera in een gebouw is een veelgemaakte fout — gebeurde al bij `nacht`).
+- Scenes staan op echte plekken (Lijnbaan, Markthal, Erasmusbrug, Coolsingel, Maas, halte Beurs). QA wacht tot `__stats().rw.pending` 0 is (grond-chunks/scherpe gevels geladen).
+- Nieuwe scene: voeg toe aan `scenes.json` (`camera.position/target`, of `focus:{type:'vehicle'|'ped',index,distance,height}` / `focus:{type:'stop',name:'Beurs',distance}`), draai met `--scene naam --update-baseline`, **bekijk het beeld** (camera in een gebouw is een veelgemaakte fout — gebeurde al bij `nacht`).
 - Verbeteren: baseline = "voor"; pas aan; draai `qa run`; bekijk `current` + `diff`; bij bewuste verbetering `--update-baseline` en leg in de commit uit waarom. `--strict` laat ook kwaliteitsbevindingen falen.
 - Software-WebGL (SwiftShader) is trager en wijkt af van echte GPU's; diff-drempel 1,5 % (`personage` 8 % door animatie). Prestaties daarin zijn **geen** maat voor echte hardware.
 
@@ -145,11 +151,13 @@ Console-errors bij opstarten; spel niet meer startbaar (`#startBtn`, `?autostart
 |---|---|
 | 1 Architectuur/regressietests | **Deels klaar:** utils, audio, stage, texturen, wereldconfig, geometrie, navgraph, collision uit `main.js`; eslint-vangnet; unit-, smoke-, e2e- en visuele tests. `main.js` is nog ±4000 regels. |
 | 2 Asset Manager, World Engine, AI-API | **Klaar en getest** (assets zoeken/importeren/optimaliseren/registreren, chunk-streaming, registry, `window.rc`, CLI). Sketchfab, KTX2, Draco, Blender: niet getest/niet beschikbaar. |
-| 3 Editor + kwaliteitscontrole | **Klaar en getest** (editor-e2e, 12 visuele scenes). Animatie-editor en LOD-editor zijn minimaal (clipnaam, max-afstand). |
+| 3 Editor + kwaliteitscontrole | **Klaar en getest** (editor-e2e, 16 visuele scenes op echte Rotterdamse plekken (incl. Stadhuisplein en Skihut-interieur); baselines 13-12-2026 vernieuwd omdat ze nog de oude procedurele stad toonden). Animatie-editor en LOD-editor zijn minimaal (clipnaam, max-afstand). |
 | 4 Afgewerkt testgebied Erasmusbrug | **Begonnen, niet af:** geografisch correct skelet (BGT-wegen/fietspaden/water/bruggen, 96 panden als blokken, bomen, straatmeubilair) in `rotterdam-dev`. Nog zonder Erasmusbrug-pyloon, gevelassets, voertuigen, mensen, geluid. |
 | 5 Hoogwaardige assets/voertuigen/personages/geluid | **Niet gestart** (één Poly Haven-lantaarn, één baksteenmateriaal en één HDRI zijn als pijplijnproef geïmporteerd). Rocketbox-personages ongewijzigd. |
 | 6 Overige stadsdelen | **Niet gestart.** |
+| 7 OSM-verrijking echte stad | **Klaar en getest** (unit `osm-data.test.js`, smoke, visuele QA): echte tramhaltes + haltepalen + bestemmingsborden, 137 echte verkeerslichtkruisingen, OSM-maxsnelheden voor AI-verkeer, veerdienst/waterbus/watertaxi's, kaartlaag, bezorgklussen naar echte zaken, zebrapaden op 687 OSM-oversteekplaatsen, winkelborden met echte zaaknamen (bordatlas per chunk). Beperking: lijnnummers maar deels uit OSM; bootmodellen procedureel. |
+| 8 Stadhuisplein + Skihut | **Klaar en getest** (unit `stadhuisplein.test.js`, smoke-stap 'Skihut begaanbaar', QA-scenes `stadhuisplein`/`skihut`): terrasvelden, wintertuinen met echte naamborden, parasols, schermen, heaters, monumentplateau, De Après Skihut met chaletgevel en interieur. Mechanisme `RW.addInterior` (eigen wanden, deur in pandcontour, camera binnen, fotomodel weggesneden) is herbruikbaar voor andere panden. Beperking: geen Street View/Google-beelden gebruikt (niet toegankelijk/ToS); gevels zijn naar luchtfoto en OSM, interieur is een interpretatie. |
 
 ## 14. Licenties
 
-Rocketbox: MIT (`public/models/LICENSE-Rocketbox.md`). Poly Haven & ambientCG: CC0. PDOK BGT: CC0. 3D BAG: CC BY 4.0 (bronvermelding "3D BAG door 3DGI et al."). OSM/Overpass (ODbL) alleen met bronvermelding en share-alike. Elk asset staat met licentie in `public/assets/registry.json`.
+Rocketbox: MIT (`public/models/LICENSE-Rocketbox.md`). Poly Haven & ambientCG: CC0. PDOK BGT: CC0. 3D BAG: CC BY 4.0 (bronvermelding "3D BAG door 3DGI et al."). OSM/Overpass/Overture-transportation+base (ODbL) alleen met bronvermelding en share-alike: `public/world/osm.json` is een ODbL-database (bronvermelding staat op de grote kaart). Overture places: CDLA-Permissive-2.0. Elk asset staat met licentie in `public/assets/registry.json`.

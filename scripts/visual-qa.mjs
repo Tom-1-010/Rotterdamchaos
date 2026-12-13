@@ -22,6 +22,9 @@ async function session(key,opts){
   if(sessions.has(key))return sessions.get(key);
   const g=await openGame(server,opts);await advance(g.page,800);
   await g.page.waitForTimeout(500);
+  // de echte stad laadt na 'title' nog door (startknop uit); ?autostart start daarna zelf
+  await g.page.waitForFunction(()=>{const b=document.getElementById('startBtn');return JSON.parse(window.render_game_to_text()).mode!=='title'||(b&&!b.disabled);},null,{timeout:480000});
+  await g.page.waitForTimeout(1200);
   if(JSON.parse(await g.page.evaluate(()=>window.render_game_to_text())).mode==='title')await g.page.evaluate(()=>document.getElementById('startBtn').click());
   await g.page.waitForFunction(()=>!!window.rc,null,{timeout:480000});
   await advance(g.page,600);sessions.set(key,g);return g;
@@ -36,14 +39,29 @@ for(const sc of spec.scenes){
   const errBefore=g.errors.length;
   let cam=sc.camera;
   if(sc.focus){
-    const ent=await page.evaluate(()=>rc.game.entities());
-    const list=sc.focus.type==='vehicle'?ent.vehicles:ent.peds,e=list[sc.focus.index||0];
-    if(!e)throw new Error(`scene ${sc.name}: geen ${sc.focus.type} beschikbaar`);
-    cam={position:[e.x+sc.focus.distance*.7,(e.y||0)+sc.focus.height,e.z+sc.focus.distance*.7],target:[e.x,(e.y||0)+(sc.focus.targetHeight??.7),e.z]};
+    if(sc.focus.type==='stop'){
+      // haltepaal (OSM-tramhalte): camera schuin voor het bord
+      const s=await page.evaluate(n=>window.__stopPose?.(n),sc.focus.name);
+      if(!s)throw new Error(`scene ${sc.name}: halte ${sc.focus.name} niet gevonden`);
+      const fx=Math.sin(s.yaw),fz=Math.cos(s.yaw),d=sc.focus.distance||6;
+      cam={position:[s.x+fx*d+fz*2,s.y+(sc.focus.height??1.7),s.z+fz*d-fx*2],target:[s.x,s.y+2.2,s.z]};
+    }else{
+      const ent=await page.evaluate(()=>rc.game.entities());
+      const list=sc.focus.type==='vehicle'?ent.vehicles:ent.peds,e=list[sc.focus.index||0];
+      if(!e)throw new Error(`scene ${sc.name}: geen ${sc.focus.type} beschikbaar`);
+      cam={position:[e.x+sc.focus.distance*.7,(e.y||0)+sc.focus.height,e.z+sc.focus.distance*.7],target:[e.x,(e.y||0)+(sc.focus.targetHeight??.7),e.z]};
+    }
   }
   await page.evaluate(h=>{document.getElementById('hud').style.visibility=h?'visible':'hidden';},!!o.hud);
   await page.evaluate(({t,cam,fov})=>{rc.lighting.set({timeOfDay:t,freezeTime:true});rc.camera.setPosition({position:cam.position,target:cam.target,fov});},{t:o.timeOfDay,cam,fov:o.fov});
   if(o.simulateMs)await advance(page,o.simulateMs);
+  // wachten tot grond-chunks en scherpe gevels rond de camera geladen zijn (alleen echte stad)
+  for(let i=0;i<120;i++){
+    await advance(page,100);
+    const pend=await page.evaluate(()=>window.__stats?.().rw?.pending);
+    if(!pend)break;
+    await page.waitForTimeout(250);
+  }
   await advance(page,o.settleMs);
   const file=`${sc.name}.png`;await page.screenshot({path:path.join(cur,file)});
   await page.evaluate(()=>rc.camera.release());
