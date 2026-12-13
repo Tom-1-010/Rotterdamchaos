@@ -28,3 +28,5 @@ export function collideCircle(pos,r){
 }
 export function rectsOverlap(a,b){return a.x1<b.x2&&a.x2>b.x1&&a.z1<b.z2&&a.z2>b.z1;}
 
+
+export function removeCollider(c){const i=colliders.indexOf(c);if(i>=0)colliders.splice(i,1);return i>=0;}

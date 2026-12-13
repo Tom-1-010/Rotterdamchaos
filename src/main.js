@@ -15,10 +15,16 @@ import {mergeGeometries,toCreasedNormals} from 'three/examples/jsm/utils/BufferG
 import {angleDiff,angleLerp,choice,clamp,dist2d,lerp,rand,randInt,smoothstep} from './engine/math.js';
 import {$,pad} from './engine/dom.js';
 import {AudioSys} from './systems/audio.js';
+import {createWorld} from './world/loader.js';
+import {WorldRuntime} from './world/runtime.js';
+import {AssetLoader} from './assets/loader.js';
+import {MaterialLibrary} from './assets/materials.js';
+import {createApi} from './api/index.js';
+import {PerformanceController,detectProfile,PROFILES} from './engine/performance.js';
 import {amb,camera,container,glowSprite,headSpot,hemi,moonSprite,renderer,scene,skyDome,skyMat,sunLight,sunSprite} from './engine/stage.js';
 import {asphaltMat,asphaltTex,barkTex,brickTex,canvasTex,chimneyMat,concreteMat,darkMat,dutchFlag,facadeMats,facadePalettes,facadeTextures,flags,gableGeo,gableMats,goldMat,grassMat,grassTex,harborWaterMat,intMat,intTex,lampHeadMat,leafMats,leaves,makeWaterMat,metalMat,palmLeafMat,pavementMat,pavementTex,paving,plinthMat,plinthTex,roadMatBase,roadTex,roofMat,roofMats,roofTex,seaWaterMat,shopMat,shopTex,signTexture,speckle,textPlane,tileRoofTex,trunkMat,waterCanvasTex,waterMat,waterTexClone,waterTexs,windowMats} from './assets/textures.js';
 import {BRIDGES,HARBOR,KADE_Z,MAPV,RIVER,ROADS_X,ROADS_Z_LAND,SOUTH_ROWS,WORLD} from './config/world.js';
-import {addCollider,collideCircle,colliders,rectsOverlap} from './engine/collision.js';
+import {addCollider,removeCollider,collideCircle,colliders,rectsOverlap} from './engine/collision.js';
 import {bridgeHeightAt,groundHeight,inWater,isBridgeX,nodeKey,segmentClear} from './world/geometry.js';
 import {buildGraph,findPath,nearestNode,nodeList,nodes} from './world/navgraph.js';
 import {cranes,dynamicProps,lampPools,peds,pickups,ships,vehicles} from './entities/registry.js';
@@ -1783,7 +1789,9 @@ function initialPeds(count=36){
 }
 function updatePeds(dt){
   const pp=player.group.position;
-  for(const ped of peds){
+  for(let pi=0;pi<peds.length;pi++){
+    const ped=peds[pi];
+    if(pi>=PERF.pedLimit&&ped.state!=='down'){ped.group.visible=false;continue;}   // Performance Engine: dynamische NPC-dichtheid
     const pos=ped.group.position;
     ped.talkCool-=dt;
     if(ped.state==='down'){
@@ -2091,6 +2099,27 @@ addEventListener('resize',()=>{
    Standaard aan op desktop; schakelt zichzelf uit als de framerate structureel zakt.
    Toets O wisselt handmatig (?ao=1 forceert aan, ?ao=0 uit). */
 const GFX={composer:null,ao:null,on:false,slowT:0,aoScale:.6,param:new URLSearchParams(location.search).get('ao')};
+/* ---- Performance Engine (src/engine/performance.js) ----
+   ?gfx=low|medium|high|ultra forceert een profiel; ?adaptive=0 schakelt de automatische regeling uit (reproduceerbare tests). */
+const BASE_PIXEL_RATIO=Math.min(devicePixelRatio,innerWidth<820?1.5:2);
+const PERF={viewScale:1,pedLimit:99,dynamicRes:1};
+const gfxParam=new URLSearchParams(location.search).get('gfx');
+const perf=new PerformanceController({
+  profile:PROFILES[gfxParam]?gfxParam:detectProfile({mobile:matchMedia('(pointer:coarse)').matches||innerWidth<820,cores:navigator.hardwareConcurrency||4,memoryGB:navigator.deviceMemory||4,width:innerWidth,
+    gpu:(()=>{try{const e=renderer.getContext().getExtension('WEBGL_debug_renderer_info');return e?renderer.getContext().getParameter(e.UNMASKED_RENDERER_WEBGL):'';}catch{return '';}})()}),
+  targetFps:(matchMedia('(pointer:coarse)').matches||innerWidth<820)?30:60,
+  onChange:applyPerf
+});
+function applyPerf(s){
+  const pr=Math.max(.5,Math.min(BASE_PIXEL_RATIO,s.pixelRatioMax)*s.resolutionScale);
+  if(Math.abs(renderer.getPixelRatio()-pr)>.01){renderer.setPixelRatio(pr);renderer.setSize(innerWidth,innerHeight);if(GFX.composer){GFX.composer.setPixelRatio?.(pr);GFX.composer.setSize(innerWidth,innerHeight);}}
+  sunLight.castShadow=s.shadowOn;
+  if(s.shadowOn&&sunLight.shadow.mapSize.x!==s.shadowSize){sunLight.shadow.mapSize.set(s.shadowSize,s.shadowSize);if(sunLight.shadow.map){sunLight.shadow.map.dispose();sunLight.shadow.map=null;}}
+  PERF.viewScale=s.viewDistance/330*s.viewScale;PERF.pedLimit=s.pedLimit;trafficTarget=s.trafficTarget;
+  if(GFX.param==null&&GFX.composer)GFX.on=s.ao&&!document.body.classList.contains('touch');
+}
+applyPerf(perf.state);
+
 function setupAO(){
   try{
     const c=new EffectComposer(renderer);
@@ -2103,7 +2132,7 @@ function setupAO(){
     c.addPass(ao);
     c.addPass(new OutputPass());
     GFX.composer=c;GFX.ao=ao;
-    GFX.on=GFX.param==='1'||(GFX.param!=='0'&&!document.body.classList.contains('touch'));
+    GFX.on=GFX.param==='1'||(GFX.param!=='0'&&perf.state.ao&&!document.body.classList.contains('touch'));
   }catch(err){console.warn('AO niet beschikbaar',err);GFX.on=false;}
 }
 function renderFrame(dt){
@@ -2149,7 +2178,14 @@ if('ontouchstart' in window||navigator.maxTouchPoints>0)document.body.classList.
   bindBtn('btnJump',press=>{touchJumpQueued=press;if(press)player.jumpQueued=true;});
   bindBtn('btnRadio',press=>{if(press)cycleRadioStation();});
 }
+const CAM_OVERRIDE={active:false,position:new THREE.Vector3(),target:new THREE.Vector3(),fov:56};
+const LIGHT={scale:1,timeFrozen:false};
 function updateCamera(dt,t){
+  if(CAM_OVERRIDE.active){   // AI-API / visuele tests: vaste camera (rc.camera.setPosition)
+    camera.position.copy(CAM_OVERRIDE.position);camera.lookAt(CAM_OVERRIDE.target);
+    if(Math.abs(camera.fov-CAM_OVERRIDE.fov)>.01){camera.fov=CAM_OVERRIDE.fov;camera.updateProjectionMatrix();}
+    skyDome.position.copy(camera.position);return;
+  }
   if(!G.started){
     camera.position.set(31,3.8,65+Math.sin(t*.09)*2);
     camera.lookAt(34,2,43);
@@ -2901,7 +2937,7 @@ const _c1=new THREE.Color(),_c2=new THREE.Color(),_c3=new THREE.Color();
 function stopColor(a,b,key,t,out){out.setHex(a[key]);_c3.setHex(b[key]);out.lerp(_c3,t);return out;}
 let nightFactor=0;
 function updateDayCycle(dt){
-  if(G.started)G.timeMinutes=(G.timeMinutes+dt*3)%(24*60); // 1 echte seconde = 3 spelminuten (titelmenu: tijd staat stil)
+  if(G.started&&!LIGHT.timeFrozen)G.timeMinutes=(G.timeMinutes+dt*3)%(24*60); // 1 echte seconde = 3 spelminuten (titelmenu: tijd staat stil)
   const h=G.timeMinutes/60;
   let a=dayStops[0],b=dayStops[dayStops.length-1];
   for(let i=0;i<dayStops.length-1;i++)if(h>=dayStops[i].h&&h<=dayStops[i+1].h){a=dayStops[i];b=dayStops[i+1];break;}
@@ -2914,9 +2950,9 @@ function updateDayCycle(dt){
   skyMat.uniforms.cover.value=lerp(a.cover,b.cover,t);
   skyMat.uniforms.time.value+=dt;
   _c1.setHex(a.sun);_c2.setHex(b.sun);sunLight.color.lerpColors(_c1,_c2,t);
-  sunLight.intensity=lerp(a.sunI,b.sunI,t);
+  sunLight.intensity=lerp(a.sunI,b.sunI,t)*LIGHT.scale;
   hemi.intensity=lerp(a.hemi,b.hemi,t);
-  scene.fog.far=lerp(a.fogFar,b.fogFar,t);
+  scene.fog.far=lerp(a.fogFar,b.fogFar,t)*PERF.viewScale;
   amb.intensity=.05+hemi.intensity*.1;
   // zonpositie (06:00–19:30 overdag)
   const focus=G.started?player.group.position:new THREE.Vector3(-60,0,60);
@@ -3938,13 +3974,16 @@ function simulate(nowMs,step,render=true){
   if(render){
     for(const {obj,radius} of scenery)obj.visible=obj.position.distanceToSquared(camera.position)<(scene.fog.far+radius)**2;
     for(const v of vehicles)v.group.visible=v.group.position.distanceToSquared(camera.position)<(scene.fog.far+10)**2;
-    for(const ped of peds)ped.group.visible=ped.group.position.distanceToSquared(camera.position)<(scene.fog.far+3)**2;
+    for(let pi=0;pi<peds.length;pi++){const ped=peds[pi];ped.group.visible=pi<PERF.pedLimit&&ped.group.position.distanceToSquared(camera.position)<(scene.fog.far+3)**2;}
+    if(worldEngine)worldEngine.runtime.update(player.group.position.x,player.group.position.z,camera.position);
     updateDetails(camera.position,scene.fog.far);
     updateTrafficLights(camera.position,nightFactor,scene.fog.far);
     showAwnings(camera.position,player.group.position);
     renderFrame(dtRaw);
+    if(adaptivePerf)perf.sample(dtRaw);
   }
 }
+const adaptivePerf=new URLSearchParams(location.search).get('adaptive')!=='0';
 
 window.advanceTime=ms=>{
   const n=Math.max(1,Math.ceil(ms/50));
@@ -3957,6 +3996,39 @@ window.render_game_to_text=()=>JSON.stringify({
   health:player.health,money:player.money,wanted:wantedStars(),mission:mission.stage,
   target:G.started?missionTargetPos():null,enter:!!player.enterCandidate
 });
+/* ================= WERELD-ENGINE & AI-API ================= */
+const URLQ=new URLSearchParams(location.search);
+const WORLD_ID=URLQ.get('world')||'legacy';
+async function initWorldEngine(){
+  let records=[];
+  try{records=(await (await fetch(import.meta.env.BASE_URL+'assets/registry.json')).json()).assets||[];}catch(e){console.warn('assetregister niet geladen',e);}
+  const world=createWorld(WORLD_ID,records);
+  const assetLoader=new AssetLoader({registry:world.assets,renderer});
+  const materials=new MaterialLibrary(assetLoader);
+  const runtime=new WorldRuntime({scene,registry:world.registry,loader:assetLoader,materials,collision:{addCollider,removeCollider},
+    loadRadius:perf.profile.viewDistance*.9,unloadRadius:perf.profile.viewDistance*1.15});
+  const firstDistrict=Object.keys(world.config.districts)[0];
+  runtime.loadDistrict(firstDistrict);
+  worldEngine={world,runtime,assetLoader,materials,firstDistrict};
+  if(import.meta.env.DEV||URLQ.has('rc')){
+    const ctx={registry:world.registry,runtime,assets:world.assets,assetLoader,materials,perf,renderer,scene,camera,THREE,activeDistrict:firstDistrict,projection:world.projection,
+      budgets:{drawCalls:2500,triangles:1500000,fpsDesktop:60,fpsMobile:30},
+      game:{
+        setTime:h=>{G.timeMinutes=((h%24)+24)%24*60;updateDayCycle(0);},getTime:()=>+(G.timeMinutes/60).toFixed(3),
+        freezeTime:f=>{LIGHT.timeFrozen=f;},isTimeFrozen:()=>LIGHT.timeFrozen,setLightScale:v=>{LIGHT.scale=v;updateDayCycle(0);},
+        setCameraOverride:c=>{
+          if(!c){CAM_OVERRIDE.active=false;return;}
+          CAM_OVERRIDE.active=true;CAM_OVERRIDE.position.set(...c.position);CAM_OVERRIDE.target.set(...(c.target||[c.position[0],c.position[1],c.position[2]-10]));CAM_OVERRIDE.fov=c.fov||56;
+          camera.position.copy(CAM_OVERRIDE.position);camera.lookAt(CAM_OVERRIDE.target);camera.fov=CAM_OVERRIDE.fov;camera.updateProjectionMatrix();
+        },
+        isCameraLocked:()=>CAM_OVERRIDE.active,
+        teleport:(x,z)=>{player.group.position.set(x,groundHeight(x,z),z);CAM.init=false;return true;}
+      }};
+    window.rc=createApi(ctx);window.rc._ctx=ctx;
+    window.dispatchEvent(new CustomEvent('rc-ready'));
+  }
+}
+let worldEngine=null;
 /* ================= BOOT ================= */
 async function boot(){
   const btns=['startBtn','continueBtn','howBtn'].map($).filter(Boolean);
@@ -3979,6 +4051,7 @@ async function boot(){
     if(sub)sub.style.display="block";
     if(sub)sub.textContent='⚠ Er ging iets mis bij het laden — zie console (F12)';
   }
+  try{await initWorldEngine();}catch(err){console.error('World engine mislukt:',err);}
   $('radioHud').textContent=AudioSys.stations[AudioSys.radio].name;
   if(new URLSearchParams(location.search).has('autostart'))setTimeout(()=>{if(!G.started)startGame(!!loadedSave);},300);
 }
