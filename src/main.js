@@ -1,6 +1,7 @@
-import {buildShoppingStreet,showAwnings,addShoppers,shopperDirection,start} from './world/shopping-street.js';
 import {resetFollow,followDistance} from './game/follow-camera.js';
-import {initRotterdam,buildRotterdam,updateRotterdam,ROTTERDAM_RESERVED,makeGlassTower} from './world/rotterdam.js';
+import {RW,loadRealWorld,updateRealWorld,preloadAround} from './world/realworld.js';
+import {signalJunctions,signalState} from './world/streetprops.js';
+import {ll} from './world/geo.js';
 import {PEOPLE,loadPeople,makeRealPerson,updatePerson,playGesture} from './game/people.js';
 import * as THREE from 'three';
 import {mergeGeometries} from 'three/examples/jsm/utils/BufferGeometryUtils.js';
@@ -164,60 +165,51 @@ renderer.shadowMap.enabled=true;
 renderer.shadowMap.type=THREE.PCFSoftShadowMap;
 renderer.outputColorSpace=THREE.SRGBColorSpace;
 renderer.toneMapping=THREE.ACESFilmicToneMapping;
-renderer.toneMappingExposure=1.22;
+renderer.toneMappingExposure=1.0;
 container.appendChild(renderer.domElement);
 
 const scene=new THREE.Scene();
-scene.fog=new THREE.Fog(0xdd7e9e,32,850);
-// Omgevingslicht (IBL): PMREM van een procedurale equirect-lucht. Geeft auto's, glas
-// en metaal echte reflecties en tilt de platte schaduwpartijen van de stad op.
-{
-  const c=document.createElement('canvas');c.width=1024;c.height=512;
-  const x=c.getContext('2d');
-  const g=x.createLinearGradient(0,0,0,512);
-  g.addColorStop(0,'#26336e');g.addColorStop(.42,'#6d5a9e');g.addColorStop(.55,'#e88a7a');g.addColorStop(.62,'#ffb37a');g.addColorStop(.68,'#8a6a72');g.addColorStop(.75,'#3c3348');g.addColorStop(1,'#241d2e');
-  x.fillStyle=g;x.fillRect(0,0,1024,512);
-  const sg=x.createRadialGradient(300,300,4,300,300,160);
-  sg.addColorStop(0,'rgba(255,240,200,1)');sg.addColorStop(.25,'rgba(255,180,100,.85)');sg.addColorStop(1,'rgba(255,150,90,0)');
-  x.fillStyle=sg;x.fillRect(120,140,360,320);
-  x.fillStyle='#ffffff';
-  for(let i=0;i<160;i++){x.globalAlpha=rand(.2,.9);x.fillRect(rand(1024),rand(150),2,2);}
-  x.globalAlpha=1;
-  const envTex=new THREE.CanvasTexture(c);
-  envTex.mapping=THREE.EquirectangularReflectionMapping;
-  envTex.colorSpace=THREE.SRGBColorSpace;
-  const pmrem=new THREE.PMREMGenerator(renderer);
-  scene.environment=pmrem.fromEquirectangular(envTex).texture;
-  envTex.dispose();pmrem.dispose();
-}
-const camera=new THREE.PerspectiveCamera(62,innerWidth/innerHeight,.1,4000);
-camera.position.set(-140,46,250);
+// Atmosferische nevel; kleur en afstand volgen de dagcyclus (HDRI-lucht + PMREM-omgeving komen uit realworld.js)
+scene.fog=new THREE.Fog(0xc4d0da,220,2400);
+const camera=new THREE.PerspectiveCamera(60,innerWidth/innerHeight,.25,5200);
+camera.position.set(-300,60,-300);
 
-const hemi=new THREE.HemisphereLight(0xe0ebfa,0xb5ab9d,.85);scene.add(hemi);
-const sunLight=new THREE.DirectionalLight(0xffb37a,1.6);
+const hemi=new THREE.HemisphereLight(0xdfe8f2,0x8a8478,.35);scene.add(hemi);
+const sunLight=new THREE.DirectionalLight(0xfff1de,2.6);
 sunLight.castShadow=true;
-sunLight.shadow.mapSize.set(2048,2048);
-sunLight.shadow.camera.left=-66;sunLight.shadow.camera.right=66;
-sunLight.shadow.camera.top=66;sunLight.shadow.camera.bottom=-66;
-sunLight.shadow.camera.near=10;sunLight.shadow.camera.far=650;
-sunLight.shadow.bias=-0.00025;
-sunLight.shadow.normalBias=.075;
-sunLight.shadow.radius=4;
+const SHADOW_R=innerWidth<820?70:105;
+sunLight.shadow.mapSize.set(innerWidth<820?2048:4096,innerWidth<820?2048:4096);
+sunLight.shadow.camera.left=-SHADOW_R;sunLight.shadow.camera.right=SHADOW_R;
+sunLight.shadow.camera.top=SHADOW_R;sunLight.shadow.camera.bottom=-SHADOW_R;
+sunLight.shadow.camera.near=20;sunLight.shadow.camera.far=1100;
+sunLight.shadow.bias=-0.0002;
+sunLight.shadow.normalBias=.05;
+sunLight.shadow.radius=3;
 scene.add(sunLight);scene.add(sunLight.target);
-const amb=new THREE.AmbientLight(0xfff4df,.35);scene.add(amb);
+const amb=new THREE.AmbientLight(0xfff4df,.05);scene.add(amb);
 // Eén gedeelde koplamp-spot voor de spelerwagen (een SpotLight per voertuig = 60+ lampen:
 // elke pixel rekent dan 60+ lampen door en spawnen/despawnen triggert shader-hercompilatie = vastloper)
 const headSpot=new THREE.SpotLight(0xffe9b8,0,55,.62,.55,1.2);
 scene.add(headSpot);scene.add(headSpot.target);
 
-// verloop-hemel
+// Hemelkoepel met de HDRI-foto (Poly Haven, CC0), getint voor ochtend/avond/nacht
 const skyMat=new THREE.ShaderMaterial({
   side:THREE.BackSide,depthWrite:false,fog:false,
-  uniforms:{top:{value:new THREE.Color(0x3a2a7a)},bottom:{value:new THREE.Color(0xff8e63)},offset:{value:33},exponent:{value:.75},sunDir:{value:new THREE.Vector3(0,1,0)},sunCol:{value:new THREE.Color(0xffb36b)}},
-  vertexShader:'varying vec3 vW;void main(){vW=(modelMatrix*vec4(position,1.)).xyz;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
-  fragmentShader:'uniform vec3 top;uniform vec3 bottom;uniform vec3 sunDir;uniform vec3 sunCol;varying vec3 vW;void main(){vec3 d=normalize(vW);float hh=max(d.y,0.0);float t=pow(hh,.62);vec3 c=mix(bottom,top,clamp(t+.10,0.,1.));float sd=max(dot(d,normalize(sunDir)),0.);c+=sunCol*(pow(sd,240.)*2.0+pow(sd,10.)*.30+pow(sd,2.5)*.05);c=mix(c,bottom*.92,smoothstep(.14,0.,hh)*.45);float n=fract(sin(dot(gl_FragCoord.xy,vec2(12.9898,78.233)))*43758.5453);c+=(n-.5)/255.;gl_FragColor=vec4(c,1.);}'
+  uniforms:{map:{value:null},tint:{value:new THREE.Color(1,1,1)},night:{value:0},nightTop:{value:new THREE.Color(0x070b18)},nightHor:{value:new THREE.Color(0x1b2640)},
+    rot:{value:0},sunDir:{value:new THREE.Vector3(0,1,0)},sunCol:{value:new THREE.Color(0xffffff)},haze:{value:new THREE.Color(0xc4d0da)}},
+  vertexShader:'varying vec3 vW;void main(){vW=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);gl_Position.z=gl_Position.w*.99999;}',
+  fragmentShader:`uniform sampler2D map;uniform vec3 tint;uniform float night;uniform vec3 nightTop;uniform vec3 nightHor;uniform float rot;uniform vec3 sunDir;uniform vec3 sunCol;uniform vec3 haze;varying vec3 vW;
+  void main(){vec3 d=normalize(vW);float a=atan(d.z,d.x)+rot;vec2 uv=vec2(fract(a/6.2831853+.5),clamp(asin(clamp(d.y,-1.,1.))/3.14159265+.5,.002,.998));
+  vec3 c=texture2D(map,uv).rgb*tint;
+  float hz=1.-smoothstep(0.,.18,abs(d.y));c=mix(c,haze,hz*.55);
+  if(d.y<0.)c=mix(c,haze*.9,smoothstep(0.,-.08,d.y));
+  float sd=max(dot(d,normalize(sunDir)),0.);c+=sunCol*(pow(sd,900.)*6.+pow(sd,24.)*.12);
+  vec3 nc=mix(nightHor,nightTop,pow(max(d.y,0.),.5));c=mix(c,nc,night);
+  float n=fract(sin(dot(gl_FragCoord.xy,vec2(12.9898,78.233)))*43758.5453);
+  gl_FragColor=vec4(pow(c,vec3(1./2.2))+(n-.5)/255.,1.);}`
 });
-const skyDome=new THREE.Mesh(new THREE.SphereGeometry(1700,24,14),skyMat);scene.add(skyDome);
+skyMat.toneMapped=false;
+const skyDome=new THREE.Mesh(new THREE.SphereGeometry(4000,48,24),skyMat);skyDome.frustumCulled=false;skyDome.renderOrder=-1;scene.add(skyDome);
 
 // sterren
 {
@@ -228,7 +220,7 @@ const skyDome=new THREE.Mesh(new THREE.SphereGeometry(1700,24,14),skyMat);scene.
   }
   const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.BufferAttribute(pos,3));
   var starMat=new THREE.PointsMaterial({color:0xffffff,size:2.2,sizeAttenuation:false,transparent:true,opacity:0,fog:false});
-  const stars=new THREE.Points(g,starMat);stars.name='stars';scene.add(stars);scene.userData.starMat=starMat;
+  const stars=new THREE.Points(g,starMat);stars.name='stars';skyDome.add(stars);scene.userData.starMat=starMat;
 }
 // zon- en maan-sprite
 function glowSprite(color,inner='rgba(255,255,255,1)'){
@@ -256,239 +248,7 @@ function speckle(x,w,h,n,colors,s=2){
   for(let i=0;i<n;i++){x.fillStyle=choice(colors);x.globalAlpha=rand(.05,.3);x.fillRect(rand(w),rand(h),rand(1,s+1),rand(1,s+1));}
   x.globalAlpha=1;
 }
-const roadTex=canvasTex(1024,1024,(x,w,h)=>{
-  // Wegstrook van 21m: trottoir (3m) + asfalt (15m) + trottoir — 1 tegel = 15m lengte
-  x.fillStyle='#33343c';x.fillRect(0,0,w,h);
-  speckle(x,w,h,2600,['#454754','#2a2b32','#3d3f49','#4a4c58'],3);
-  for(let i=0;i<14;i++){x.fillStyle=`rgba(20,20,26,${rand(.08,.2)})`;x.fillRect(rand(w),rand(h),rand(20,90),rand(14,60));}
-  for(let i=0;i<10;i++){x.fillStyle=`rgba(120,124,138,${rand(.05,.13)})`;x.beginPath();x.ellipse(rand(w),rand(h),rand(14,50),rand(8,26),rand(3),0,7);x.fill();}
-  x.strokeStyle='rgba(15,15,20,.5)';
-  for(let i=0;i<8;i++){x.lineWidth=rand(1,2);x.beginPath();let px=rand(w),py=rand(h);x.moveTo(px,py);for(let sm=0;sm<5;sm++){px+=rand(-26,26);py+=rand(-8,30);x.lineTo(px,py);}x.stroke();}
-
-
-  // Vrijliggende rode fietsstroken en klinkers langs beide kanten.
-  for(let side=0;side<2;side++){
-    x.save();
-    if(side){x.translate(w,0);x.scale(-1,1);}
-    const edge=Math.round(w*3/21),lane=Math.round(w*1.65/21);
-    x.save();x.beginPath();x.rect(0,0,edge,h);x.clip();
-    paving(x,edge,h,8);x.restore();
-    x.fillStyle='#954c42';x.fillRect(edge,0,lane,h);
-    speckle(x,edge+lane,h,4200,['#332823','#dec6b6'],1);
-    x.fillStyle='#b9b6ab';x.fillRect(edge-7,0,7,h);
-    x.fillStyle='#393733';x.fillRect(edge,0,3,h);
-    x.fillStyle='#dad7c9';for(let y=0;y<h;y+=64)x.fillRect(edge+lane,y,4,34);
-    x.restore();
-  }
-  x.fillStyle='#dfddd1';
-  for(let yy=10;yy<h;yy+=256)x.fillRect(w/2-3,yy,6,104);
-
-});
-const intTex=canvasTex(512,512,(x,w,h)=>{
-  // Kruispunt-vierkant (23m): asfalt + hoektrottoirs + zebrapaden op alle armen
-  x.fillStyle='#33343c';x.fillRect(0,0,w,h);
-  speckle(x,w,h,2400,['#454754','#2a2b32','#3d3f49'],3);
-  for(let i=0;i<10;i++){x.fillStyle=`rgba(20,20,26,${rand(.08,.18)})`;x.fillRect(rand(w),rand(h),rand(24,90),rand(14,50));}
-  const c=88;
-  const corner=(cx,cy)=>{
-    x.fillStyle='#9d978e';x.fillRect(cx,cy,c,c);
-    for(let i=0;i<260;i++){x.fillStyle=choice(['#a8a29a','#8a857e']);x.globalAlpha=rand(.1,.3);x.fillRect(cx+rand(c),cy+rand(c),2,2);}
-    x.globalAlpha=1;x.strokeStyle='rgba(62,56,50,.6)';x.lineWidth=2;x.strokeRect(cx+1,cy+1,c-2,c-2);
-    x.beginPath();x.moveTo(cx+c/2,cy);x.lineTo(cx+c/2,cy+c);x.moveTo(cx,cy+c/2);x.lineTo(cx+c,cy+c/2);x.stroke();
-  };
-  corner(0,0);corner(w-c,0);corner(0,h-c);corner(w-c,h-c);
-  x.fillStyle='rgba(232,232,221,.92)';
-  const zebra=(zx,zy,zw,zh,horiz)=>{for(let i=0;i<5;i++){if(horiz)x.fillRect(zx+12+i*(zw-24)/5,zy,(zw-24)/5-11,zh);else x.fillRect(zx,zy+12+i*(zh-24)/5,zw,(zh-24)/5-11);}};
-  zebra(c+12,7,w-2*(c+12),42,true);
-  zebra(c+12,h-49,w-2*(c+12),42,true);
-  zebra(7,c+12,42,h-2*(c+12),false);
-  zebra(w-49,c+12,42,h-2*(c+12),false);
-  x.fillStyle='rgba(255,210,60,.7)';
-  x.fillRect(c+14,58,w-2*c-28,5);x.fillRect(c+14,h-63,w-2*c-28,5);
-  x.fillRect(58,c+14,5,h-2*c-28);x.fillRect(w-63,c+14,5,h-2*c-28);
-});
-const asphaltTex=canvasTex(256,256,(x,w,h)=>{
-  x.fillStyle='#34353e';x.fillRect(0,0,w,h);
-  speckle(x,w,h,2200,['#454754','#2a2b32','#3c3e48'],2);
-  for(let i=0;i<8;i++){x.fillStyle=`rgba(18,18,24,${rand(.1,.22)})`;x.fillRect(rand(w),rand(h),rand(16,70),rand(10,40));}
-},8,8);
-function paving(ctx,w,h,step){
-  ctx.fillStyle='#625f59';ctx.fillRect(0,0,w,h);
-  for(let row=0;row<h/step;row++){
-    for(let x=-(row%2)*step;x<w;x+=step*2){
-      const y=row*step,l=randInt(54,63);
-      ctx.fillStyle='hsl(35 6% '+l+'%)';ctx.fillRect(x+1,y+1,2*step-1,step-1);
-      ctx.fillStyle='rgba(255,255,255,.2)';ctx.fillRect(x+1,y+1,2*step-1,1);
-    }
-  }
-  speckle(ctx,w,h,w*h*.12,['#cbc5b7','#403e38'],1);
-}
-const pavementTex=canvasTex(512,512,(ctx,w,h)=>paving(ctx,w,h,16),16,16);
-
-const grassTex=canvasTex(256,256,(x,w,h)=>{
-  x.fillStyle='#55803f';x.fillRect(0,0,w,h);
-  speckle(x,w,h,4200,['#62934a','#487034','#6fa055','#3e622a','#7ab364'],3);
-  for(let i=0;i<26;i++){x.fillStyle=`rgba(46,74,32,${rand(.1,.25)})`;x.beginPath();x.ellipse(rand(w),rand(h),rand(10,42),rand(6,24),rand(3),0,7);x.fill();}
-},10,10);
-const waterCanvasTex=canvasTex(256,256,(x,w,h)=>{
-  x.fillStyle='#146b78';x.fillRect(0,0,w,h);
-  for(let i=0;i<90;i++){x.strokeStyle=`rgba(140,240,255,${rand(.06,.24)})`;x.lineWidth=rand(1,3);x.beginPath();const y=rand(h);x.moveTo(rand(-20,60),y);x.bezierCurveTo(w*.3,y+rand(-6,6),w*.6,y+rand(-6,6),w+10,y+rand(-4,4));x.stroke();}
-  for(let i=0;i<50;i++){x.strokeStyle=`rgba(255,170,210,${rand(.04,.12)})`;x.beginPath();const y=rand(h);x.moveTo(rand(w),y);x.lineTo(rand(w),y+rand(-3,3));x.stroke();}
-  for(let i=0;i<36;i++){x.strokeStyle=`rgba(220,250,255,${rand(.05,.14)})`;x.lineWidth=rand(1,2);x.beginPath();x.arc(rand(w),rand(h),rand(6,26),rand(3),rand(3)+rand(1,2.4));x.stroke();}
-});
-const waterTexs=[];
-function waterTexClone(rx,ry){const t=waterCanvasTex.clone();t.needsUpdate=true;t.repeat.set(rx,ry);waterTexs.push(t);return t;}
-function makeWaterMat(rx,ry){
-  return new THREE.MeshStandardMaterial({map:waterTexClone(rx,ry),bumpMap:waterTexClone(rx,ry),bumpScale:.35,color:0x9fd4de,roughness:.16,metalness:.08,transparent:true,opacity:.93,envMapIntensity:1.15});
-}
-const waterMat=makeWaterMat(60,5);        // de Scheur (langwerpig)
-const harborWaterMat=makeWaterMat(12,12); // havenbassin
-const seaWaterMat=makeWaterMat(90,18);    // zee in het zuiden
-function facadeTextures(base,winDark,shop,brick=false){
-  const lit=[];
-  const wins=[];
-  const cols=3,rows=2,cw=512/cols,rh=512/rows;
-  for(let c=0;c<cols;c++)for(let r=0;r<rows;r++){
-    const isLit=Math.random()<.42;
-    wins.push({x:c*cw+cw*.23,y:r*rh+rh*.17,w:cw*.54,h:rh*.54,lit:isLit,curtain:Math.random()<.3,shade:rand(.8,1.15)});
-  }
-  const map=canvasTex(512,512,(x,w,h)=>{
-    x.fillStyle=base;x.fillRect(0,0,w,h);
-    if(brick){
-      const bh=6;
-      for(let yy=0;yy<h;yy+=bh){
-        const off=((yy/bh)%2)*9;
-        for(let xx=-18;xx<w;xx+=18){
-          x.fillStyle=`rgba(${randInt(0,40)},${randInt(0,26)},${randInt(0,20)},${rand(.1,.3)})`;
-          x.fillRect(xx+off+1,yy+1,17,bh-1);
-        }
-        x.fillStyle='rgba(30,18,12,.4)';x.fillRect(0,yy,w,1);
-      }
-    }else{
-      speckle(x,w,h,1400,['rgba(255,255,255,.5)','rgba(0,0,0,.4)'],2);
-      for(let i=0;i<26;i++){x.fillStyle=`rgba(70,58,48,${rand(.04,.1)})`;x.fillRect(rand(w),rand(h),rand(3,9),rand(40,170));}
-    }
-    // vloerlijnen tussen de verdiepingen
-    for(let r=0;r<=rows;r++){
-      const y=r*rh;
-      x.fillStyle='rgba(0,0,0,.22)';x.fillRect(0,y-4,w,7);
-      x.fillStyle='rgba(255,255,255,.12)';x.fillRect(0,y+3,w,3);
-    }
-    x.fillStyle='rgba(0,0,0,.25)';x.fillRect(0,h-9,w,9);
-    for(const wn of wins){
-      const wx=wn.x,wy=wn.y,ww=wn.w,wh=wn.h;
-      // vuilstreak onder de vensterbank
-      x.fillStyle='rgba(46,36,26,.12)';x.fillRect(wx+4,wy+wh+10,ww-8,rand(14,34));
-      x.fillStyle='#ddd6c8';x.fillRect(wx-6,wy-6,ww+12,wh+12);
-      x.fillStyle='#3a3630';x.fillRect(wx-2,wy-2,ww+4,wh+4);
-      const grd=x.createLinearGradient(0,wy,0,wy+wh);
-      grd.addColorStop(0,winDark);grd.addColorStop(1,'#101623');
-      x.fillStyle=grd;x.fillRect(wx,wy,ww,wh);
-      if(wn.lit){x.fillStyle='rgba(255,170,90,.28)';x.fillRect(wx,wy,ww,wh);}
-      // schuine glasreflectie
-      x.fillStyle='rgba(255,255,255,.16)';
-      x.beginPath();x.moveTo(wx+ww*.18,wy+wh);x.lineTo(wx+ww*.5,wy);x.lineTo(wx+ww*.72,wy);x.lineTo(wx+ww*.4,wy+wh);x.closePath();x.fill();
-      if(wn.curtain){
-        x.fillStyle='rgba(216,204,182,.85)';x.fillRect(wx,wy,ww*.42,wh);
-        x.fillStyle='rgba(120,105,84,.5)';
-        for(let fx=wx+8;fx<wx+ww*.42;fx+=12)x.fillRect(fx,wy,3,wh);
-      }
-      x.fillStyle='#d8d0c0';
-      x.fillRect(wx+ww/2-2,wy,4,wh);           // middensponning
-      x.fillRect(wx,wy+wh*.55,ww,4);           // dwarslat
-      x.fillStyle='rgba(0,0,0,.28)';x.fillRect(wx-7,wy-12,ww+14,5); // latei-schaduw
-      x.fillStyle='#cfc8b8';x.fillRect(wx-8,wy+wh+3,ww+16,6);       // vensterbank
-      x.fillStyle='rgba(0,0,0,.3)';x.fillRect(wx-8,wy+wh+9,ww+16,5);
-    }
-  });
-  const emissive=canvasTex(512,512,(x,w,h)=>{
-    x.fillStyle='#000';x.fillRect(0,0,w,h);
-    for(const wn of wins){
-      if(!wn.lit)continue;
-      const grd=x.createLinearGradient(0,wn.y,0,wn.y+wn.h);
-      grd.addColorStop(0,'#ffd9a0');grd.addColorStop(1,'#e8963f');
-      x.fillStyle=grd;x.fillRect(wn.x+2,wn.y+2,wn.w-4,wn.h-4);
-      if(wn.curtain){x.fillStyle='rgba(255,224,170,.75)';x.fillRect(wn.x+2,wn.y+2,wn.w*.42-2,wn.h-4);}
-      x.fillStyle='#1a1208';
-      x.fillRect(wn.x+wn.w/2-2,wn.y+2,4,wn.h-4);
-      x.fillRect(wn.x+2,wn.y+wn.h*.55,wn.w-4,4);
-    }
-  });
-  return {map,emissive};
-}
-const facadePalettes=[
-  ['#65463b','#52616a','',true],['#995b44','#47545b','',true],['#d7cdb7','#3a484b','',false],
-  ['#483632','#667077','',true],['#864738','#4a5558','',true],['#b09a79','#465359','',true],
-  ['#cecac0','#465359','',false],['#784936','#394952','',true]
-
-];
-const windowMats=[];
-const facadeMats=facadePalettes.map(p=>{
-  const t=facadeTextures(...p);
-  const m=new THREE.MeshStandardMaterial({map:t.map,bumpMap:t.map,bumpScale:.07,emissiveMap:t.emissive,emissive:0xffb45c,emissiveIntensity:.08,roughness:.85,metalness:.05,envMapIntensity:.3});
-  windowMats.push(m);return m;
-});
-const roofTex=canvasTex(256,256,(x,w,h)=>{
-  x.fillStyle='#3d3844';x.fillRect(0,0,w,h);
-  for(let yy=0;yy<h;yy+=24){x.fillStyle='rgba(0,0,0,.35)';x.fillRect(0,yy,w,3);x.fillStyle='rgba(255,255,255,.06)';x.fillRect(0,yy+3,w,2);}
-  for(let xx=0;xx<w;xx+=42){x.fillStyle='rgba(0,0,0,.22)';x.fillRect(xx,0,2,h);}
-  speckle(x,w,h,700,['#4c4658','#332f3a','#575064'],2);
-},7,7);
-const roofMat=new THREE.MeshStandardMaterial({map:roofTex,bumpMap:roofTex,bumpScale:.5,roughness:.95,envMapIntensity:.15});
 const darkMat=new THREE.MeshStandardMaterial({color:0x22242e,roughness:.9,envMapIntensity:.3});
-const roadMatBase=new THREE.MeshStandardMaterial({map:roadTex,bumpMap:roadTex,bumpScale:.5,roughness:.94,envMapIntensity:.18});
-const asphaltMat=new THREE.MeshStandardMaterial({map:asphaltTex,bumpMap:asphaltTex,bumpScale:.4,roughness:.95,envMapIntensity:.15});
-const intMat=new THREE.MeshStandardMaterial({map:intTex,bumpMap:intTex,bumpScale:.4,roughness:.95,envMapIntensity:.15});
-const pavementMat=new THREE.MeshStandardMaterial({map:pavementTex,bumpMap:pavementTex,bumpScale:.7,roughness:.92,envMapIntensity:.2});
-const grassMat=new THREE.MeshStandardMaterial({map:grassTex,bumpMap:grassTex,bumpScale:.5,roughness:1,envMapIntensity:.12});
-const concreteMat=new THREE.MeshStandardMaterial({color:0xa39d95,roughness:.9,envMapIntensity:.25});
-const plinthMat=new THREE.MeshStandardMaterial({color:0x57525e,roughness:.92,envMapIntensity:.2});
-const barkTex=canvasTex(128,256,(x,w,h)=>{
-  x.fillStyle='#6b4a2f';x.fillRect(0,0,w,h);
-  for(let i=0;i<70;i++){x.fillStyle=choice(['#59391f','#7d5a38','#4c3018']);x.globalAlpha=rand(.3,.8);x.fillRect(rand(w),rand(h*.3),rand(2,6),rand(30,120));}
-  x.globalAlpha=1;
-},2,2);
-const trunkMat=new THREE.MeshStandardMaterial({map:barkTex,bumpMap:barkTex,bumpScale:.6,roughness:1,envMapIntensity:.15});
-const leaves=canvasTex(256,256,(c,w,h)=>{
-  c.fillStyle='#888';c.fillRect(0,0,w,h);
-  for(let i=0;i<3200;i++){
-    c.fillStyle=choice(['#575757','#a8a8a8','#d3d3d3','#eee','#fff','#666']);
-    c.beginPath();c.ellipse(rand(w),rand(h),rand(2,7),rand(1,4),rand(Math.PI),0,7);c.fill();
-  }
-},4,3);
-const leafMats=[0x6a8850,0x719650,0x557341,0x819d51,0x658842,0x718b54].map(c=>new THREE.MeshStandardMaterial({color:c,map:leaves,roughness:1,envMapIntensity:.18}));
-const palmLeafMat=new THREE.MeshStandardMaterial({color:0x2e9e5b,roughness:.9,envMapIntensity:.2,side:THREE.DoubleSide});
-const lampHeadMat=new THREE.MeshStandardMaterial({color:0xfff2c0,emissive:0xffca7a,emissiveIntensity:0,envMapIntensity:.4});
-const metalMat=new THREE.MeshStandardMaterial({color:0x868986,roughness:.3,metalness:.85,envMapIntensity:1});
-const goldMat=new THREE.MeshStandardMaterial({color:0xffc94d,roughness:.28,metalness:.85,emissive:0x664400,emissiveIntensity:.25,envMapIntensity:1.2});
-const shopTex=canvasTex(1024,384,(c,w,h)=>{
-  const glass=c.createLinearGradient(0,0,0,h);
-  glass.addColorStop(0,'#1b2326');glass.addColorStop(.28,'#586365');
-  glass.addColorStop(.58,'#303335');glass.addColorStop(1,'#191817');
-  c.fillStyle=glass;c.fillRect(0,0,w,h);
-  for(let i=0;i<5;i++){
-    const x=i*211+58;
-    const glow=c.createRadialGradient(x,120,2,x,120,138);
-    glow.addColorStop(0,'#f4bb7599');glow.addColorStop(1,'#d4914400');
-    c.fillStyle=glow;c.fillRect(x-140,0,280,300);
-    c.fillStyle='#f6d5a5';c.fillRect(x-26,92,52,4);
-  }
-  for(const y of [212,278,335]){
-    c.fillStyle='#241e19';c.fillRect(0,y,w,8);
-    for(let i=0;i<w;i+=rand(10,26)){
-      const height=rand(12,46);
-      c.fillStyle=choice(['#806548','#9c8565','#3d342a','#685137','#694638','#3f4843']);
-      c.fillRect(i,y-height,rand(6,17),height);
-    }
-  }
-  c.fillStyle='#bdd5db24';
-  for(let x=0;x<w;x+=155)c.fillRect(x,0,149,rand(145,232));
-  c.fillStyle='#12191d88';
-  for(let x=0;x<w;x+=256)c.fillRect(x,0,9,h);
-  speckle(c,w,h,6000,['#f5eede','#241e18'],1);
-});
-const shopMat=new THREE.MeshStandardMaterial({map:shopTex,emissiveMap:shopTex,emissive:0xffa050,emissiveIntensity:.06,roughness:.2,metalness:.13,envMapIntensity:.6});
-windowMats.push(shopMat);
 
 function signTexture(text,{w=512,h=128,bg='#ff2e88',fg='#ffffff',sub=null,subColor='#ffe45e'}={}){
   return canvasTex(w,h,(x)=>{
@@ -505,131 +265,87 @@ function textPlane(text,w,h,opts){
   const m=new THREE.Mesh(new THREE.PlaneGeometry(w,h),new THREE.MeshBasicMaterial({map:signTexture(text,opts),transparent:false}));
   return m;
 }
-function dutchFlag(w=2.4,h=1.6){
-  const tex=canvasTex(96,64,(x)=>{x.fillStyle='#ae1c28';x.fillRect(0,0,96,22);x.fillStyle='#fff';x.fillRect(0,22,96,22);x.fillStyle='#21468b';x.fillRect(0,44,96,20);});
-  const geo=new THREE.PlaneGeometry(w,h,8,3);
-  const m=new THREE.Mesh(geo,new THREE.MeshBasicMaterial({map:tex,side:THREE.DoubleSide}));
-  m.userData.flagBase=geo.attributes.position.array.slice();
-  return m;
-}
-const flags=[];
-
-/* ================= WERELD-DEFINITIES ================= */
-const ROADS_X=[-240,-160,-80,0,80,160,240];
-const ROADS_Z_LAND=[-240,-160,-80,0,80,160];
-const KADE_Z=195, SOUTH_Z=280, SOUTH2_Z=320;
-const HARBOR={x1:-205,x2:-105,z1:95,z2:203};
-const RIVER={z1:203,z2:258};
-const BRIDGES=[-80,160];
-const WORLD={min:-335,max:335,zMax:572};
-const SOUTH_ROWS=[400,480,550];      // Rotterdam-Zuid
-// kaartvenster (vierkant): x -460..460, z -340..580
-const MAPV={x0:-460,z0:-340,span:920};
-const colliders=[];           // {x1,x2,z1,z2}
-const nodes=new Map();        // "x,z" -> {x,z,neighbors:[key]}
+/* ================= ECHTE WERELD (3D Rotterdam + BGT + NWB) ================= */
+// Coördinaten: meters, +x oost, +z zuid, y = NAP. Zie src/world/realworld.js en tools/worldgen.
+const WORLD={min:-1600,max:1100,zMax:900,zMin:-1850};
+let MAPV={x0:-1600,z0:-1850,span:2750};
+const colliders=[];           // {x1,x2,z1,z2} — losse procedurele obstakels
+const nodes=new Map();        // "x,z" -> {x,z,y,lane,neighbors:[key],name}
 const nodeList=[];
 const dynamicProps=[];
 const vehicles=[];
 const peds=[];
 const pickups=[];
-const lampPools=[];           // lichtplekken op straat 's nachts
+const lampPools=[];
 const cranes=[];
 const ships=[];
+const flags=[];
 let train=null,lighthouseHead=null;
 
 function nodeKey(x,z){return x+','+z;}
-function isBridgeX(x){return BRIDGES.some(b=>Math.abs(x-b)<9);}
-function inWater(x,z){
-  if(x>HARBOR.x1&&x<HARBOR.x2&&z>HARBOR.z1&&z<HARBOR.z2){if(!isBridgeX(x))return true;}
-  if(z>RIVER.z1&&z<RIVER.z2&&!isBridgeX(x))return true;
-  return false;
-}
-function bridgeHeightAt(x,z){
-  for(const cx of BRIDGES){
-    if(Math.abs(x-cx)<10&&z>186&&z<282){
-      const t=clamp((z-186)/96,0,1);
-      return 2.6*Math.pow(Math.sin(Math.PI*t),.75);
-    }
-  }
-  return 0;
-}
-function groundHeight(x,z){return bridgeHeightAt(x,z);}
-function addCollider(x1,z1,x2,z2){
-  const c={x1:Math.min(x1,x2),x2:Math.max(x1,x2),z1:Math.min(z1,z2),z2:Math.max(z1,z2)};
+// water: watermasker uit de BGT; op een brugdek (y in de buurt van het dek) is het geen water
+function inWater(x,z,y){return RW.ready?RW.water(x,z,y):false;}
+// begaanbare hoogte (NAP); met y kiest hij tussen maaiveld en brugdek
+function groundHeight(x,z,y){return RW.ready?RW.height(x,z,y):0;}
+function isBridgeX(){return false;}
+function bridgeHeightAt(){return 0;}
+function addCollider(x1,z1,x2,z2,low=false){
+  const c={x1:Math.min(x1,x2),x2:Math.max(x1,x2),z1:Math.min(z1,z2),z2:Math.max(z1,z2),low};
   colliders.push(c);return c;
 }
+function clampToWorld(pos,pad=4){
+  pos.x=clamp(pos.x,WORLD.min+pad,WORLD.max-pad);pos.z=clamp(pos.z,WORLD.zMin+pad,WORLD.zMax-pad);
+}
 function segmentClear(x1,z1,x2,z2){
-  const len=dist2d(x1,z1,x2,z2),steps=Math.max(2,Math.ceil(len/9));
-  for(let i=0;i<=steps;i++){
-    const t=i/steps,x=lerp(x1,x2,t),z=lerp(z1,z2,t);
-    if(inWater(x,z))return false;
-  }
+  const len=dist2d(x1,z1,x2,z2),steps=Math.max(2,Math.ceil(len/6));
+  for(let i=0;i<=steps;i++){const t=i/steps;if(inWater(lerp(x1,x2,t),lerp(z1,z2,t)))return false;}
   return true;
 }
+// wegengraaf uit het Nationaal Wegenbestand (gerichte randen, grootste sterk samenhangende component)
 function buildGraph(){
-  const xs=[...ROADS_X],zs=[...ROADS_Z_LAND,KADE_Z,240,SOUTH_Z,SOUTH2_Z,...SOUTH_ROWS];
-  let list=[];
-  for(const x of xs)for(const z of zs){
-    if(z===240&&!BRIDGES.includes(x))continue;
-    if(inWater(x,z))continue;
-    list.push({x,z});
-  }
-  // buitenste lus rond de stad (zodat het verkeer nooit vastloopt aan de rand)
-  for(const x of xs){list.push({x,z:-300});}
-  list.push({x:-300,z:-300},{x:300,z:-300},{x:-300,z:550},{x:300,z:550});
-  for(const z of zs)if(!inWater(-300,z)&&!inWater(300,z)){}
-  const seen=new Set();
-  for(const n of list){
-    const k=nodeKey(n.x,n.z);if(seen.has(k))continue;seen.add(k);
-    const node={x:n.x,z:n.z,neighbors:[]};nodes.set(k,node);nodeList.push(node);
-  }
-  const link=(a,b)=>{
-    if(!a||!b)return;
-    if(!segmentClear(a.x,a.z,b.x,b.z))return;
-    if(!a.neighbors.includes(nodeKey(b.x,b.z)))a.neighbors.push(nodeKey(b.x,b.z));
-    if(!b.neighbors.includes(nodeKey(a.x,a.z)))b.neighbors.push(nodeKey(a.x,a.z));
-  };
-  for(const x of xs){
-    for(let i=0;i<zs.length-1;i++){
-      link(nodes.get(nodeKey(x,zs[i])),nodes.get(nodeKey(x,zs[i+1])));
-    }
-    // noordelijke lus
-    link(nodes.get(nodeKey(x,-240)),nodes.get(nodeKey(x,-300)));
-  }
-  for(const z of zs){
-    if(z===240)continue;
-    for(let i=0;i<xs.length-1;i++){
-      link(nodes.get(nodeKey(xs[i],z)),nodes.get(nodeKey(xs[i+1],z)));
-    }
-  }
-  link(nodes.get(nodeKey(-240,-300)),nodes.get(nodeKey(-160,-300)));
-  for(let i=0;i<xs.length-1;i++)link(nodes.get(nodeKey(xs[i],-300)),nodes.get(nodeKey(xs[i+1],-300)));
-  link(nodes.get(nodeKey(-300,-300)),nodes.get(nodeKey(-240,-300)));
-  link(nodes.get(nodeKey(240,-300)),nodes.get(nodeKey(300,-300)));
-  link(nodes.get(nodeKey(-300,550)),nodes.get(nodeKey(-240,550)));
-  link(nodes.get(nodeKey(240,550)),nodes.get(nodeKey(300,550)));
-  for(const x of [-300,300]){
-    for(let i=0;i<zs.length-1;i++)link(nodes.get(nodeKey(x,zs[i])),nodes.get(nodeKey(x,zs[i+1])));
-    link(nodes.get(nodeKey(x,-240)),nodes.get(nodeKey(x,-300)));
-  }
-  // verwijder geïsoleerde knooppunten
-  for(let i=nodeList.length-1;i>=0;i--){
-    if(nodeList[i].neighbors.length===0)nodeList.splice(i,1);
-  }
+  nodes.clear();nodeList.length=0;
+  const list=RW.roads.map((n,i)=>({x:n[0],z:n[1],y:n[2],lane:n[3],name:n[5],idx:i,neighbors:[]}));
+  const sig=signalJunctions(RW);for(const i of sig)list[i].signal=true;
+  RW.roads.forEach((n,i)=>{list[i].neighbors=n[4].map(j=>nodeKey(list[j].x,list[j].z));});
+  for(const n of list){const k=nodeKey(n.x,n.z);if(nodes.has(k))continue;nodes.set(k,n);nodeList.push(n);}
+  for(const n of nodeList)n.neighbors=[...new Set(n.neighbors)].filter(k=>nodes.has(k)&&k!==nodeKey(n.x,n.z));
+  for(let i=nodeList.length-1;i>=0;i--)if(!nodeList[i].neighbors.length)nodeList.splice(i,1);
+  buildNodeGrid();
+}
+const NODE_CELL=40,nodeGridMap=new Map();
+function buildNodeGrid(){
+  nodeGridMap.clear();
+  for(const n of nodeList){const k=Math.floor(n.x/NODE_CELL)+','+Math.floor(n.z/NODE_CELL);if(!nodeGridMap.has(k))nodeGridMap.set(k,[]);nodeGridMap.get(k).push(n);}
 }
 function nearestNode(x,z,notKey){
   let best=null,bd=1e9;
-  for(const n of nodeList){
-    if(notKey&&nodeKey(n.x,n.z)===notKey)continue;
-    const d=dist2d(x,z,n.x,n.z);if(d<bd){bd=d;best=n;}
+  const gx=Math.floor(x/NODE_CELL),gz=Math.floor(z/NODE_CELL);
+  for(let r=1;r<=6&&!best;r++){
+    for(let dx=-r;dx<=r;dx++)for(let dz=-r;dz<=r;dz++){
+      const l=nodeGridMap.get((gx+dx)+','+(gz+dz));if(!l)continue;
+      for(const n of l){
+        if(notKey&&nodeKey(n.x,n.z)===notKey)continue;
+        const d=dist2d(x,z,n.x,n.z);if(d<bd){bd=d;best=n;}
+      }
+    }
   }
+  if(!best)for(const n of nodeList){const d=dist2d(x,z,n.x,n.z);if(d<bd&&(!notKey||nodeKey(n.x,n.z)!==notKey)){bd=d;best=n;}}
   return best;
+}
+// willekeurige knoop binnen straal r (voor spawnen)
+function nodeNear(x,z,r){
+  const R=Math.ceil(r/NODE_CELL),gx=Math.floor(x/NODE_CELL),gz=Math.floor(z/NODE_CELL);
+  for(let t=0;t<12;t++){
+    const l=nodeGridMap.get((gx+randInt(-R,R))+','+(gz+randInt(-R,R)));
+    if(l&&l.length)return choice(l);
+  }
+  return null;
 }
 function findPath(startKey,endKey){
   if(startKey===endKey)return[startKey];
-  const prev=new Map([[startKey,null]]),q=[startKey];
-  while(q.length){
-    const cur=q.shift();if(cur===endKey)break;
+  const prev=new Map([[startKey,null]]),q=[startKey];let qi=0;
+  while(qi<q.length){
+    const cur=q[qi++];if(cur===endKey)break;
     const node=nodes.get(cur);if(!node)continue;
     for(const nb of node.neighbors)if(!prev.has(nb)){prev.set(nb,cur);q.push(nb);}
   }
@@ -639,9 +355,60 @@ function findPath(startKey,endKey){
   return path;
 }
 
+/* ================= ECHTE LOCATIES ================= */
+// WGS84 + (optioneel) straatnaam uit het NWB → plek op de stoep (spot) of op de rijbaan (road)
+const LOC_DEF={
+  start:[51.9101,4.4829,'Erasmusbrug'],
+  police:[51.9238,4.4745,null,'Politiebureau Doelwater'],
+  hospital:[51.9102,4.4687,null,'Erasmus MC'],
+  garage:[51.9047,4.4958,null,'Garage Van der Meer • Kop van Zuid'],
+  markthal:[51.9199,4.4866,null,'Markthal'],
+  kubus:[51.9203,4.4904,'Overblaak','Kubuswoningen'],
+  witteHuis:[51.9178,4.4900,null,'Het Witte Huis'],
+  hny:[51.9033,4.4840,null,'Hotel New York'],
+  deRotterdam:[51.9064,4.4885,'Wilhelminakade','De Rotterdam'],
+  euromast:[51.9054,4.4666,null,'Euromast'],
+  centraal:[51.9237,4.4687,'Stationsplein','Rotterdam Centraal'],
+  stadhuis:[51.9227,4.4795,'Coolsingel','Stadhuis • Coolsingel'],
+  blaak:[51.9199,4.4891,'Blaak','Station Blaak'],
+  maritiem:[51.9172,4.4826,null,'Maritiem Museum • Leuvehaven'],
+  noordereiland:[51.9135,4.4990,null,'Noordereiland'],
+  willemsplein:[51.9100,4.4790,null,'Willemsplein'],
+};
+const LOC={};
+function snapNode(lat,lon,hint){
+  const [x,z]=ll(lat,lon);
+  let best=null,bd=1e9;
+  for(const n of nodeList){
+    const d=dist2d(x,z,n.x,n.z)+(hint&&n.name!==hint?120:0);
+    if(d<bd){bd=d;best=n;}
+  }
+  return best;
+}
+function spotFromNode(n){
+  const nb=nodes.get(n.neighbors[0])||n;
+  const hx=nb.x-n.x,hz=nb.z-n.z,L=Math.hypot(hx,hz)||1;
+  for(const side of [1,-1]){
+    const rx=-hz/L*side,rz=hx/L*side;
+    const off=RW.sidewalkOffset(n.x,n.z,rx,rz,1.5,16);
+    if(off!==null){const x=n.x+rx*(off+.2),z=n.z+rz*(off+.2);return {x,z,y:groundHeight(x,z,n.y+.5),yaw:Math.atan2(hx,hz)};}
+  }
+  const o=(n.lane||1.6)+3.4,x=n.x-hz/L*o,z=n.z+hx/L*o;
+  return {x,z,y:groundHeight(x,z,n.y+.5),yaw:Math.atan2(hx,hz)};
+}
+function resolveLocations(){
+  for(const [k,[lat,lon,hint,name]] of Object.entries(LOC_DEF)){
+    const n=snapNode(lat,lon,hint);
+    LOC[k]={...spotFromNode(n),name:name||k,road:{x:n.x,z:n.z,y:n.y}};
+  }
+}
+const P=k=>[LOC[k].x,LOC[k].z];
+function roadPt(lat,lon,hint){const n=snapNode(lat,lon,hint);return {x:n.x,z:n.z};}
+
 /* ================= COLLISIE-HELPERS ================= */
+// pandcontouren (RW) + losse obstakels (AABB)
 function collideCircle(pos,r){
-  let hit=false;
+  let hit=RW.ready?RW.collideCircle(pos,r):false;
   for(const c of colliders){
     if(pos.x<c.x1-r||pos.x>c.x2+r||pos.z<c.z1-r||pos.z>c.z2+r)continue;
     const cx=clamp(pos.x,c.x1,c.x2),cz=clamp(pos.z,c.z1,c.z2);
@@ -662,884 +429,9 @@ function collideCircle(pos,r){
 }
 function rectsOverlap(a,b){return a.x1<b.x2&&a.x2>b.x1&&a.z1<b.z2&&a.z2>b.z1;}
 
-/* ================= TERREIN / WATER / WEGEN ================= */
-function buildTerrain(){
-  const g=new THREE.Group();scene.add(g);
-  // basis
-  const baseGrassTex=grassTex.clone();baseGrassTex.needsUpdate=true;baseGrassTex.repeat.set(150,150);
-  const base=new THREE.Mesh(new THREE.PlaneGeometry(1600,1700),new THREE.MeshStandardMaterial({map:baseGrassTex,bumpMap:baseGrassTex,bumpScale:.4,roughness:1,envMapIntensity:.1}));
-  base.rotation.x=-Math.PI/2;base.position.set(0,-.08,120);base.receiveShadow=true;g.add(base);
-  // Nieuwe Maas (rivier)
-  const river=new THREE.Mesh(new THREE.PlaneGeometry(1600,58),waterMat);
-  river.rotation.x=-Math.PI/2;river.position.set(0,.02,230);g.add(river);
-  // havenbak
-  const harborW=new THREE.Mesh(new THREE.PlaneGeometry(HARBOR.x2-HARBOR.x1,HARBOR.z2-HARBOR.z1+9),harborWaterMat);
-  harborW.rotation.x=-Math.PI/2;harborW.position.set((HARBOR.x1+HARBOR.x2)/2,.02,(HARBOR.z1+HARBOR.z2)/2+2);g.add(harborW);
-  // Rotterdam-Zuid: stadsgrond ten zuiden van de Maas
-  const southBank=new THREE.Mesh(new THREE.BoxGeometry(700,1,320),new THREE.MeshStandardMaterial({map:pavementTex,roughness:.95,envMapIntensity:.15}));
-  southBank.material.map=pavementTex.clone();southBank.material.map.needsUpdate=true;southBank.material.map.repeat.set(70,32);
-  southBank.position.set(0,-.52,420);southBank.receiveShadow=true;g.add(southBank);
-  // kades: betonnen muren langs Scheur (met brugopeningen) en haven
-  const quayMat=concreteMat;
-  const wall=(x,z,w,d,h=1.1)=>{
-    const m=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),quayMat);
-    m.position.set(x,h/2-.15,z);m.castShadow=true;m.receiveShadow=true;g.add(m);return m;
-  };
-  // noordelijke Scheur-oever in segmenten met gaten bij bruggen + havenmond
-  const spans=[[-335,-205],[-105,-89],[-71,151],[169,335]];
-  for(const [a,b] of spans){
-    const w=b-a;if(w<=0)continue;
-    wall((a+b)/2,201.5,w,2.4,1.15);
-    addCollider(a,200.2,b,202.8);
-  }
-  // zuidelijke oever
-  const sspans=[[-335,-89],[-71,151],[169,335]];
-  for(const [a,b] of sspans){
-    wall((a+b)/2,259.5,b-a,2.4,1.15);
-    addCollider(a,258.2,b,260.8);
-  }
-  // havenmuren west/east/noord
-  wall(HARBOR.x1-1.4,(HARBOR.z1+HARBOR.z2)/2,2.8,HARBOR.z2-HARBOR.z1,1.15);
-  addCollider(HARBOR.x1-3,HARBOR.z1,HARBOR.x1-.2,HARBOR.z2);
-  wall(HARBOR.x2+1.4,(HARBOR.z1+HARBOR.z2)/2,2.8,HARBOR.z2-HARBOR.z1,1.15);
-  addCollider(HARBOR.x2+.2,HARBOR.z1,HARBOR.x2+3,HARBOR.z2);
-  wall((HARBOR.x1+HARBOR.x2)/2,HARBOR.z1-1.4,HARBOR.x2-HARBOR.x1,2.8,1.15);
-  addCollider(HARBOR.x1,HARBOR.z1-3,HARBOR.x2,HARBOR.z1-.2);
-  // Maasdijk: verhoogde dijk langs de noordelijke oever-oost
-  const dike=new THREE.Mesh(new THREE.BoxGeometry(300,1.6,7),new THREE.MeshStandardMaterial({color:0x77955a,roughness:1}));
-  dike.position.set(190,.5,206);dike.receiveShadow=true;g.add(dike);
-}
-function roadMesh(x1,z1,x2,z2,y=.045){
-  const len=dist2d(x1,z1,x2,z2)-21; // segment eindigt tegen het kruispunt-vierkant (23m)
-  if(len<2)return null;
-  const tex=roadTex.clone();tex.needsUpdate=true;tex.repeat.set(1,len/15);
-  const mat=new THREE.MeshStandardMaterial({map:tex,bumpMap:tex,bumpScale:.5,roughness:.94,envMapIntensity:.18});
-  const m=new THREE.Mesh(new THREE.PlaneGeometry(21,len),mat);
-  m.geometry.rotateX(-Math.PI/2);
-  m.position.set((x1+x2)/2,y,(z1+z2)/2);
-  m.rotation.y=Math.atan2(x2-x1,z2-z1);
-  m.receiveShadow=true;
-  scene.add(m);return m;
-}
-function buildRoads(){
-  const drawn=new Set();
-  for(const n of nodeList){
-    const sq=new THREE.Mesh(new THREE.PlaneGeometry(23,23),intMat);
-    sq.geometry.rotateX(-Math.PI/2);
-    sq.position.set(n.x,.04,n.z);sq.receiveShadow=true;scene.add(sq);
-    for(const nbKey of n.neighbors){
-      const b=nodes.get(nbKey);if(!b)continue;
-      const k=[nodeKey(n.x,n.z),nbKey].sort().join('|');
-      if(drawn.has(k))continue;drawn.add(k);
-      if(Math.abs(n.x-b.x)<11&&isBridgeX(n.x)&&zCrossesRiver(n.z,b.z))continue; // brug apart
-      roadMesh(n.x,n.z,b.x,b.z);
-    }
-  }
-  // parkeerterrein-textuurplekken enz. later
-}
-function zCrossesRiver(z1,z2){return Math.min(z1,z2)<258&&Math.max(z1,z2)>203;}
-function buildBridges(){
-  const g=new THREE.Group();scene.add(g);
-  const deckMat=new THREE.MeshStandardMaterial({map:asphaltTex,bumpMap:asphaltTex,bumpScale:.4,color:0x9aa0ad,roughness:.8,envMapIntensity:.2});
-  for(const cx of BRIDGES){
-    // Erasmusbrug wit, Willemsbrug rood
-    const steelMat=new THREE.MeshStandardMaterial({color:cx===-80?0xf0f2f0:0xc8202a,roughness:.4,metalness:.4});
-    const segs=8,z0=186,z1=284;
-    for(let i=0;i<segs;i++){
-      const za=lerp(z0,z1,i/segs),zb=lerp(z0,z1,(i+1)/segs),zm=(za+zb)/2;
-      const ha=bridgeHeightAt(cx,za),hb=bridgeHeightAt(cx,zb);
-      const len=dist2d(0,za,0,zb)+1.5;
-      const deck=new THREE.Mesh(new THREE.BoxGeometry(17,.7,len),deckMat);
-      deck.position.set(cx,(ha+hb)/2-.3,zm);
-      deck.rotation.x=-Math.atan2(hb-ha,zb-za);
-      deck.castShadow=true;deck.receiveShadow=true;g.add(deck);
-      for(const s of [-1,1]){
-        const rail=new THREE.Mesh(new THREE.BoxGeometry(.5,.9,len),steelMat);
-        rail.position.set(cx+s*8.1,(ha+hb)/2+.75,zm);
-        rail.rotation.x=-Math.atan2(hb-ha,zb-za);g.add(rail);
-      }
-      if(i===2||i===5){
-        const top=Math.min(ha,hb)-.75,ph=top+4; // pijler eindigt onder het dek
-        const pil=new THREE.Mesh(new THREE.CylinderGeometry(2.4,3,ph,10),concreteMat);
-        pil.position.set(cx,top-ph/2,zm);g.add(pil);
-      }
-    }
-    // zij-colliders tegen vallen
-    for(let z=190;z<280;z+=12)addCollider(cx-9.2,z,cx-8.2,z+12);
-    for(let z=190;z<280;z+=12)addCollider(cx+8.2,z,cx+9.2,z+12);
-    // lage vakwerkleuningen langs het dek
-    for(const s of [-1,1]){
-      box(.45,.45,98,steelMat,cx+s*8.4,5.1,235,g);
-      for(let z=198;z<=274;z+=15){
-        const h=bridgeHeightAt(cx,z);
-        const postH=Math.max(1.2,5.1-h);
-        const post=new THREE.Mesh(new THREE.CylinderGeometry(.16,.16,postH,6),steelMat);
-        post.position.set(cx+s*8.4,h+postH/2-.2,z);
-        g.add(post);
-      }
-    }
-  }
-}
-
-/* ================= GEBOUWEN / BLOKKEN ================= */
-function reservedRects(){
-  return [
-    {x1:-72,x2:-8,z1:-72,z2:-8,name:'kerk'},       // Grote Kerk
-    {x1:8,x2:72,z1:-72,z2:-8,name:'koningsplein'},
-    {x1:-72,x2:-8,z1:8,z2:72,name:'stadhuis'},
-    {x1:-152,x2:-88,z1:8,z2:72,name:'politie'},
-    {x1:88,x2:152,z1:-72,z2:-8,name:'ziekenhuis'},
-    {x1:-20,x2:110,z1:-322,z2:-248,name:'station'},
-    {x1:HARBOR.x1-30,x2:HARBOR.x2+34,z1:HARBOR.z1-16,z2:HARBOR.z2+4,name:'haven'},
-    {x1:158,x2:322,z1:182,z2:202,name:'dijk'},
-    ...ROTTERDAM_RESERVED,
-  ];
-}
 function box(w,h,d,mat,x,y,z,parent=scene,shadow=true){
   const m=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),mat);
   m.position.set(x,y,z);m.castShadow=shadow;m.receiveShadow=true;parent.add(m);return m;
-}
-// Repeated joinery is batched together to keep draw calls low.
-const joinery=new Map();
-function trim(mat,x,y,z,w,h,d){
-  if(!joinery.has(mat))joinery.set(mat,[]);
-  joinery.get(mat).push(new THREE.Matrix4().makeScale(w,h,d).setPosition(x,y,z));
-}
-function finishTrim(){
-  for(const [mat,parts] of joinery){
-    const batch=new THREE.InstancedMesh(new THREE.BoxGeometry(),mat,parts.length);
-    parts.forEach((m,i)=>batch.setMatrixAt(i,m));
-    batch.receiveShadow=true;scene.add(batch);
-  }
-  joinery.clear();
-}
-const ivory=new THREE.MeshStandardMaterial({color:0xe1dac9});
-const fascias=['#203c36','#73362b','#263542','#44312a','#394635','#253139','#633627','#273a43'];
-const shops=['De Oude Sluis','Bakkerij de Wit','Boekhandel Maas','Koffiehuis No. 8','Bloemen aan de Kade','Herenkapper','Slagerij Vermeer','De Fietsenmaker'];
-const paint=fascias.map(color=>new THREE.MeshStandardMaterial({color}));
-const shopSigns=shops.map((name,i)=>new THREE.MeshStandardMaterial({map:canvasTex(1024,128,(c,w,h)=>{
-  c.fillStyle=fascias[i];c.fillRect(0,0,w,h);
-  c.fillStyle='#ead8ae';c.fillRect(0,6,w,2);c.fillRect(0,h-8,w,2);
-  c.font='bold 66px Georgia';c.textAlign='center';c.textBaseline='middle';
-  c.fillText(name.toUpperCase(),w/2,67,930);
-})}));
-function makeBuilding(x,z,w,d,h,matIdx,highStreet=false){
-  const floors=highStreet?[2,3,2,2,3,2,3][matIdx]:clamp(Math.round(h/7),1,5);
-  h=3.8+floors*3.25;
-  const facade=facadeMats[matIdx%facadeMats.length];
-  const geo=new THREE.BoxGeometry(w,h-3.8,d),uv=geo.attributes.uv;
-  for(const start of [0,4,16,20]){
-    const bays=Math.round((start<8?d:w)/2.85);
-    for(let k=start;k<start+4;k++)uv.setXY(k,uv.getX(k)*bays/3,uv.getY(k)*floors/2);
-  }
-  const m=new THREE.Mesh(geo,[facade,facade,roofMat,darkMat,facade,facade]);
-  m.position.set(x,(h+3.8)/2,z);m.castShadow=m.receiveShadow=true;scene.add(m);
-  addCollider(x-w/2,z-d/2,x+w/2,z+d/2);
-  box(w,3.8,d,plinthMat,x,1.9,z);
-  trim(ivory,x,3.82,z,w+.32,.16,d+.32);
-  trim(darkMat,x,h-.18,z,w+.22,.15,d+.22);
-  trim(ivory,x,h,z,w+.44,.22,d+.44);
-  const pitched=highStreet||floors<=3;
-  if(pitched){
-    const ridge=highStreet?2.45:3.1;
-    const roof=prismRoof(w+.15,ridge,d+.15,roofMat);
-    roof.position.set(x,h+.1,z);scene.add(roof);
-    box(.72,2.4,.74,plinthMat,x+w*.29,h+1.79,z+d*.24);
-  }else box(w*.32,1.6,d*.22,darkMat,x,h+.85,z);
-  // Orient shopfronts towards the nearest road.
-  const west=x-Math.round(x/80)*80>0;
-  const north=z-Math.round(z/80)*80>0;
-  function frontage(angle,width,depth,idx){
-    const sin=Math.round(Math.sin(angle)),cos=Math.round(Math.cos(angle));
-    function rail(mat,u,y,v,b,ht,th){
-      trim(mat,x+u*cos+(depth/2+v)*sin,y,z-u*sin+(depth/2+v)*cos,
-        sin?th:b,ht,sin?b:th);
-    }
-    function pane(mat,u,y,v,b,ht){
-      const p=new THREE.Mesh(new THREE.PlaneGeometry(b,ht),mat);
-      p.rotation.y=angle;p.position.set(x+u*cos+(depth/2+v)*sin,y,z-u*sin+(depth/2+v)*cos);
-      p.receiveShadow=true;scene.add(p);
-    }
-    const bays=Math.max(1,Math.round(width/9)),span=width/bays;
-    for(let i=0;i<bays;i++){
-      const u=(i+.5)*span-width/2,id=(idx+i)%shops.length,frame=paint[id];
-      pane(shopMat,u,1.66,.025,span-.24,2.98);
-      pane(shopSigns[id],u,3.36,.18,span-.12,.78);
-      rail(frame,u,.32,.08,span,.48,.16);
-      rail(frame,u,2.93,.11,span,.14,.24);
-      rail(frame,u,2.4,.06,span,.09,.13);
-      for(let j=0;j<=4;j++)rail(frame,u+span*(j/4-.5),1.6,.09,.15,2.95,.2);
-      const door=u-span*.25;
-      rail(frame,door,1.5,.12,1.25,2.9,.13);
-      pane(shopMat,door,1.48,.2,1.04,2.56);
-      rail(metalMat,door+.39,1.17,.23,.04,.48,.06);
-      if(id%3===1){
-        rail(frame,u,2.85,.68,span-.32,.11,1.36);
-        for(let k=0;k<19;k++)rail(k%2?ivory:frame,u+(k-9)*(span-.32)/19,2.71,1.33,(span-.32)/19,.24,.055);
-      }
-    }
-    const cols=Math.round(width/2.85);
-    for(let f=0;f<floors;f++)for(let j=0;j<cols;j++){
-      const u=(j+.5)*width/cols-width/2,y=3.8+(f+.29)*3.25;
-      rail(ivory,u,y,.09,width/cols*.62,.105,.25);
-      rail(ivory,u,y+1.92,.045,width/cols*.63,.11,.14);
-    }
-    rail(darkMat,-width/2+.18,h/2,.13,.105,h,.12);
-  }
-  frontage(highStreet||west?-Math.PI/2:Math.PI/2,d,w,matIdx);
-  if(!highStreet||matIdx===0||matIdx===6)frontage(north?Math.PI:0,w,d,matIdx+3);
-  return m;
-}
-
-function buildCityBlocks(){
-  const reserves=reservedRects();
-  const xBounds=[[-320,-240],[-240,-160],[-160,-80],[-80,0],[0,80],[80,160],[160,240],[240,320]];
-  const zBounds=[[-320,-240],[-240,-160],[-160,-80],[-80,0],[0,80],[80,160],[160,187],[280,320],[320,400],[400,480],[480,550]];
-  const pavCol=[0x9a958c,0xa8a29a,0x8f8b84,0xb0a89c];
-  let matIdx=randInt(0,5);
-  for(const [bx1,bx2] of xBounds)for(const [bz1,bz2] of zBounds){
-    finishTrim();
-    const inner={x1:bx1+9.5,x2:bx2-9.5,z1:bz1+9.5,z2:bz2-9.5};
-    const cx=(inner.x1+inner.x2)/2,cz=(inner.z1+inner.z2)/2;
-    if(reserves.some(r=>rectsOverlap(inner,r)))continue;
-    const roll=cx===40&&cz===40?1:Math.random();
-    const bw=inner.x2-inner.x1,bd=inner.z2-inner.z1;
-    if(roll<.13){
-      // park
-      const p=new THREE.Mesh(new THREE.BoxGeometry(bw,.16,bd),grassMat);
-      p.position.set(cx,.06,cz);p.receiveShadow=true;scene.add(p);
-      for(let i=0;i<9;i++)plantTree(rand(inner.x1+3,inner.x2-3),rand(inner.z1+3,inner.z2-3),rand(.85,1.35));
-      const path=box(bw,.2,3,pavementMat,cx,.1,cz);path.castShadow=false;
-      for(let i=0;i<4;i++)box(3,.7,.8,trunkMat,rand(inner.x1+4,inner.x2-4),.4,rand(inner.z1+3,inner.z2-3));
-      continue;
-    }
-    if(roll<.2){
-      // parkeerterrein
-      const p=new THREE.Mesh(new THREE.BoxGeometry(bw,.14,bd),asphaltMat);
-      p.position.set(cx,.05,cz);p.receiveShadow=true;scene.add(p);
-      for(let lx=inner.x1+6;lx<inner.x2-4;lx+=7)box(.3,.06,8,new THREE.MeshBasicMaterial({color:0xe8e8dd}),lx,.14,cz-bd/4,scene,false).castShadow=false;
-      continue;
-    }
-    // trottoir-plaat
-    const slab=new THREE.Mesh(new THREE.BoxGeometry(bw,.14,bd),pavementMat);
-    slab.position.set(cx,.05,cz);slab.receiveShadow=true;scene.add(slab);
-    if(cx===40&&cz===40){
-      buildShoppingStreet({scene,canvasTex,addCollider,shopMat,facadeMats});
-      for(const pz of [25,55])makeBuilding(61,pz,16,23,18,pz);
-      for(const pz of [15,29,43,57,69])plantTree(8.15,pz,1.22);
-      continue;
-    }
-    const cols=bw>44?2:1,rows=bd>44?2:1;
-    for(let i=0;i<cols;i++)for(let j=0;j<rows;j++){
-      if(Math.random()<.16){plantTree(lerp(inner.x1,inner.x2,(i+.5)/cols)+rand(-4,4),lerp(inner.z1,inner.z2,(j+.5)/rows)+rand(-4,4),rand(.8,1.2));continue;}
-      const px=lerp(inner.x1,inner.x2,(i+.5)/cols),pz=lerp(inner.z1,inner.z2,(j+.5)/rows);
-      const pw=(bw/cols)*rand(.62,.85),pd=(bd/rows)*rand(.62,.85);
-      const b={x1:px-pw/2-.5,z1:pz-pd/2-.5,x2:px+pw/2+.5,z2:pz+pd/2+.5};
-      if(rectsOverlap(b,{x1:HARBOR.x1-4,x2:HARBOR.x2+4,z1:HARBOR.z1-4,z2:HARBOR.z2+2}))continue;
-      // Rotterdamse skyline: hoogbouw rond Centraal/Coolsingel en op de Kop van Zuid
-      const kvz=pz>262&&pz<400&&px>-250&&px<90;
-      const cs=pz<-150&&pz>-250&&px>-100&&px<100;
-      const coolsingel=pz>-160&&pz<0&&px>-100&&px<0&&Math.random()<.45;
-      if(kvz||cs||coolsingel){
-        const th=kvz?rand(38,78):cs?rand(45,90):rand(30,55);
-        makeGlassTower(px,pz,Math.min(pw,26),Math.min(pd,26),th,matIdx++);
-        continue;
-      }
-      const dc=dist2d(px,pz,10,-25);
-      let hgt=lerp(38,9,clamp(dc/260,0,1))+rand(-2,9);
-      if(px<-170||(pz>115&&pz<260))hgt=rand(5.5,10); // havenloodsen laag
-      if(pz>262)hgt=pz>470?rand(9,16):rand(14,26); // Zuid: portiekflats en rijtjes
-      hgt=clamp(hgt,5,52);
-      makeBuilding(px,pz,pw,pd,hgt,matIdx++);
-      if(Math.random()<.3)plantTree(px+pw/2+2.4,pz+rand(-pd/2,pd/2),rand(.75,1.05));
-    }
-  }
-}
-/* ---- bomen & palmen ---- */
-const trunkGeo=new THREE.CylinderGeometry(.22,.34,3,6);
-const leafGeo=new THREE.IcosahedronGeometry(1.9,1);
-function mergeGeos(list){
-  const parts=list.map(g=>g.index?g.toNonIndexed():g);
-  let total=0;for(const g of parts)total+=g.attributes.position.count;
-  const pos=new Float32Array(total*3),nor=new Float32Array(total*3),uvA=new Float32Array(total*2);
-  let o=0,o2=0;
-  for(const g of parts){
-    pos.set(g.attributes.position.array,o*3);
-    nor.set(g.attributes.normal.array,o*3);
-    if(g.attributes.uv)uvA.set(g.attributes.uv.array,o2);
-    o+=g.attributes.position.count;o2+=g.attributes.position.count;
-  }
-  const geo=new THREE.BufferGeometry();
-  geo.setAttribute('position',new THREE.BufferAttribute(pos,3));
-  geo.setAttribute('normal',new THREE.BufferAttribute(nor,3));
-  geo.setAttribute('uv',new THREE.BufferAttribute(uvA,2));
-  return geo;
-}
-function blobGeo(r,seed){
-  const geo=new THREE.IcosahedronGeometry(r,r<1?1:2);
-  const p=geo.attributes.position;
-  for(let i=0;i<p.count;i++){
-    const vx=p.getX(i),vy=p.getY(i),vz=p.getZ(i);
-    const hs=Math.sin(vx*12.9898+vy*78.233+vz*37.719+seed*19.19)*43758.5453;
-    const d=1+((hs-Math.floor(hs))-.5)*.34;
-    p.setXYZ(i,vx*d,vy*d*.86,vz*d);
-  }
-  geo.computeVertexNormals();
-  return geo;
-}
-function plantTree(x,z,s=1){
-  if(inWater(x,z))return null;
-  const g=new THREE.Group();g.position.set(x,groundHeight(x,z),z);g.scale.setScalar(s);g.rotation.y=rand(Math.PI*2);
-  const trunkParts=[];
-  const trunk=new THREE.CylinderGeometry(.14,.3,2.7,7);trunk.translate(0,1.35,0);trunkParts.push(trunk);
-  for(let i=0;i<2;i++){
-    const br=new THREE.CylinderGeometry(.05,.11,1.7,6);
-    br.translate(0,.85,0);br.rotateZ(rand(.5,.85)*(i?1:-1));br.rotateY(rand(Math.PI*2));br.translate(0,2.3,0);
-    trunkParts.push(br);
-  }
-  const trunkMesh=new THREE.Mesh(mergeGeos(trunkParts),trunkMat);trunkMesh.castShadow=true;g.add(trunkMesh);
-  const blobs=[[0,4.3,0,1.95],[1.05,3.7,.35,1.25],[-.95,3.9,-.3,1.15],[.15,5.25,-.25,1.3],[-.3,3.4,.8,1.0]];
-  for(let n=0;n<16;n++){
-    const angle=n*2.4,r=rand(1.45,2);
-    blobs.push([r*Math.cos(angle),rand(3.55,5.25),r*Math.sin(angle),rand(.48,.95)]);
-  }
-  const parts=blobs.map(b=>{const bg=blobGeo(b[3],rand(10));bg.rotateY(rand(Math.PI*2));bg.translate(b[0],b[1],b[2]);return bg;});
-  const can=new THREE.Mesh(mergeGeos(parts),choice(leafMats));can.castShadow=true;g.add(can);
-  scene.add(g);
-  addCollider(x-.45*s,z-.45*s,x+.45*s,z+.45*s);
-  return g;
-}
-function plantPalm(x,z,lean=0){
-  const g=new THREE.Group();g.position.set(x,0,z);g.rotation.y=rand(Math.PI*2);
-  let px=0,py=0;
-  const segs=[];
-  for(let i=0;i<4;i++){
-    const seg=new THREE.CylinderGeometry(.26-i*.03,.33-i*.03,2.15,7);
-    px+=lean*.55;py+=2;
-    seg.rotateZ(-lean*.28);seg.translate(px,py-1.05,0);segs.push(seg);
-  }
-  const trunkMesh=new THREE.Mesh(mergeGeos(segs),trunkMat);trunkMesh.castShadow=true;g.add(trunkMesh);
-  const topX=px,topY=py+.25;
-  const fronds=[];
-  for(let i=0;i<9;i++){
-    const fg=new THREE.PlaneGeometry(.8,4.6,1,8);
-    const p=fg.attributes.position;
-    for(let v=0;v<p.count;v++){
-      const t=(p.getY(v)+2.3)/4.6;
-      p.setX(v,p.getX(v)*(1-t*.82));
-      p.setZ(v,-t*t*1.9);
-    }
-    fg.computeVertexNormals();
-    fg.rotateX(-Math.PI/2);
-    const m=new THREE.Matrix4().makeRotationY(i/9*Math.PI*2+rand(-.15,.15)).multiply(new THREE.Matrix4().makeRotationX(.22));
-    fg.applyMatrix4(m);
-    fg.translate(topX,topY,0);
-    fronds.push(fg);
-  }
-  const leafMesh=new THREE.Mesh(mergeGeos(fronds),palmLeafMat);leafMesh.castShadow=true;g.add(leafMesh);
-  const nut=new THREE.Mesh(new THREE.SphereGeometry(.42,8,6),trunkMat);nut.position.set(topX,topY-.1,0);g.add(nut);
-  scene.add(g);
-  addCollider(x-.5,z-.5,x+.5,z+.5);
-  return g;
-}
-function plantStreetlights(){
-  const poleGeo=new THREE.CylinderGeometry(.12,.16,5.6,7);
-  const armGeo=new THREE.BoxGeometry(2,.12,.12);
-  const headGeo=new THREE.BoxGeometry(1,.16,.4);
-  const poolCanvas=document.createElement('canvas');poolCanvas.width=poolCanvas.height=128;
-  const px2=poolCanvas.getContext('2d');
-  const pg=px2.createRadialGradient(64,64,4,64,64,62);
-  pg.addColorStop(0,'rgba(255,205,130,.95)');pg.addColorStop(.45,'rgba(255,180,100,.42)');pg.addColorStop(1,'rgba(255,160,80,0)');
-  px2.fillStyle=pg;px2.fillRect(0,0,128,128);
-  const poolTex=new THREE.CanvasTexture(poolCanvas);
-  const poolGeo=new THREE.CircleGeometry(7.5,20);
-  poolGeo.rotateX(-Math.PI/2);
-  const spots=[];
-  for(const x of ROADS_X)for(let z=-300;z<=195;z+=46)spots.push([x+9.5,z+((x+z)%20<10?12:-12)]);
-  for(const z of [...ROADS_Z_LAND,KADE_Z])for(let x=-300;x<=300;x+=52)spots.push([x+24,z+9.5]);
-  for(const [x,z] of spots){
-    if(inWater(x,z))continue;
-    if(Math.abs(x-HARBOR.x1)<460){}
-    const g=new THREE.Group();g.position.set(x,0,z);
-    const p=new THREE.Mesh(poleGeo,metalMat);p.position.y=2.8;p.castShadow=true;g.add(p);
-    const arm=new THREE.Mesh(armGeo,metalMat);arm.position.set(0,5.55,0);g.add(arm);
-    const hd=new THREE.Mesh(headGeo,lampHeadMat);hd.position.set(0,5.45,0);g.add(hd);
-    const pool=new THREE.Mesh(poolGeo,new THREE.MeshBasicMaterial({map:poolTex,transparent:true,opacity:0,depthWrite:false}));
-    pool.position.set(x,.09,z);pool.position.y=.09;scene.add(pool);lampPools.push(pool);
-    scene.add(g);
-    addCollider(x-.3,z-.3,x+.3,z+.3);
-    if(Math.random()<.35)g.rotation.y=rand(Math.PI*2);
-  }
-}
-function placeBoulevardPalms(){
-  for(let x=-310;x<330;x+=24){
-    if(x>HARBOR.x1-8&&x<HARBOR.x2+8)continue;
-    if(BRIDGES.some(b=>Math.abs(x-b)<13))continue;
-    if(Math.random()<.82)plantPalm(x+rand(-2,2),187.5,rand(-.4,.4));
-  }
-  for(let x=-30;x<70;x+=16)plantPalm(x,-60,false); // Schouwburgplein
-}
-function streetSign(x,z,text,ry){
-  const g=new THREE.Group();g.position.set(x,0,z);g.rotation.y=ry;
-  const post=new THREE.Mesh(new THREE.CylinderGeometry(.07,.07,3.4,6),metalMat);post.position.y=1.7;g.add(post);
-  const s=textPlane(text,5.4,1.05,{bg:'#123a6d',fg:'#fff',w:512,h:100});
-  s.position.y=3.1;g.add(s);
-  const back=textPlane(text,5.4,1.05,{bg:'#123a6d',fg:'#fff',w:512,h:100});
-  back.position.set(0,3.1,-.06);back.rotation.y=Math.PI;g.add(back);
-  scene.add(g);
-}
-function placeStreetSigns(){
-  streetSign(-8,-70,'KERKSTRAAT',0);
-  streetSign(8,-8,'KONINGSPLEIN',Math.PI/2);
-  streetSign(-72,168,'WESTHAVENWEG',0);
-  streetSign(-64,72,'HAVENKADE',Math.PI/2);
-  streetSign(88,8,'MAASDIJK',0);
-  streetSign(-8,88,'SCHEURSTRAAT',Math.PI/2);
-  streetSign(168,-70,'BRUGWEG',0);
-  streetSign(-88,-168,'STATIONSWEG',0);
-  streetSign(8,168,'BOULEVARD',Math.PI/2);
-  streetSign(-168,8,'OUDEDORP',0);
-}
-
-/* ================= LANDMARKS ================= */
-function prismRoof(w,hgt,len,mat){
-  const shape=new THREE.Shape();
-  shape.moveTo(-w/2,0);shape.lineTo(w/2,0);shape.lineTo(0,hgt);shape.closePath();
-  const geo=new THREE.ExtrudeGeometry(shape,{depth:len,bevelEnabled:false});
-  geo.translate(0,0,-len/2);
-  const m=new THREE.Mesh(geo,mat);m.castShadow=true;m.receiveShadow=true;return m;
-}
-function buildChurch(){
-  const g=new THREE.Group();g.position.set(-40,0,-40);scene.add(g);
-  const stoneTex=canvasTex(256,256,(x,w,h)=>{
-    x.fillStyle='#b8a88e';x.fillRect(0,0,w,h);
-    x.strokeStyle='rgba(90,75,55,.5)';x.lineWidth=2;
-    for(let y=0;y<h;y+=26){x.beginPath();x.moveTo(0,y);x.lineTo(w,y);x.stroke();}
-    for(let y=0;y<h;y+=26)for(let xx=((y/26)%2)*32;xx<w;xx+=64){x.beginPath();x.moveTo(xx,y);x.lineTo(xx,y+26);x.stroke();}
-    speckle(x,w,h,200,['#c9b99c','#a39378'],2);
-  });
-  stoneTex.repeat.set(3,2);
-  const stone=new THREE.MeshStandardMaterial({map:stoneTex,bumpMap:stoneTex,bumpScale:.5,roughness:.9,envMapIntensity:.2});
-  const slate=new THREE.MeshStandardMaterial({color:0x35424e,roughness:.8});
-  // schip
-  const nave=box(16,11,34,stone,0,5.5,0,g);
-  const roof=prismRoof(18.5,6.5,36,slate);roof.position.y=11;g.add(roof);
-  // toren aan de zuidkant
-  const tower=box(12.5,30,12.5,stone,0,15,19,g);
-  const spire=new THREE.Mesh(new THREE.ConeGeometry(9.6,15,4),slate);
-  spire.position.set(0,37.5,19);spire.rotation.y=Math.PI/4;spire.castShadow=true;g.add(spire);
-  const tip=box(.5,3.4,.5,goldMat,0,46,19,g);tip.castShadow=false;
-  box(2.2,.5,.5,goldMat,0,45.4,19,g).castShadow=false;
-  // klokken
-  const clockTex=canvasTex(128,128,(x)=>{
-    x.fillStyle='#f8f3df';x.beginPath();x.arc(64,64,58,0,7);x.fill();
-    x.strokeStyle='#8a6a2f';x.lineWidth=7;x.beginPath();x.arc(64,64,56,0,7);x.stroke();
-    x.strokeStyle='#222';x.lineWidth=6;x.beginPath();x.moveTo(64,64);x.lineTo(64,26);x.stroke();
-    x.lineWidth=8;x.beginPath();x.moveTo(64,64);x.lineTo(94,76);x.stroke();
-    x.fillStyle='#222';for(let i=0;i<12;i++){const a=i/12*Math.PI*2;x.fillRect(62+Math.sin(a)*46,62-Math.cos(a)*46,4,4);}
-  });
-  for(const [rx,ry,rz] of [[0,24.5,25.4],[0,24.5,12.65],[6.4,24.5,19],[-6.4,24.5,19]]){
-    const cl=new THREE.Mesh(new THREE.PlaneGeometry(4.4,4.4),new THREE.MeshBasicMaterial({map:clockTex,transparent:true}));
-    cl.position.set(rx===0&&rz>0?0:rx,ry,rz);if(Math.abs(rx)>5){cl.position.set(rx,ry,19);cl.rotation.y=rx>0?Math.PI/2:-Math.PI/2;}
-    if(rz<14)cl.rotation.y=Math.PI;
-    g.add(cl);
-  }
-  // spitsboogvensters
-  const winMat=new THREE.MeshStandardMaterial({color:0x243336,emissive:0xffb45c,emissiveIntensity:.18,roughness:.2,metalness:.3});
-  for(let i=-2;i<=2;i++){
-    for(const s of [-1,1]){
-      const wplane=new THREE.Mesh(new THREE.PlaneGeometry(2.2,5.6),winMat);
-      wplane.position.set(s*8.12,5.5,i*6.2);wplane.rotation.y=s*Math.PI/2;g.add(wplane);
-    }
-  }
-  const door=box(3.4,5.4,.4,trunkMat,0,2.7,25.4,g);
-  addCollider(-40-9.5,-40-19,-40+9.5,-40+27);
-  const sign=textPlane('GROTE OF SINT-MATTHEÜSKERK',17,1.7,{bg:'#2b2118',fg:'#ffd98a',w:1024,h:100});
-  sign.position.set(8.15,10.1,0);sign.rotation.y=Math.PI/2;g.add(sign);
-}
-function buildSchouwburgplein(){
-  const g=new THREE.Group();g.position.set(40,0,-40);scene.add(g);
-  const slab=new THREE.Mesh(new THREE.BoxGeometry(62,.18,62),pavementMat);
-  slab.position.y=.05;slab.receiveShadow=true;g.add(slab);
-  // fontein
-  const basin=new THREE.Mesh(new THREE.CylinderGeometry(6.5,7,1.1,18),concreteMat);
-  basin.position.y=.6;basin.castShadow=true;g.add(basin);
-  const water=new THREE.Mesh(new THREE.CircleGeometry(6,18),waterMat);
-  water.rotation.x=-Math.PI/2;water.position.y=1.05;g.add(water);
-  const col=new THREE.Mesh(new THREE.CylinderGeometry(.7,1.1,3.6,10),concreteMat);col.position.y=2.4;g.add(col);
-  const bowl=new THREE.Mesh(new THREE.CylinderGeometry(2.2,1.2,.7,12),concreteMat);bowl.position.y=4.3;g.add(bowl);
-  const statue=new THREE.Mesh(new THREE.CylinderGeometry(.28,.42,2.4,8),goldMat);statue.position.y=5.8;g.add(statue);
-  const orb=new THREE.Mesh(new THREE.SphereGeometry(.55,10,8),goldMat);orb.position.y=7.2;g.add(orb);
-  addCollider(40-7.2,-40-7.2,40+7.2,-40+7.2);
-  // vlaggenmast met Nederlandse vlag
-  const pole=new THREE.Mesh(new THREE.CylinderGeometry(.14,.2,11,8),metalMat);
-  pole.position.set(-16,5.5,14);g.add(pole);
-  const flag=dutchFlag(3.6,2.3);flag.position.set(-16+1.85,9.8,14);g.add(flag);flags.push(flag);
-  const pole2=pole.clone();pole2.position.set(16,5.5,-14);g.add(pole2);
-  // bankjes + bloembakken
-  for(let i=0;i<8;i++){
-    const a=i/8*Math.PI*2,bx=Math.cos(a)*15,bz=Math.sin(a)*15;
-    const seat=new THREE.Group();seat.position.set(bx,0,bz);seat.rotation.y=-a+Math.PI/2;g.add(seat);
-    for(const x of [-1,1])box(.095,.54,.5,darkMat,x,.36,0,seat);
-    for(let n=0;n<3;n++){
-      box(2.6,.08,.15,trunkMat,0,.62,n*.18-.18,seat);
-      box(2.6,.13,.075,trunkMat,0,.76+n*.15,.27,seat);
-    }
-    const planter=box(3.2,.62,1,concreteMat,Math.cos(a)*20,.44,Math.sin(a)*20,g);
-    planter.rotation.y=seat.rotation.y;
-    for(let n=-2;n<=2;n++){
-      const shrub=new THREE.Mesh(blobGeo(.54,i+n),leafMats[i%leafMats.length]);
-      shrub.position.set(n*.55,.46,0);planter.add(shrub);
-    }
-  }
-  const sign=textPlane('SCHOUWBURGPLEIN',18,2.2,{bg:'#123a6d',sub:'ROTTERDAM • 010',w:1024,h:140});
-  sign.position.set(0,5.2,31.4);g.add(sign);
-  for(const px of [-7.5,7.5]){
-    const post=new THREE.Mesh(new THREE.CylinderGeometry(.18,.22,5.4,8),metalMat);
-    post.position.set(px,2.6,31.2);post.castShadow=true;g.add(post);
-    const post2=post.clone();post2.position.set(px,2.6,-31.2);g.add(post2);
-  }
-  const s2=sign.clone();s2.position.set(0,5.2,-31.4);s2.rotation.y=Math.PI;g.add(s2);
-}
-function buildStadhuis(){
-  const g=new THREE.Group();g.position.set(-40,0,40);scene.add(g);
-  const brickTex=canvasTex(256,256,(x,w,h)=>{
-    x.fillStyle='#9c4a34';x.fillRect(0,0,w,h);
-    x.strokeStyle='rgba(60,25,15,.5)';
-    for(let y=0;y<h;y+=16){x.beginPath();x.moveTo(0,y);x.lineTo(w,y);x.stroke();}
-    for(let y=0;y<h;y+=16)for(let xx=((y/16)%2)*21;xx<w;xx+=42){x.beginPath();x.moveTo(xx,y);x.lineTo(xx,y+16);x.stroke();}
-    speckle(x,w,h,200,['#b05a3e','#8a3e2b'],2);
-  });
-  brickTex.repeat.set(4,2);
-  const brick=new THREE.MeshStandardMaterial({map:brickTex,bumpMap:brickTex,bumpScale:.5,roughness:.9,envMapIntensity:.2});
-  box(36,15,20,brick,0,7.5,0,g);
-  const roof=prismRoof(38,5.5,22,new THREE.MeshStandardMaterial({color:0x3f6b57,roughness:.7}));
-  roof.position.y=15;g.add(roof);
-  box(11,15,10,brick,0,7.5,12,g); // entreepark
-  const tower=box(9,24,9,brick,0,12,-6,g);
-  const spire=new THREE.Mesh(new THREE.ConeGeometry(6.6,8,4),new THREE.MeshStandardMaterial({color:0x3f6b57,roughness:.6}));
-  spire.position.set(0,28,-6);spire.rotation.y=Math.PI/4;spire.castShadow=true;g.add(spire);
-  const sign=textPlane('STADHUIS ROTTERDAM',20,2.4,{bg:'#3b1d12',fg:'#ffd98a',w:1024,h:120});
-  sign.position.set(0,11.5,10.3);g.add(sign);
-  for(const fx of [-14,14]){
-    const pole=new THREE.Mesh(new THREE.CylinderGeometry(.1,.14,9,7),metalMat);
-    pole.position.set(fx,4.5,14);g.add(pole);
-    const f=dutchFlag(3,1.9);f.position.set(fx+1.55,8,14);g.add(f);flags.push(f);
-  }
-  addCollider(-40-19,40-11,-40+19,40+18);
-}
-function buildPoliceStation(){
-  const g=new THREE.Group();g.position.set(-120,0,40);scene.add(g);
-  const m=box(30,13,22,facadeMats[6],0,6.5,0,g);
-  box(31,1.4,23,new THREE.MeshStandardMaterial({color:0x1d4e89,roughness:.6}),0,13.6,0,g);
-  const sign=textPlane('POLITIE',16,3,{bg:'#123a6d',fg:'#ffffff',sub:'ROTTERDAM-RIJNMOND',w:1024,h:200});
-  sign.position.set(0,11,11.3);g.add(sign);
-  const cell=box(12,9,14,facadeMats[3],24,4.5,-2,g);
-  // cellenblok-tekst?
-  const garage=box(16,.5,12,darkMat,-4,.3,17,g);garage.castShadow=false;
-  addCollider(-120-16,40-12,-120+31,40+18);
-}
-function buildHospital(){
-  const g=new THREE.Group();g.position.set(120,0,-40);scene.add(g);
-  box(34,22,20,facadeMats[2],0,11,0,g);
-  box(14,30,16,facadeMats[2],-16,15,0,g);
-  const crossMat=new THREE.MeshBasicMaterial({color:0xff3355});
-  const cross1=new THREE.Mesh(new THREE.BoxGeometry(2.4,7,.4),crossMat);cross1.position.set(-16,27,8.3);g.add(cross1);
-  const cross2=new THREE.Mesh(new THREE.BoxGeometry(7,2.4,.4),crossMat);cross2.position.set(-16,27,8.3);g.add(cross2);
-  const sign=textPlane('ZIEKENHUIS MAASLAND',22,2.6,{bg:'#f4f7fa',fg:'#c8102e',sub:'SPOED • OVERDAG OPEN',w:1024,h:140});
-  sign.position.set(2,19,10.3);g.add(sign);
-  addCollider(120-24,-40-11,120+18,-40+11);
-}
-function buildStation(){
-  const g=new THREE.Group();g.position.set(0,0,-278);scene.add(g);
-  box(86,11,18,new THREE.MeshStandardMaterial({color:0x2e5f8a,roughness:.5,metalness:.3}),0,5.5,0,g);
-  // glazen gevelband
-  const glass=new THREE.MeshStandardMaterial({color:0x9be8ff,roughness:.1,metalness:.6,emissive:0x2a6a8a,emissiveIntensity:.35});
-  box(80,5,18.4,glass,0,4.6,0,g);
-  box(96,1.1,26,new THREE.MeshStandardMaterial({color:0x37474f,roughness:.6}),0,11.4,0,g);
-  const sign=textPlane('ROTTERDAM CENTRAAL',34,4.6,{bg:'#003082',fg:'#ffffff',sub:'NS • RET METRO • TRAM',w:1024,h:150});
-  sign.position.set(0,9.2,9.5);g.add(sign);
-  const s2=sign.clone();s2.rotation.y=Math.PI;s2.position.set(0,9.2,-9.5);g.add(s2);
-  // perrons
-  box(150,.7,5,concreteMat,0,.35,14,g).castShadow=false;
-  box(150,.7,5,concreteMat,0,.35,-14,g).castShadow=false;
-  addCollider(-48,-278-10,48,-278+10);
-  // sporen
-  for(const tz of [-13.5,13.5]){
-    const bed=new THREE.Mesh(new THREE.BoxGeometry(700,.3,4.2),darkMat);
-    bed.position.set(0,.1,tz);g.add(bed);
-    for(const s of [-.75,.75]){
-      const rail=new THREE.Mesh(new THREE.BoxGeometry(700,.12,.14),metalMat);
-      rail.position.set(0,.32,tz+s);g.add(rail);
-    }
-  }
-  // bovenleidingsportalen
-  for(let x=-320;x<=320;x+=40){
-    for(const s of [-1,1]){
-      const p=new THREE.Mesh(new THREE.CylinderGeometry(.16,.22,7.5,7),metalMat);
-      p.position.set(x,3.75,s*18);g.add(p);
-    }
-    const beam=new THREE.Mesh(new THREE.BoxGeometry(.3,.3,37),metalMat);
-    beam.position.set(x,7.3,0);g.add(beam);
-  }
-  // trein (NS-sprinter stijl)
-  train=new THREE.Group();
-  const yellow=new THREE.MeshStandardMaterial({color:0xf5c400,roughness:.45,metalness:.25});
-  const blueStrip=new THREE.MeshStandardMaterial({color:0x14418c,roughness:.5});
-  for(let i=0;i<4;i++){
-    const car=new THREE.Group();car.position.x=i*21;
-    box(20,3.4,3.4,yellow,0,2.1,0,car);
-    box(20,.9,3.46,blueStrip,0,1.15,0,car);
-    const winM=new THREE.MeshStandardMaterial({color:0x182838,roughness:.15,metalness:.5});
-    box(19,1.1,3.46,winM,0,2.9,0,car);
-    box(19,.5,3.4,darkMat,0,.35,0,car);
-    train.add(car);
-  }
-  const head=new THREE.Mesh(new THREE.BoxGeometry(1.2,2.4,3),darkMat);
-  head.position.set(83.5,2.2,0);train.add(head);
-  train.position.set(-420,0,-278-13.5);
-  train.userData.speed=23;
-  scene.add(train);
-}
-function containerMesh(color,label){
-  const tex=canvasTex(256,64,(x,w,h)=>{
-    x.fillStyle=color;x.fillRect(0,0,w,h);
-    x.fillStyle='rgba(0,0,0,.18)';
-    for(let xx=0;xx<w;xx+=16)x.fillRect(xx,0,5,h);
-    x.fillStyle='rgba(255,255,255,.92)';x.font='900 30px Arial';x.textAlign='center';x.textBaseline='middle';
-    x.fillText(label,w/2,h/2);
-  });
-  const mat=new THREE.MeshStandardMaterial({map:tex,roughness:.6,metalness:.4});
-  const m=new THREE.Mesh(new THREE.BoxGeometry(12,2.6,2.5),mat);
-  m.castShadow=true;m.receiveShadow=true;return m;
-}
-function buildHarbor(){
-  const g=new THREE.Group();scene.add(g);
-  const quayMat=new THREE.MeshStandardMaterial({map:pavementTex,roughness:.85});
-  const west=new THREE.Mesh(new THREE.BoxGeometry(34,.3,120),quayMat);
-  west.position.set(HARBOR.x1-18,.08,(HARBOR.z1+HARBOR.z2)/2);west.receiveShadow=true;g.add(west);
-  const east=new THREE.Mesh(new THREE.BoxGeometry(34,.3,120),quayMat);
-  east.position.set(HARBOR.x2+18,.08,(HARBOR.z1+HARBOR.z2)/2);east.receiveShadow=true;g.add(east);
-  const north=new THREE.Mesh(new THREE.BoxGeometry(150,.3,20),quayMat);
-  north.position.set((HARBOR.x1+HARBOR.x2)/2,.08,HARBOR.z1-8);north.receiveShadow=true;g.add(north);
-  // containers stapels
-  const brands=[['#d84b35','MAASLINE'],['#2277bb','HAVEN EXPRESS'],['#1d9e75','ROTTERDAM'],['#e0901d','SCHIE'],['#7a4fd0','VICE LOGISTICS'],['#3a9ad9','DELTA CONTAINERS']];
-  const stacks=[[-228,112,0],[-228,140,1],[-224,168,0],[-84,116,2],[-80,146,1],[-88,182,0],[-224,196,1],[-84,90,2]];
-  for(const [sx,sz,base] of stacks){
-    const hgt=randInt(1,3);
-    for(let i=0;i<hgt;i++){
-      const [col,lab]=choice(brands);
-      const c=containerMesh(col,lab);
-      c.position.set(sx+rand(-1,1),1.45+i*2.65,sz+rand(-1,1));
-      c.rotation.y=(Math.random()<.5?0:Math.PI/2)+rand(-.04,.04);
-      g.add(c);
-    }
-    addCollider(sx-6.5,sz-2,sx+6.5,sz+2);
-  }
-  // hijskranen
-  function makeCrane(x,z,ry,color){
-    const cg=new THREE.Group();cg.position.set(x,0,z);cg.rotation.y=ry;scene.add(cg);
-    const mat=new THREE.MeshStandardMaterial({color,roughness:.45,metalness:.55});
-    for(const sx of [-4.5,4.5]){
-      box(1.6,26,1.6,mat,sx,13,-4,cg);
-      box(1.6,26,1.6,mat,sx,13,5,cg);
-    }
-    box(11,2,12,mat,0,22,0,cg);
-    box(11,1.6,11,darkMat,0,26.5,0,cg);
-    const jib=new THREE.Group();jib.position.set(0,27.5,0);cg.add(jib);
-    const boom=box(1.4,1.4,34,mat,0,0,12,jib);
-    box(1.2,1.2,12,mat,0,0,-7,jib);
-    box(4,3,5,darkMat,0,-1,-11,jib);
-    // kabels
-    const cableMat=new THREE.MeshBasicMaterial({color:0x222222});
-    const cable=new THREE.Mesh(new THREE.CylinderGeometry(.05,.05,16,4),cableMat);
-    cable.position.set(0,-8,24);jib.add(cable);
-    const hook=box(1,1,1,darkMat,0,-16.5,24,jib);
-    const hang=containerMesh('#d84b35','MAASLINE');
-    hang.position.set(0,-19.5,24);hang.rotation.y=Math.PI/2;jib.add(hang);
-    const cab=box(3,2.6,3,new THREE.MeshStandardMaterial({color:0x9be8ff,roughness:.15,metalness:.5}),3,24.5,7,cg);
-    addCollider(x-6,z-7,x+6,z+7);
-    const crane={group:cg,jib,ry,phase:rand(10),cable,hang};
-    cranes.push(crane);return crane;
-  }
-  makeCrane(HARBOR.x1-12,132,Math.PI/2,0xff7a1a);
-  makeCrane(HARBOR.x2+12,168,-Math.PI/2,0x0fb5c9);
-  // vuurtoren aan oostelijke pier
-  const lh=new THREE.Group();lh.position.set(HARBOR.x2+16,0,200);scene.add(lh);
-  const red=new THREE.MeshStandardMaterial({color:0xd8322a,roughness:.6});
-  const white=new THREE.MeshStandardMaterial({color:0xf4f4f4,roughness:.6});
-  const segH=3.4;
-  for(let i=0;i<4;i++){
-    const seg=new THREE.Mesh(new THREE.CylinderGeometry(2.3-i*.25,2.8-i*.25,segH,10),i%2?white:red);
-    seg.position.y=segH/2+i*segH;seg.castShadow=true;lh.add(seg);
-  }
-  lighthouseHead=new THREE.Group();lighthouseHead.position.y=4*segH+1;lh.add(lighthouseHead);
-  const lampM=new THREE.Mesh(new THREE.CylinderGeometry(1.5,1.5,2.2,8),new THREE.MeshStandardMaterial({color:0x222222,roughness:.3,metalness:.6}));
-  lighthouseHead.add(lampM);
-  const beamMat=new THREE.MeshBasicMaterial({color:0xffe9a8,transparent:true,opacity:.16,depthWrite:false,side:THREE.DoubleSide});
-  const beamGeo=new THREE.ConeGeometry(6,70,12,1,true);beamGeo.rotateZ(Math.PI/2);beamGeo.translate(35,0,0);
-  const beam=new THREE.Mesh(beamGeo,beamMat);beam.position.y=0;lighthouseHead.add(beam);
-  addCollider(HARBOR.x2+13,197,HARBOR.x2+19,203);
-  // zeeblokken westpier
-  for(let i=0;i<9;i++){
-    const rock=new THREE.Mesh(new THREE.DodecahedronGeometry(rand(1.4,2.6)),darkMat);
-    rock.position.set(HARBOR.x1-8+rand(-4,4),.6,196+rand(-3,4));rock.castShadow=true;g.add(rock);
-  }
-  // boeien
-  for(let i=0;i<6;i++){
-    const buoy=new THREE.Group();
-    const col=i%2?0x22cc55:0xff3333;
-    const b=new THREE.Mesh(new THREE.ConeGeometry(1.1,2.2,8),new THREE.MeshStandardMaterial({color:col,roughness:.5}));
-    b.position.y=1;buoy.add(b);
-    buoy.position.set(rand(HARBOR.x1+8,HARBOR.x2-8),0,rand(HARBOR.z1+20,HARBOR.z2-14));
-    buoy.userData.bob=rand(10);
-    g.add(buoy);ships.push({group:buoy,type:'buoy',phase:rand(10)});
-  }
-  // havensignalen
-  const sign=textPlane('PARKHAVEN',26,3.4,{bg:'#0b3d5c',sub:'HAVENBEDRIJF ROTTERDAM',w:1024,h:150});
-  sign.position.set((HARBOR.x1+HARBOR.x2)/2,7,HARBOR.z1-2);g.add(sign);
-}
-function shipHull(len,beam,matCol){
-  const g=new THREE.Group();
-  const hullMat=new THREE.MeshStandardMaterial({color:matCol,roughness:.55,metalness:.35});
-  const hull=box(beam,3.2,len,hullMat,0,1.4,0,g);
-  const bow=new THREE.Mesh(new THREE.ConeGeometry(beam/2,7,4),hullMat);
-  bow.rotation.x=-Math.PI/2;bow.rotation.y=Math.PI/4;bow.scale.set(1,1,.55);
-  bow.position.set(0,1.5,len/2+3.2);g.add(bow);
-  box(beam+.4,.5,len,darkMat,0,3.1,0,g);
-  return g;
-}
-function buildShips(){
-  // liggend containerschip in de Scheur
-  {
-    const s=new THREE.Group();
-    s.add(shipHull(78,11,0x8a2a20));
-    const deckY=3.4;
-    for(let i=0;i<5;i++){
-      const [col,lab]=choice([['#d84b35','MAASLINE'],['#2277bb','DELTA'],['#1d9e75','SCHIE']]);
-      const c=containerMesh(col,lab);c.rotation.y=Math.PI/2;c.position.set(0,deckY+.8,-26+i*12);s.add(c);
-      if(i%2===0){const c2=containerMesh(col,lab);c2.rotation.y=Math.PI/2;c2.position.set(0,deckY+3.4,-26+i*12);s.add(c2);}
-    }
-    const bridge=box(9,6,6,new THREE.MeshStandardMaterial({color:0xf2f2f2,roughness:.5}),0,7,-34,s);
-    box(9.4,1.6,6.4,new THREE.MeshStandardMaterial({color:0x18405e,roughness:.3}),0,8.8,-34,s);
-    const funnel=new THREE.Mesh(new THREE.CylinderGeometry(1.6,1.8,4,10),new THREE.MeshStandardMaterial({color:0x18405e,roughness:.5}));
-    funnel.position.set(0,8,-38);s.add(funnel);
-    s.position.set(-150,0,238);s.rotation.y=Math.PI/2;
-    scene.add(s);ships.push({group:s,type:'static',phase:0});
-  }
-  // varend schip over de Scheur
-  {
-    const s=new THREE.Group();
-    s.add(shipHull(46,8,0x24507a));
-    box(7,4.5,5,new THREE.MeshStandardMaterial({color:0xf2f2f2,roughness:.5}),0,5.4,-18,s);
-    box(7.4,1.3,5.4,new THREE.MeshStandardMaterial({color:0x18405e,roughness:.3}),0,6.9,-18,s);
-    box(6.4,2.6,24,new THREE.MeshStandardMaterial({color:0xb8bec8,roughness:.6,metalness:.3}),0,4.4,4,s);
-    const funnel=new THREE.Mesh(new THREE.CylinderGeometry(1.2,1.4,3.4,9),new THREE.MeshStandardMaterial({color:0xd8322a,roughness:.5}));
-    funnel.position.set(0,7.4,-22);s.add(funnel);
-    s.position.set(-360,0,222);s.rotation.y=Math.PI/2;
-    scene.add(s);ships.push({group:s,type:'sailing',speed:3.2,phase:0});
-  }
-  // sleepboot in de havenmond
-  {
-    const s=new THREE.Group();
-    s.add(shipHull(17,5.5,0x22262e));
-    box(4.4,2.6,5,new THREE.MeshStandardMaterial({color:0xf4f4f4,roughness:.5}),0,4.2,-2,s);
-    const stack=new THREE.Mesh(new THREE.CylinderGeometry(.8,1,2.6,9),new THREE.MeshStandardMaterial({color:0xffc400,roughness:.5}));
-    stack.position.set(0,6,-4);s.add(stack);
-    const name=textPlane('SMIT',4.4,.9,{bg:'#22262e',fg:'#ffffff',w:256,h:64});
-    name.position.set(2.85,4,0);name.rotation.y=Math.PI/2;s.add(name);
-    s.position.set(HARBOR.x2-14,0,190);s.rotation.y=.5;
-    scene.add(s);ships.push({group:s,type:'static',phase:2});
-  }
-}
-function buildSkyline(){
-  const g=new THREE.Group();scene.add(g);
-  const skyT=facadeTextures('#5f6f8c','#1c2739','#24344d',false);
-  const sil=new THREE.MeshStandardMaterial({map:skyT.map,emissiveMap:skyT.emissive,emissive:0xffb45c,emissiveIntensity:.1,roughness:1,envMapIntensity:.1});
-  windowMats.push(sil);
-  for(let i=0;i<46;i++){
-    const x=rand(-560,560),h=rand(18,95),w=rand(12,30);
-    if(Math.abs(x)<240&&Math.random()<.5)continue;
-    const b=box(w,h,w,sil,x,h/2-1,Math.random()<.5?rand(640,720):rand(-470,-420),g,false);
-    b.castShadow=false;
-  }
-}
-function buildGarageAndShops(){
-  // garage voor missies (bij station)
-  const g=new THREE.Group();g.position.set(96,0,-250);scene.add(g);
-  box(24,8,20,new THREE.MeshStandardMaterial({color:0x8a5a34,roughness:.8}),0,4,0,g);
-  const doorM=box(10,5.4,.4,metalMat,0,2.7,10.3,g);
-  const sign=textPlane('GARAGE VAN DER MEER',20,2.4,{bg:'#222222',fg:'#ffc94d',sub:'AUTO • ONDERHOUD • REPARATIE',w:1024,h:130});
-  sign.position.set(0,7,10.4);g.add(sign);
-  addCollider(96-13,-250-11,96+13,-250+11);
-  // werfloodsen langs de westkade
-  for(const [x,z,w2] of [[-252,110,40],[-252,160,36],[ -40,60,30]]){
-    box(w2,7,16,new THREE.MeshStandardMaterial({color:0x6e7f8c,roughness:.8,metalness:.3}),x,3.5,z);
-    const roof=prismRoof(18,3.4,w2+1,new THREE.MeshStandardMaterial({color:0x46525e,roughness:.8}));
-    roof.rotation.y=Math.PI/2;roof.position.set(x,7,z);scene.add(roof);
-    addCollider(x-w2/2,z-9,x+w2/2,z+9);
-  }
-}
-function scatterProps(){
-  // Reserve the shop entrances and walking lanes, including prop half-width.
-  const inShoppingStreet=(x,z)=>x>26&&x<38&&z>6.5&&z<73.5;
-  const crateTex=canvasTex(64,64,(x,w,h)=>{x.fillStyle='#a87c4a';x.fillRect(0,0,w,h);x.strokeStyle='#6e4f28';x.lineWidth=5;x.strokeRect(4,4,w-8,h-8);x.beginPath();x.moveTo(4,4);x.lineTo(w-4,h-4);x.moveTo(w-4,4);x.lineTo(4,h-4);x.stroke();});
-  const crateMat=new THREE.MeshStandardMaterial({map:crateTex,roughness:.9});
-  const barrelMat=new THREE.MeshStandardMaterial({color:0xd8322a,roughness:.5,metalness:.4});
-  const barrelMat2=new THREE.MeshStandardMaterial({color:0x2277bb,roughness:.5,metalness:.4});
-  const coneMat=new THREE.MeshStandardMaterial({color:0xff6a1a,roughness:.7});
-  function addProp(mesh,x,z,type){
-    mesh.position.set(x,.0,z);
-    scene.add(mesh);
-    dynamicProps.push({mesh,type,active:true,vel:new THREE.Vector3(),angVel:new THREE.Vector3(),respawn:0,home:{x,z},cool:0});
-  }
-  // krattenstapels in haven + achteraf
-  for(let i=0;i<26;i++){
-    const zone=choice(['harbor','alley','parking']);
-    let x,z;
-    if(zone==='harbor'){x=choice([rand(HARBOR.x1-26,HARBOR.x1-6),rand(HARBOR.x2+6,HARBOR.x2+26)]);z=rand(HARBOR.z1+6,HARBOR.z2-8);}
-    else{x=rand(-300,300);z=choice([rand(-300,-260),rand(-60,80),rand(120,180)]);}
-    if(inWater(x,z)||inShoppingStreet(x,z))continue;
-    const c=new THREE.Mesh(new THREE.BoxGeometry(1.3,1.3,1.3),crateMat);
-    c.position.y=.7;c.castShadow=true;
-    const holder=new THREE.Group();holder.add(c);holder.position.set(x,0,z);
-    addProp(holder,x,z,'crate');
-    dynamicProps[dynamicProps.length-1].mesh.children[0].position.y=.7;
-  }
-  for(let i=0;i<22;i++){
-    const x=choice([rand(HARBOR.x1-24,HARBOR.x1-5),rand(HARBOR.x2+5,HARBOR.x2+24),rand(-80,220)]);
-    const z=x>HARBOR.x2&&x<HARBOR.x2+26?rand(HARBOR.z1+4,HARBOR.z2-6):rand(150,190);
-    if(inWater(x,z))continue;
-    const b=new THREE.Mesh(new THREE.CylinderGeometry(.62,.62,1.5,11),Math.random()<.4?barrelMat:barrelMat2);
-    b.position.y=.78;b.castShadow=true;
-    const holder=new THREE.Group();holder.add(b);holder.position.set(x,0,z);
-    addProp(holder,x,z,Math.random()<.38?'explosive':'barrel');
-  }
-  for(let i=0;i<18;i++){
-    const x=rand(-280,280),z=choice([rand(-280,-246),rand(96,150),rand(-40,40)]);
-    if(inWater(x,z)||inShoppingStreet(x,z))continue;
-    const cone=new THREE.Mesh(new THREE.ConeGeometry(.5,1.25,10),coneMat);
-    cone.position.y=.65;cone.castShadow=true;
-    const stripe=new THREE.Mesh(new THREE.CylinderGeometry(.34,.42,.3,10),new THREE.MeshBasicMaterial({color:0xffffff}));
-    stripe.position.y=.72;cone.add?null:null;
-    const holder=new THREE.Group();holder.add(cone);holder.add(stripe);stripe.position.y=.72;holder.position.set(x,0,z);
-    addProp(holder,x,z,'cone');
-  }
-}
-function buildClouds(){
-  const mat=new THREE.SpriteMaterial({map:softTex,color:0xffd9e8,transparent:true,opacity:.42,depthWrite:false});
-  for(let i=0;i<12;i++){
-    const g=new THREE.Group();
-    for(let j=0;j<6;j++){
-      const s=new THREE.Sprite(mat);
-      s.position.set(rand(-26,26),rand(-3,4),rand(-7,7));
-      s.scale.set(rand(34,64),rand(11,19),1);
-      g.add(s);
-    }
-    g.position.set(rand(-520,520),rand(125,185),rand(-520,420));
-    g.userData.speed=rand(1.2,3);
-    scene.add(g);ships.push({group:g,type:'cloud',phase:0});
-  }
 }
 
 /* ================= PERSONEN-MODEL ================= */
@@ -1815,6 +707,26 @@ function bodyProfile(len,belt,noseY,rearY,bot=.2){
 function cabinProfile(frontZ,rearZ,bot,top,slopeF,slopeR){
   return [[rearZ,bot],[rearZ+slopeR*.35,top],[frontZ-slopeF,top],[frontZ,bot+.02]];
 }
+// Nederlandse kentekenplaten (geel, blauwe EU-strook); 16 varianten gedeeld
+const plateTexs=[];
+function plateTexture(){
+  if(plateTexs.length<16){
+    const L='BDFGHJKLNPRSTVXZ',r=n=>Array.from({length:n},()=>L[randInt(0,L.length-1)]).join(''),d=n=>Array.from({length:n},()=>randInt(0,9)).join('');
+    const fmt=[()=>`${r(2)}-${d(3)}-${r(1)}`,()=>`${d(1)}-${r(3)}-${d(2)}`,()=>`${r(1)}-${d(3)}-${r(2)}`,()=>`${r(3)}-${d(2)}-${r(1)}`][randInt(0,3)];
+    const t=canvasTex(256,56,(x,w,h)=>{
+      x.fillStyle='#f2c300';x.fillRect(0,0,w,h);
+      x.fillStyle='#163f9c';x.fillRect(0,0,30,h);
+      x.fillStyle='#f2c300';x.font='bold 15px Arial';x.textAlign='center';x.fillText('NL',15,h-8);
+      x.strokeStyle='#ffd400';x.lineWidth=1.5;x.beginPath();x.arc(15,17,8,0,7);x.stroke();
+      x.fillStyle='#111';x.font='bold 40px "Arial Narrow", Arial, sans-serif';x.textBaseline='middle';x.fillText(fmt(),w/2+15,h/2+2);
+      x.strokeStyle='#111';x.lineWidth=3;x.strokeRect(1.5,1.5,w-3,h-3);
+    });
+    t.wrapS=t.wrapT=THREE.ClampToEdgeWrapping;
+    plateTexs.push(new THREE.MeshStandardMaterial({map:t,roughness:.35,metalness:.1,envMapIntensity:.6}));
+  }
+  return choice(plateTexs);
+}
+const plateGeo=new THREE.PlaneGeometry(.52,.115);
 function makeVehicleMesh(type,colorHex,isPolice){
   const g=new THREE.Group();
   const bodyMat=new THREE.MeshStandardMaterial({color:isPolice?0xf4f6f8:colorHex,roughness:.3,metalness:.55,envMapIntensity:.95});
@@ -1900,6 +812,9 @@ function makeVehicleMesh(type,colorHex,isPolice){
     for(const sd of [-1,1]){
       const stripe=new THREE.Mesh(new THREE.BoxGeometry(.05,.44,len*.76),stripeMat);
       stripe.position.set(sd*(wid/2+.015),beltY-.28,0);g.add(stripe);
+      // oranje/gele accentstreep (Nederlandse politiestriping)
+      const acc=new THREE.Mesh(new THREE.BoxGeometry(.05,.1,len*.76),new THREE.MeshStandardMaterial({color:0xf08a00,roughness:.45,emissive:0x3a1800,emissiveIntensity:.3}));
+      acc.position.set(sd*(wid/2+.02),beltY-.56,0);g.add(acc);
     }
     const txtT=signTexture('POLITIE',{bg:'#f4f6f8',fg:'#14418c',w:256,h:64});
     for(const sd of [-1,1]){
@@ -1920,6 +835,10 @@ function makeVehicleMesh(type,colorHex,isPolice){
     const bump=new THREE.Mesh(new THREE.BoxGeometry(wid*.98,.2,.16),darkMat);
     bump.position.set(0,sd>0?.4:.42,sd*(len/2+.02));g.add(bump);
   }
+  // kentekens
+  {const pm=plateTexture();
+   const pf=new THREE.Mesh(plateGeo,pm);pf.position.set(0,.4,len/2+.105);g.add(pf);
+   const pr=new THREE.Mesh(plateGeo,pm);pr.position.set(0,.5,-len/2-.105);pr.rotation.y=Math.PI;g.add(pr);}
   // verlichting
   const headMat=new THREE.MeshStandardMaterial({color:0xfff6d8,emissive:0xffedb5,emissiveIntensity:.25,envMapIntensity:.6});
   const tailMat=new THREE.MeshStandardMaterial({color:0x8a0f18,emissive:0xff1020,emissiveIntensity:.35,envMapIntensity:.5});
@@ -1953,10 +872,10 @@ function makeVehicleMesh(type,colorHex,isPolice){
   g.userData.parts={wheels,headMat,tailMat,lightbar,cabZ};
   return g;
 }
-function spawnVehicle(type,x,z,yaw,driver,colorHex,isPolice=false){
+function spawnVehicle(type,x,z,yaw,driver,colorHex,isPolice=false,y){
   const isTruck=type==='truck';
   const mesh=makeVehicleMesh(type,colorHex,isPolice);
-  mesh.position.set(x,groundHeight(x,z),z);mesh.rotation.y=yaw;
+  mesh.position.set(x,groundHeight(x,z,y),z);mesh.rotation.y=yaw;
   scene.add(mesh);
   const spec={
     hatch:{max:25,acc:11,len:3.9,wid:1.9},
@@ -1985,63 +904,89 @@ function removeVehicle(v){
 }
 function vehicleForward(v){return new THREE.Vector3(Math.sin(v.yaw),0,Math.cos(v.yaw));}
 function vehicleRight(v){return new THREE.Vector3(Math.cos(v.yaw),0,-Math.sin(v.yaw));}
-function laneOffsetPoint(node,headingVec,side=3.4){
-  const yaw=Math.atan2(headingVec.x,headingVec.z);
-  const rx=Math.cos(yaw),rz=-Math.sin(yaw);
-  return {x:node.x+rx*side,z:node.z+rz*side};
+// punt rechts van de wegas (rechts rijden): x oost, z zuid → rechts van (hx,hz) is (-hz,hx)
+function laneOffsetPoint(node,headingVec,side){
+  if(side===undefined)side=node.lane??1.6;
+  const l=Math.hypot(headingVec.x,headingVec.z)||1;
+  return {x:node.x-headingVec.z/l*side,z:node.z+headingVec.x/l*side};
 }
 /* ---- verkeer spawnen ---- */
 let trafficTarget=15;
 function spawnTrafficCar(nearPlayer=true){
   const pp=player.group.position;
   for(let tries=0;tries<30;tries++){
-    const n=choice(nodeList);if(!n||n.neighbors.length===0)continue;
+    const n=nodeNear(pp.x,pp.z,nearPlayer?260:420);if(!n||n.neighbors.length===0)continue;
     const d=dist2d(n.x,n.z,pp.x,pp.z);
-    if(nearPlayer&&(d<70||d>320))continue;
+    if(nearPlayer&&(d<60||d>260))continue;
     if(!nearPlayer&&d<130)continue;
     const nbKey=choice(n.neighbors);const nb=nodes.get(nbKey);if(!nb)continue;
     const hv=new THREE.Vector3(nb.x-n.x,0,nb.z-n.z).normalize();
     const yaw=Math.atan2(hv.x,hv.z);
     const p=laneOffsetPoint(n,hv);
-    const type=choice(['sedan','sedan','hatch','hatch','taxi','pickup','sports','convertible','truck']);
-    const col=type==='taxi'?0xffc400:choice(carColors);
-    const v=spawnVehicle(type,p.x,p.z,yaw,'traffic',col,false);
+    let clash=false;
+    for(const o of vehicles)if(dist2d(p.x,p.z,o.group.position.x,o.group.position.z)<9){clash=true;break;}
+    if(clash)continue;
+    const type=choice(['sedan','sedan','hatch','hatch','hatch','taxi','pickup','sports','convertible','truck']);
+    const col=type==='taxi'?0x1a1a1a:choice(carColors);
+    const v=spawnVehicle(type,p.x,p.z,yaw,'traffic',col,false,n.y);
     v.node=nodeKey(n.x,n.z);v.prevNode=null;v.targetNode=nbKey;
     return v;
   }
   return null;
 }
-function spawnParkedCars(){
-  let placed=0,tries=0;
-  while(placed<48&&tries<600){
-    tries++;
-    const n=choice(nodeList);if(!n.neighbors.length)continue;
-    const nb=nodes.get(choice(n.neighbors));
-    // punt langs het segment, niet te dicht bij kruispunt
-    const t=rand(.28,.72);
-    const x=lerp(n.x,nb.x,t),z=lerp(n.z,nb.z,t);
-    if(inWater(x,z))continue;
-    if(Math.abs(bridgeHeightAt(x,z))>0&&!isBridgeX(x))continue;
-    // harbors bruggen overslaan bij waterkades
-    const hv=new THREE.Vector3(nb.x-n.x,0,nb.z-n.z).normalize();
-    const yaw=Math.atan2(hv.x,hv.z);
-    const right={x:Math.cos(yaw),z:-Math.sin(yaw)};
-    const side=Math.random()<.5?-4.8:4.8;
-    const px=x+right.x*side,pz=z+right.z*side;
-    if(inWater(px,pz))continue;
-    // niet in gebouwen (grove check via windstreken)
-//    if(pointInAnyCollider(px,pz,3))continue;
-    if(pointInAnyCollider(px,pz,2.6))continue;
+// Geparkeerde auto's op echte BGT-parkeervakken; gestreamd rond de speler.
+const parkedUsed=new Set();
+let parkedT=0;
+const PARK_IN=150,PARK_OUT=230,PARK_MAX=46;
+function maintainParked(dt,force=false){
+  parkedT-=dt;if(parkedT>0&&!force)return;parkedT=.7;
+  if(!RW.ready||!RW.parking.length)return;
+  const pp=(player.vehicle?player.vehicle.group.position:player.group.position);
+  // ver weg: opruimen (alleen onaangeroerde)
+  let count=0;
+  for(let i=vehicles.length-1;i>=0;i--){
+    const v=vehicles[i];if(v.driver!=='parked')continue;
+    if(dist2d(v.group.position.x,v.group.position.z,pp.x,pp.z)>PARK_OUT&&v!==player.vehicle){
+      if(v.slot!==undefined)parkedUsed.delete(v.slot);
+      removeVehicle(v);continue;
+    }
+    count++;
+  }
+  if(count>=PARK_MAX)return;
+  // vrije vakken in de buurt (raster op 50 m)
+  const cand=parkSlotsNear(pp.x,pp.z,PARK_IN);
+  let added=0;
+  for(const [d,si] of cand){
+    if(count>=PARK_MAX||added>=(force?60:6))break;
+    if(parkedUsed.has(si))continue;
+    // spreiding: ~60% van de vakken bezet, vast per vak
+    if(((si*2654435761)>>>0)%100>=60){parkedUsed.add(si);continue;}
+    const [x,z,yaw,y]=RW.parking[si];
+    if(d<28&&!force)continue; // niet vlak voor de neus laten verschijnen
     let clash=false;
-    for(const v of vehicles)if(dist2d(px,pz,v.group.position.x,v.group.position.z)<7){clash=true;break;}
-    if(clash)continue;
-    const type=choice(['sedan','hatch','hatch','pickup','sports','convertible','taxi']);
-    const col=type==='taxi'?0xffc400:choice(carColors);
-    spawnVehicle(type,px,pz,yaw,'parked',col,false);
-    placed++;
+    for(const v of vehicles)if(dist2d(x,z,v.group.position.x,v.group.position.z)<4.2){clash=true;break;}
+    if(clash||RW.solidAt(x,z))continue;
+    const type=choice(['sedan','hatch','hatch','hatch','sedan','pickup','sports','convertible','taxi']);
+    const col=type==='taxi'?0x1a1a1a:choice(carColors);
+    const v=spawnVehicle(type,x,z,yaw+(Math.random()<.5?0:Math.PI),'parked',col,false,y);
+    v.slot=si;parkedUsed.add(si);count++;added++;
   }
 }
+let parkGrid=null;
+function parkSlotsNear(x,z,r){
+  if(!parkGrid){
+    parkGrid=new Map();
+    RW.parking.forEach((p,i)=>{const k=Math.floor(p[0]/50)+','+Math.floor(p[1]/50);if(!parkGrid.has(k))parkGrid.set(k,[]);parkGrid.get(k).push(i);});
+  }
+  const out=[],R=Math.ceil(r/50),gx=Math.floor(x/50),gz=Math.floor(z/50);
+  for(let dx=-R;dx<=R;dx++)for(let dz=-R;dz<=R;dz++){
+    const l=parkGrid.get((gx+dx)+','+(gz+dz));if(!l)continue;
+    for(const i of l){const p=RW.parking[i],d=dist2d(x,z,p[0],p[1]);if(d<r)out.push([d,i]);}
+  }
+  return out.sort((a,b)=>a[0]-b[0]);
+}
 function pointInAnyCollider(x,z,pad2=0){
+  if(RW.ready&&RW.solidAt(x,z))return true;
   for(const c of colliders){
     if(x>c.x1-pad2&&x<c.x2+pad2&&z>c.z1-pad2&&z<c.z2+pad2)return true;
   }
@@ -2075,7 +1020,10 @@ function createPlayer(){
   contact.rotation.x=-Math.PI/2;contact.position.y=.035;ch.group.add(contact);ch.contact=contact;
 
   player.ch=ch;player.group=ch.group;
-  player.group.position.set(start.x,.116,start.z);
+  const st=LOC.start;
+  player.yaw=st.startYaw??st.yaw;
+  player.baseY=st.y;
+  player.group.position.set(st.x,st.y+.116,st.z);
   player.group.rotation.y=player.yaw;
   player.lastPos.copy(player.group.position);
   scene.add(player.group);
@@ -2205,12 +1153,15 @@ function pedTargetPoint(ped){
   if(!cur||!nxt)return ped.group.position.clone();
   const hx=nxt.x-cur.x,hz=nxt.z-cur.z,L=Math.hypot(hx,hz)||1;
   const fx=hx/L,fz=hz/L;
-  const rx=fz,rz=-fx; // rechts van looprichting (60°-conventie omgekeerd bewust)
-  const off=ped.side*9.4;
+  const rx=-fz*ped.side,rz=fx*ped.side;
   if(ped.segFrom!==ped.nodeKey||ped.segTo!==ped.targetKey){
     ped.segFrom=ped.nodeKey;ped.segTo=ped.targetKey;
     ped.fromX=ped.group.position.x;ped.fromZ=ped.group.position.z;
-    ped.toX=nxt.x+rx*off;ped.toZ=nxt.z+rz*off;
+    // echte stoep zoeken (BGT-vlakken) naast de wegas; anders net naast de rijbaan
+    let off=RW.sidewalkOffset(nxt.x,nxt.z,rx,rz,1.5,16),dir=1;
+    if(off===null){const o2=RW.sidewalkOffset(nxt.x,nxt.z,-rx,-rz,1.5,16);if(o2!==null){ped.side*=-1;dir=-1;off=o2;}else off=(nxt.lane||1.6)+3.2;}
+    off+=.2;
+    ped.toX=nxt.x+rx*dir*off;ped.toZ=nxt.z+rz*dir*off;
     ped.segLen=dist2d(ped.fromX,ped.fromZ,ped.toX,ped.toZ);
   }
   return {x:ped.toX,z:ped.toZ};
@@ -2221,7 +1172,7 @@ function spawnPed(x,z,opts={}){
     skin:choice(pedSkins),shirt:choice(pedShirts),pants:choice(pedPants),
     hair:choice([0x20140c,0x3b2616,0x5a3a1a,0x111111,0x7d7d7d,0xb8a070,0x8a4a22]),scale:rand(.93,1.04)
   });
-  ch.group.position.set(x,0,z);
+  ch.group.position.set(x,groundHeight(x,z,opts.y),z);
   scene.add(ch.group);
   const node=nearestNode(x,z);
   const ped={
@@ -2272,13 +1223,20 @@ function resetPed(ped){
   ped.ch.frozen=false;
   ped.route=null;
   let target=null;
-  for(let i=0;i<24;i++){
-    const n=choice(nodeList);
-    if(dist2d(n.x,n.z,player.group.position.x,player.group.position.z)>90){target=n;break;}
+  const pp=player.group.position;
+  for(let i=0;i<30;i++){
+    const n=nodeNear(pp.x,pp.z,170);if(!n)continue;
+    const d=dist2d(n.x,n.z,pp.x,pp.z);
+    if(d>70&&d<190){target=n;break;}
   }
-  if(!target)target=choice(nodeList);
+  if(!target)target=nearestNode(pp.x+rand(-120,120),pp.z+rand(-120,120))||choice(nodeList);
   const nb=target.neighbors.length?nodes.get(choice(target.neighbors)):target;
-  ped.group.position.set(target.x+rand(-4,4),0,target.z+rand(-4,4));
+  // op de stoep beginnen
+  let sx=target.x,sz=target.z;
+  if(nb){const hx=nb.x-target.x,hz=nb.z-target.z,L=Math.hypot(hx,hz)||1,side=Math.random()<.5?-1:1;
+    const rx=-hz/L*side,rz=hx/L*side,off=RW.sidewalkOffset(target.x,target.z,rx,rz,1.5,16);
+    const o=(off===null?(target.lane||1.6)+3.2:off+.2);sx+=rx*o;sz+=rz*o;ped.side=side;}
+  ped.group.position.set(sx,groundHeight(sx,sz,target.y+.5),sz);
   ped.group.rotation.set(0,0,0);
   ped.nodeKey=nodeKey(target.x,target.z);
   ped.targetKey=nb?nodeKey(nb.x,nb.z):ped.nodeKey;
@@ -2288,13 +1246,18 @@ function resetPed(ped){
 }
 function initialPeds(count=36){
   let placed=0,tries=0;
-  while(placed<count&&tries<500){
+  const pp=player.group.position;
+  while(placed<count&&tries<800){
     tries++;
-    const n=choice(nodeList);if(!n.neighbors.length)continue;
-    const x=n.x+rand(-6,6),z=n.z+rand(-6,6);
-    if(inWater(x,z)||pointInAnyCollider(x,z,1.5))continue;
-    if(Math.abs(x)<14&&Math.abs(z)<14)continue;
-    spawnPed(x,z,{cop:placed%9===4});placed++;
+    const n=nodeNear(pp.x,pp.z,170);if(!n||!n.neighbors.length)continue;
+    const nb=nodes.get(n.neighbors[0]);if(!nb)continue;
+    const t=Math.random(),hx=nb.x-n.x,hz=nb.z-n.z,L=Math.hypot(hx,hz)||1,side=Math.random()<.5?-1:1;
+    const rx=-hz/L*side,rz=hx/L*side,bx=lerp(n.x,nb.x,t),bz=lerp(n.z,nb.z,t);
+    const off=RW.sidewalkOffset(bx,bz,rx,rz,1.5,16);if(off===null)continue;
+    const x=bx+rx*(off+.2),z=bz+rz*(off+.2);
+    if(inWater(x,z,n.y)||pointInAnyCollider(x,z,.6))continue;
+    if(dist2d(x,z,pp.x,pp.z)<6)continue;
+    const p=spawnPed(x,z,{cop:placed%9===4,y:n.y+.5});p.side=side;placed++;
   }
 }
 function updatePeds(dt){
@@ -2306,7 +1269,8 @@ function updatePeds(dt){
       ped.downT-=dt;
       ped.vel.y-=14*dt;
       pos.addScaledVector(ped.vel,dt);
-      if(pos.y<groundHeight(pos.x,pos.z)+.15){pos.y=groundHeight(pos.x,pos.z)+.15;ped.vel.set(0,0,0);}
+      const gy=groundHeight(pos.x,pos.z,pos.y+.3);
+      if(pos.y<gy+.15){pos.y=gy+.15;ped.vel.set(0,0,0);}
       ped.group.rotation.x=lerp(ped.group.rotation.x,-Math.PI/2+.12,dt*7);
       ped.ch.armL.rotation.x=-.5;ped.ch.armR.rotation.x=.7;
       ped.ch.legL.rotation.x=.3;ped.ch.legR.rotation.x=-.2;
@@ -2326,8 +1290,6 @@ function updatePeds(dt){
         ped.state='walk';ped.segFrom=null;ped.segTo=null;
         const nn=nearestNode(pos.x,pos.z);if(nn){ped.nodeKey=nodeKey(nn.x,nn.z);ped.prevKey=null;const t=pickPedTarget(nn,null);ped.targetKey=t.nextKey;}
       }
-    }else if(ped.route){
-      moveDir=shopperDirection(ped);
     }else{
       // wandelen
       if(!ped.targetKey||!nodes.get(ped.targetKey)){
@@ -2375,8 +1337,11 @@ function updatePeds(dt){
       ped.group.rotation.y=ped.yaw;
     }
     collideCircle(pos,.45);
-    pos.x=clamp(pos.x,-332,332);pos.z=clamp(pos.z,-332,WORLD.zMax-3);
-    pos.y=.116+groundHeight(pos.x,pos.z);
+    clampToWorld(pos,6);
+    if(inWater(pos.x,pos.z,pos.y)){pos.x-=(moveDir?moveDir.x:0)*moveSpeed*dt*1.5;pos.z-=(moveDir?moveDir.z:0)*moveSpeed*dt*1.5;ped.segFrom=null;ped.side*=-1;}
+    pos.y=.116+groundHeight(pos.x,pos.z,pos.y);
+    // te ver van de speler: terugzetten in de buurt (voetgangers volgen de speler door de stad)
+    if(dist2d(pos.x,pos.z,pp.x,pp.z)>240&&ped.state!=='flee'){resetPed(ped);continue;}
     // zachte botsing met speler (te voet)
     if(player.mode==='foot'){
       const dx=pos.x-pp.x,dz=pos.z-pp.z,d=Math.hypot(dx,dz);
@@ -2615,11 +1580,13 @@ if('ontouchstart' in window||navigator.maxTouchPoints>0)document.body.classList.
   bindBtn('btnRadio',press=>{if(press)cycleRadioStation();});
 }
 function updateCamera(dt,t){
+  if(G.debugCam){camera.position.set(...G.debugCam.cam);camera.lookAt(...G.debugCam.look);if(camera.fov!==(G.debugCam.fov||60)){camera.fov=G.debugCam.fov||60;camera.updateProjectionMatrix();}skyDome.position.copy(camera.position);return;}
   if(!G.started){
-    camera.position.set(31,3.8,65+Math.sin(t*.09)*2);
-    camera.lookAt(34,2,43);
-
-    camera.fov=58;camera.updateProjectionMatrix();
+    // titelbeeld: langzame vlucht over de Maas met de Erasmusbrug en de Kop van Zuid
+    const a=-.42+Math.sin(t*.03)*.16;
+    camera.position.set(40+Math.cos(a)*430,58+Math.sin(t*.05)*5,20+Math.sin(a)*430);
+    camera.lookAt(-10,22,40);
+    if(camera.fov!==55){camera.fov=55;camera.updateProjectionMatrix();}
     skyDome.position.copy(camera.position);
     return;
   }
@@ -2645,20 +1612,16 @@ function updateCamera(dt,t){
   const off=new THREE.Vector3(Math.sin(CAM.yaw)*cp,sp,Math.cos(CAM.yaw)*cp);
   let camPos=CAM.targetPos.clone().addScaledVector(off,dist);
   // voorkom door gebouwen/muren camereren: inkorten als het pad een collider kruist
-  if(player.mode==='foot'){
-    dist=followDistance(CAM,off,colliders,dt);
+  {
+    // botsing met echte panden (dakhoogte-raster) + losse obstakels
+    let limit=Math.min(RW.clipRay(CAM.targetPos,off,dist),followDistance({...CAM,clearance:undefined},off,colliders,1));
+    const old=CAM.clearance??limit;
+    const desired=limit<dist?limit*.92:limit;
+    CAM.clearance=Math.min(limit,old+(desired-old)*(1-Math.exp(-dt*(old>desired?18:3.5))));
+    dist=Math.max(player.mode==='car'?2.2:1.2,CAM.clearance);
     camPos.copy(CAM.targetPos).addScaledVector(off,dist);
-  }else if(camPos.y<26){
-    for(let tt=.15;tt<=1;tt+=.1){
-      const px=lerp(CAM.targetPos.x,camPos.x,tt),pz=lerp(CAM.targetPos.z,camPos.z,tt);
-      if(pointInAnyCollider(px,pz,.4)){
-        dist=Math.max(3,dist*tt*.82);
-        camPos=CAM.targetPos.clone().addScaledVector(off,dist);
-        break;
-      }
-    }
   }
-  const minY=groundHeight(camPos.x,camPos.z)+.55;
+  const minY=groundHeight(camPos.x,camPos.z,camPos.y)+.55;
   if(camPos.y<minY)camPos.y=minY;
   if(player.mode==='foot')camPos.y+=Math.max(0,3-dist)*.42;
   camera.position.copy(camPos);
@@ -2705,10 +1668,15 @@ function updatePlayerFoot(dt){
   // botsing
   const hitWall=collideCircle(pos,.55);
   if(hitWall&&player.speedNow>5.5&&G.elapsed-player.lastHurt>0.6){/* zacht */}
-  pos.x=clamp(pos.x,-333,333);pos.z=clamp(pos.z,-333,WORLD.zMax-2);
-  if(inWater(pos.x,pos.z)&&player.jumpY<1.2){
+  clampToWorld(pos,5);
+  if(player.baseY===undefined)player.baseY=groundHeight(pos.x,pos.z,pos.y);
+  if(inWater(pos.x,pos.z,player.baseY+.3)&&player.jumpY<1.2){
     pos.x=player.lastPos.x;pos.z=player.lastPos.z;
   }
+  // niet tegen kademuren/hoogteverschillen > 1 m op lopen
+  {const gNew=groundHeight(pos.x,pos.z,player.baseY+.3);
+   if(gNew-player.baseY>1+player.jumpY){pos.x=player.lastPos.x;pos.z=player.lastPos.z;}
+   else player.baseY=gNew>player.baseY?lerp(player.baseY,gNew,clamp(dt*18,0,1)):Math.max(gNew,player.baseY-dt*9);}
   collideVehiclesWithPoint(pos,.6,true);
   // springen
   if(player.jumpQueued&&player.onGround){
@@ -2729,7 +1697,7 @@ function updatePlayerFoot(dt){
   }else player.ch.punch=0;
   if(player.punchCool>0)player.punchCool-=dt;
   player.ch.contact.position.y=.035-player.jumpY;
-  pos.y=.116+groundHeight(pos.x,pos.z)+player.jumpY+Math.abs(Math.sin(player.walkPhase))*.05*(player.speedNow>0?1:0);
+  pos.y=.116+player.baseY+player.jumpY+Math.abs(Math.sin(player.walkPhase))*.05*(player.speedNow>0?1:0);
   player.group.rotation.y=player.yaw;
   player.vel.set((pos.x-player.lastPos.x)/Math.max(dt,.001),0,(pos.z-player.lastPos.z)/Math.max(dt,.001));
   if(player.vel.lengthSq()>900)player.vel.setLength(30);
@@ -2835,10 +1803,11 @@ function exitVehicle(forced=false){
   for(const s of candidates){
     const x=v.group.position.x+r.x*s*(v.wid/2+.95)+f.x*.3;
     const z=v.group.position.z+r.z*s*(v.wid/2+.95)+f.z*.3;
-    if(!inWater(x,z)&&!pointInAnyCollider(x,z,.7)){placed={x,z};break;}
+    if(!inWater(x,z,v.group.position.y+.5)&&!pointInAnyCollider(x,z,.7)){placed={x,z};break;}
     if(!placed)placed={x,z};
   }
-  player.group.position.set(placed.x,groundHeight(placed.x,placed.z),placed.z);
+  player.baseY=groundHeight(placed.x,placed.z,v.group.position.y+.5);
+  player.group.position.set(placed.x,player.baseY+.116,placed.z);
   player.yaw=v.yaw;
   player.mode='foot';
   v.driver='parked';v.speed=forced?0:v.speed*.4;
@@ -2928,8 +1897,8 @@ function updateVehiclePhysics(v,dt,controls,isPlayerDriven=false){
       pos.x+=tmp.x-cx;pos.z+=tmp.z-cz;
     }
   }
-  pos.x=clamp(pos.x,-352,352);pos.z=clamp(pos.z,-352,352);
-  if(inWater(pos.x,pos.z)&&!isBridgeX(pos.x)){
+  clampToWorld(pos,6);
+  if(inWater(pos.x,pos.z,pos.y)){
     pos.x=prevX;pos.z=prevZ;v.speed*=-.3;hitWall=true;
   }
   if(v.hitCool>0)v.hitCool-=dt;
@@ -2947,10 +1916,11 @@ function updateVehiclePhysics(v,dt,controls,isPlayerDriven=false){
     if(v.health<=0&&!v.wrecked)wreckVehicle(v);
   }
   // hoogte + helling
-  const gh=groundHeight(pos.x,pos.z);
-  pos.y=lerp(pos.y,gh,clamp(dt*14,0,1));
+  const gh=groundHeight(pos.x,pos.z,pos.y);
+  // stoepranden (12 cm) en hellingen volgen; vallen gaat sneller dan stijgen
+  pos.y=gh>pos.y?lerp(pos.y,gh,clamp(dt*16,0,1)):Math.max(gh,pos.y-dt*9);
   const fA={x:pos.x+f.x*v.len*.5,z:pos.z+f.z*v.len*.5},fB={x:pos.x-f.x*v.len*.5,z:pos.z-f.z*v.len*.5};
-  const slope=Math.atan2(groundHeight(fA.x,fA.z)-groundHeight(fB.x,fB.z),v.len);
+  const slope=Math.atan2(groundHeight(fA.x,fA.z,pos.y)-groundHeight(fB.x,fB.z,pos.y),v.len);
   g.rotation.order='YXZ';
   g.rotation.y=v.yaw;
   g.rotation.x=lerp(g.rotation.x,-slope*.9,clamp(dt*8,0,1));
@@ -3022,12 +1992,24 @@ function updateTraffic(v,dt){
   const hv=new THREE.Vector3(nxt.x-cur.x,0,nxt.z-cur.z);
   if(hv.lengthSq()<.01){chooseNextNode(v);return;}
   hv.normalize();
-  const tp=laneOffsetPoint(nxt,hv,3.4);
+  const tp=laneOffsetPoint(nxt,hv);
   const st=steerTowards(v,tp.x,tp.z,dt);
-  if(st.dist<5.5)chooseNextNode(v);
-  const look=v.type==='truck'?13:9;
+  if(st.dist<4)chooseNextNode(v);
+  const look=v.type==='truck'?14:11;
   const blocker=obstacleAhead(v,look);
-  let desired=v.maxSpeed*(Math.abs(st.diff)>1.1?.35:Math.abs(st.diff)>.5?.65:1);
+  // stadsverkeer: 50 km/h binnen de bebouwde kom, bruggen/hoofdwegen iets harder
+  const cruise=Math.min(v.maxSpeed,(cur.lane<1.5?11.5:13.5)*(v.cruiseK||(v.cruiseK=rand(.88,1.08))));
+  let desired=cruise*(Math.abs(st.diff)>1.1?.32:Math.abs(st.diff)>.45?.6:1);
+  // verkeerslicht bij de volgende knoop
+  if(nxt.signal){
+    const dToJ=dist2d(pos.x,pos.z,nxt.x,nxt.z),state=signalState(hv.x,hv.z);
+    if(state!==2&&dToJ>8&&dToJ<30){
+      const stopD=dToJ-10;
+      if(state===0||stopD>Math.abs(v.speed)*1.2)desired=Math.min(desired,Math.max(0,stopD*.55));
+      if(stopD<1.2)desired=0;
+      v.atLight=true;
+    }else v.atLight=false;
+  }else v.atLight=false;
   if(blocker){
     if(blocker.spd<1)desired=0;
     else desired=Math.min(desired,blocker.spd*.95);
@@ -3042,14 +2024,14 @@ function updateTraffic(v,dt){
   else if(v.speed<desired)throttle=1;
   else if(v.speed>desired+3)throttle=-.5;
   // vastgelopen?
-  if(Math.abs(v.speed)<.5&&desired>2&&!blocker){
+  if(Math.abs(v.speed)<.5&&desired>2&&!blocker&&!v.atLight){
     v.stuckT+=dt;
     if(v.stuckT>1.7){v.reverseT=.8;v.reverseSteer=Math.random()<.5?-0.9:0.9;v.stuckT=0;}
   }else v.stuckT=Math.max(0,v.stuckT-dt*2);
   if(v.stuckT>7){
     // laatste redmiddel: naar het dichtstbijzijnde knooppunt verplaatsen
     const n=nearestNode(pos.x,pos.z);
-    if(n){pos.set(n.x,groundHeight(n.x,n.z),n.z);v.node=nodeKey(n.x,n.z);v.targetNode=choice(n.neighbors);v.speed=0;v.stuckT=0;}
+    if(n){pos.set(n.x,groundHeight(n.x,n.z,n.y),n.z);v.node=nodeKey(n.x,n.z);v.targetNode=choice(n.neighbors);v.speed=0;v.stuckT=0;}
   }
   updateVehiclePhysics(v,dt,{throttle,steer:st.steer});
 }
@@ -3333,69 +2315,76 @@ function clearPoliceCars(){
   // politieauto's die je hebt gestolen blijven van jou
 }
 /* ================= DAG / NACHT & AMBIENT-ANIMATIE ================= */
+// Dagcyclus: kleuren zijn bewust gedempt (Hollandse lucht, geen oververzadiging).
+// tint = vermenigvuldiging van de HDRI-foto, fog = nevelkleur aan de horizon
 const dayStops=[
-  {h:0, top:0x0b1026,hor:0x1c2b4a,fog:0x141c30,sun:0x8899cc,sunI:.12,hemi:.32,fogFar:520},
-  {h:5, top:0x0b1026,hor:0x2a3350,fog:0x1a2238,sun:0x8899cc,sunI:.12,hemi:.32,fogFar:520},
-  {h:6.2,top:0x3a4a8a,hor:0xff9a63,fog:0xd98a7a,sun:0xff8a50,sunI:.9,hemi:.5,fogFar:700},
-  {h:8, top:0x3f7fd0,hor:0xbfe3f5,fog:0xa8c8dd,sun:0xfff2d8,sunI:2.2,hemi:.95,fogFar:1050},
-  {h:11,top:0xa2b4c3,hor:0xe6eaec,fog:0xc6ced2,sun:0xfffaf4,sunI:.84,hemi:1.96,fogFar:186},
-  {h:15,top:0xa2b4c3,hor:0xe6eaec,fog:0xc6ced2,sun:0xfffaf4,sunI:.84,hemi:1.96,fogFar:186},
-  {h:17.5,top:0x4a3f8e,hor:0xffb37a,fog:0xe8977a,sun:0xffa050,sunI:1.85,hemi:.88,fogFar:950},
-  {h:19,top:0x4b247e,hor:0xff6a8a,fog:0xd4719a,sun:0xff7a4a,sunI:1.45,hemi:.68,fogFar:820},
-  {h:20,top:0x1c1a4d,hor:0x8a3a6b,fog:0x4a2a52,sun:0xbb88cc,sunI:.4,hemi:.46,fogFar:640},
-  {h:21,top:0x0b1026,hor:0x1c2b4a,fog:0x141c30,sun:0x8899cc,sunI:.12,hemi:.32,fogFar:520},
-  {h:24,top:0x0b1026,hor:0x1c2b4a,fog:0x141c30,sun:0x8899cc,sunI:.12,hemi:.32,fogFar:520},
+  {h:0,  tint:0x2a3550,fog:0x10151f,sun:0x8899cc,sunI:.10,hemi:.10,env:.08,fogNear:60, fogFar:900, night:1},
+  {h:5,  tint:0x2a3550,fog:0x141a28,sun:0x8899cc,sunI:.10,hemi:.10,env:.08,fogNear:60, fogFar:900, night:1},
+  {h:6.3,tint:0xd9a58a,fog:0xb79b90,sun:0xffa66a,sunI:1.1,hemi:.25,env:.45,fogNear:120,fogFar:1500,night:.1},
+  {h:8,  tint:0xf2ede6,fog:0xc2ccd4,sun:0xfff0dc,sunI:2.3,hemi:.34,env:.85,fogNear:200,fogFar:2300,night:0},
+  {h:12, tint:0xffffff,fog:0xc7d1da,sun:0xfff6ea,sunI:2.7,hemi:.36,env:1.0,fogNear:240,fogFar:2500,night:0},
+  {h:16, tint:0xfffaf2,fog:0xc8d0d6,sun:0xfff0dc,sunI:2.6,hemi:.36,env:.95,fogNear:240,fogFar:2500,night:0},
+  {h:18.3,tint:0xf4d2b0,fog:0xd2b8a4,sun:0xffb070,sunI:1.9,hemi:.3,env:.7,fogNear:180,fogFar:2000,night:0},
+  {h:19.6,tint:0xb3807a,fog:0x8a6a6e,sun:0xff8550,sunI:.8,hemi:.2,env:.35,fogNear:120,fogFar:1500,night:.25},
+  {h:20.6,tint:0x404a6a,fog:0x262b3c,sun:0x8899cc,sunI:.15,hemi:.12,env:.12,fogNear:80, fogFar:1000,night:.85},
+  {h:24, tint:0x2a3550,fog:0x10151f,sun:0x8899cc,sunI:.10,hemi:.10,env:.08,fogNear:60, fogFar:900, night:1},
 ];
 const _c1=new THREE.Color(),_c2=new THREE.Color(),_c3=new THREE.Color();
 function stopColor(a,b,key,t,out){out.setHex(a[key]);_c3.setHex(b[key]);out.lerp(_c3,t);return out;}
-let nightFactor=0;
+let nightFactor=0,envSet=false;
+const HDRI_SUN_AZ=.628; // azimut van de zon in de HDRI-foto (gemeten)
 function updateDayCycle(dt){
-  if(G.started)G.timeMinutes=(G.timeMinutes+dt*3)%(24*60); // 1 echte seconde = 3 spelminuten (titelmenu: tijd staat stil)
+  if(G.started)G.timeMinutes=(G.timeMinutes+dt*2)%(24*60); // 1 echte seconde = 2 spelminuten
+  if(!envSet&&RW.envMap){scene.environment=RW.envMap;skyMat.uniforms.map.value=RW.skyTexture;envSet=true;}
+  skyDome.visible=!!skyMat.uniforms.map.value;
   const h=G.timeMinutes/60;
   let a=dayStops[0],b=dayStops[dayStops.length-1];
   for(let i=0;i<dayStops.length-1;i++)if(h>=dayStops[i].h&&h<=dayStops[i+1].h){a=dayStops[i];b=dayStops[i+1];break;}
   const t=(h-a.h)/Math.max(.001,b.h-a.h);
-  stopColor(a,b,'top',t,skyMat.uniforms.top.value);
-  stopColor(a,b,'hor',t,skyMat.uniforms.bottom.value);
+  stopColor(a,b,'tint',t,skyMat.uniforms.tint.value);
   stopColor(a,b,'fog',t,scene.fog.color);
+  skyMat.uniforms.haze.value.copy(scene.fog.color);
   _c1.setHex(a.sun);_c2.setHex(b.sun);sunLight.color.lerpColors(_c1,_c2,t);
   sunLight.intensity=lerp(a.sunI,b.sunI,t);
   hemi.intensity=lerp(a.hemi,b.hemi,t);
-  scene.fog.far=lerp(Math.min(246,a.fogFar),Math.min(246,b.fogFar),t);
-  amb.intensity=.07+hemi.intensity*.13;
-  // zonpositie (06:00–19:30 overdag)
-  const focus=G.started?player.group.position:new THREE.Vector3(-60,0,60);
-  const prog=clamp((h-6)/13.5,0,1);
-  const sunDir=new THREE.Vector3(Math.cos(prog*Math.PI)*.9,Math.sin(prog*Math.PI)*1+.06,.42).normalize();
-  const isDay=h>5.8&&h<19.8;
-  const elev=Math.sin(prog*Math.PI);
-  const lightPos=focus.clone().addScaledVector(sunDir,240);
+  scene.fog.near=lerp(a.fogNear,b.fogNear,t);scene.fog.far=lerp(a.fogFar,b.fogFar,t);
+  const envI=lerp(a.env,b.env,t);
+  if(Math.abs(envI-(scene.userData.envI??-1))>.01){
+    scene.userData.envI=envI;
+    scene.traverse(o=>{const m=o.material;if(!m)return;for(const mm of Array.isArray(m)?m:[m]){if('envMapIntensity' in mm){if(mm.userData.envBase===undefined)mm.userData.envBase=mm.envMapIntensity;mm.envMapIntensity=mm.userData.envBase*envI;}}});
+  }
+  skyMat.uniforms.night.value=lerp(a.night,b.night,t);
+  // zonnebaan (06:00–20:00), maximale hoogte ~55° (Rotterdam, zomer)
+  const focus=G.started?player.group.position:camera.position;
+  const prog=clamp((h-6)/14,0,1);
+  const elev=Math.sin(prog*Math.PI)*.96;
+  const th=Math.PI*prog; // oost (+x) → zuid (+z) → west (-x)
+  const sunDir=new THREE.Vector3(Math.cos(th)*Math.cos(elev),Math.sin(elev)+.04,Math.sin(th)*Math.cos(elev)).normalize();
+  const isDay=h>5.9&&h<20.1;
+  const lightPos=focus.clone().addScaledVector(sunDir,520);
   sunLight.position.copy(lightPos);
-  sunLight.target.position.set(focus.x,0,focus.z);
+  sunLight.target.position.set(focus.x,focus.y,focus.z);
   sunLight.target.updateMatrixWorld();
-  sunSprite.position.copy(focus).addScaledVector(sunDir,1350);
-  sunSprite.material.opacity=isDay?clamp(elev*3,0,1):0;
-  sunSprite.scale.setScalar(190+elev*110);
+  sunSprite.position.copy(focus).addScaledVector(sunDir,3000);
+  sunSprite.material.opacity=0;
+  skyMat.uniforms.rot.value=HDRI_SUN_AZ-Math.atan2(sunDir.z,sunDir.x);
   // maan
   const mprog=clamp(((h+24-19.5)%24)/10,0,1);
-  const moonDir=new THREE.Vector3(Math.cos(mprog*Math.PI)*.8,Math.sin(mprog*Math.PI)*.9+.15,-.35).normalize();
-  moonSprite.position.copy(focus).addScaledVector(moonDir,1350);
-  const isNight=h<5.8||h>19.8;
-  moonSprite.material.opacity=isNight?.95:0;
+  const moonDir=new THREE.Vector3(Math.cos(mprog*Math.PI)*.8,Math.sin(mprog*Math.PI)*.9+.15,.35).normalize();
+  moonSprite.position.copy(focus).addScaledVector(moonDir,3000);
+  moonSprite.scale.set(160,160,1);
+  const isNight=h<5.8||h>20.2;
+  moonSprite.material.opacity=isNight?.9:0;
   skyMat.uniforms.sunDir.value.copy(isDay?sunDir:moonDir);
-  skyMat.uniforms.sunCol.value.setHex(isDay?0xffb36b:0x7f9ad9).multiplyScalar(isDay?.9:.3);
+  skyMat.uniforms.sunCol.value.setHex(isDay?0xfff1d6:0x9fb4e6).multiplyScalar(isDay?1:.25);
   if(!isDay){
-    sunLight.position.copy(focus).addScaledVector(moonDir,240);
+    sunLight.position.copy(focus).addScaledVector(moonDir,520);
     sunLight.color.setHex(0x8fa8dd);
-    sunLight.intensity=.3;
+    sunLight.intensity=.22;
   }
-  nightFactor=isNight?clamp(1-Math.abs(Math.sin(prog*Math.PI))*0+ (h>19.8?(h-19.8):(5.8-h))/1.2,0,1):0;
-  if(h>18.6&&h<20.4)nightFactor=clamp((h-18.6)/1.8,0,1);
-  if(h>4.8&&h<6.2)nightFactor=1-clamp((h-4.8)/1.4,0,1);
-  if(scene.userData.starMat)scene.userData.starMat.opacity=nightFactor*.95;
-  lampHeadMat.emissiveIntensity=nightFactor*2.4;
-  for(const pool of lampPools)pool.material.opacity=nightFactor*.5;
-  for(const m of windowMats)m.emissiveIntensity=.06+nightFactor*1.25;
+  nightFactor=clamp(lerp(a.night,b.night,t)*1.15,0,1);
+  if(scene.userData.starMat)scene.userData.starMat.opacity=nightFactor*.9;
+  if(RW.setFacadeGlow)RW.setFacadeGlow(.06+.26*(1-nightFactor)*clamp(sunLight.intensity/2.6,.4,1));
   for(const v of vehicles){
     const parts=v.group.userData.parts;
     if(parts.headMat)parts.headMat.emissiveIntensity=.3+nightFactor*2.6;
@@ -3405,67 +2394,11 @@ function updateDayCycle(dt){
     const v=player.vehicle,vp=v.group.position;
     const fx=Math.sin(v.yaw),fz=Math.cos(v.yaw);
     headSpot.position.set(vp.x+fx*(v.len/2),vp.y+1,vp.z+fz*(v.len/2));
-    headSpot.target.position.set(vp.x+fx*(v.len/2+16),.4,vp.z+fz*(v.len/2+16));
+    headSpot.target.position.set(vp.x+fx*(v.len/2+16),vp.y+.4,vp.z+fz*(v.len/2+16));
     headSpot.intensity=nightFactor*260;
   }else headSpot.intensity=0;
-  // waterglans
-  for(const wm of [waterMat,harborWaterMat,seaWaterMat])wm.envMapIntensity=isNight?.55:1.15;
 }
-function updateAmbient(dt,t){
-  for(const s of ships){
-    const g=s.group;
-    if(s.type==='sailing'){
-      g.position.x+=s.speed*dt;
-      g.position.z=224+Math.sin(t*.07+s.phase)*10;
-      g.rotation.z=Math.sin(t*.5+s.phase)*.015;
-      g.rotation.y=Math.PI/2+Math.sin(t*.05)*.04;
-      if(g.position.x>-108&&g.position.x<190)g.position.x=192; // vaart "onder de bruggen door" (onterecht ruimtelijk, maar onzichtbaar)
-      if(g.position.x>430)g.position.x=-430;
-    }else if(s.type==='static'){
-      g.position.y=Math.sin(t*.6+s.phase)*.12;
-      g.rotation.z=Math.sin(t*.45+s.phase)*.01;
-    }else if(s.type==='buoy'){
-      g.position.y=Math.sin(t*1.1+s.phase)*.25;
-      g.rotation.x=Math.sin(t*.9+s.phase)*.12;g.rotation.z=Math.cos(t*.8+s.phase)*.12;
-    }else if(s.type==='cloud'){
-      g.position.x+=g.userData.speed*dt;
-      if(g.position.x>580)g.position.x=-580;
-      const mat=g.children[0]&&g.children[0].material;
-      if(mat)mat.opacity=.42-nightFactor*.3;
-    }
-  }
-  for(const c of cranes){
-    c.jib.rotation.y=Math.sin(t*.07+c.phase)*.6;
-    const lift=13+Math.sin(t*.13+c.phase*2)*4.5;
-    c.cable.position.y=-lift/2;
-    c.cable.scale.y=lift/16;
-    c.hang.position.y=-lift-1.6;
-  }
-  if(train){
-    train.position.x+=train.userData.speed*dt;
-    if(train.position.x>470){
-      train.position.x=-560;
-      if(G.started&&dist2d(player.group.position.x,player.group.position.z,train.position.x,train.position.z)<260)AudioSys.trainHorn();
-    }
-  }
-  if(lighthouseHead){
-    lighthouseHead.rotation.y=t*.45;
-    const beam=lighthouseHead.children[1];
-    if(beam)beam.material.opacity=nightFactor*.17;
-  }
-  for(let fi=0;fi<flags.length;fi++){
-    const f=flags[fi],geo=f.geometry,posAttr=geo.attributes.position,base=f.userData.flagBase;
-    if(!base)continue;
-    const w=f.geometry.parameters.width;
-    for(let i=0;i<posAttr.count;i++){
-      const bx=base[i*3],by=base[i*3+1];
-      const edge=(bx+w/2)/w;
-      posAttr.setZ(i,Math.sin(bx*2.4+t*7+fi*2)* .16*edge);
-    }
-    posAttr.needsUpdate=true;
-  }
-  for(const wt of waterTexs)wt.offset.set(t*.008,t*.013);
-}
+function updateAmbient(dt,t){}
 /* ================= MISIE-SYSTEEM ================= */
 const mission={active:false,idx:0,type:'',stage:'',def:null,target:new THREE.Vector3(),checkpoints:[],cpIdx:0,timeLeft:0,vehicle:null,delayT:0,hiddenT:0};
 let markerGroup=null,markerBeamMat=null,markerRingMat=null,markerIcon=null,packageMesh=null;
@@ -3526,34 +2459,40 @@ function updateMarkerVisual(t){
   markerGroup.scale.set(s,1,s);
 }
 const MAIN_MISSIONS=[
-  {type:'delivery',name:'01 • DE HAVENKADE',reward:250,pickup:[10,-12],dropoff:[27,-27],dropoffName:'Ome Henk bij de fontein',
-   desc:'Haal het pakketje op bij het Schouwburgplein.',who:'SANNE',
-   intro:'Rico, haal het pakketje op. Ome Henk wacht bij de fontein.'},
-  {type:'delivery',name:'02 • SPOEDKLUS',reward:450,pickup:[96,-236],dropoff:[103,-24],time:80,who:'BAAS VAN DER MEER',
-   desc:'Stap in een auto en bezorg de medische zending bij het ziekenhuis. Voor de klok!',
-   intro:'Garage Van der Meer naar ziekenhuis Maasland. Gas erop, maar vermijd de politie ermee.'},
-  {type:'race',name:'03 • SCHEURBRUG SPRINT',reward:700,time:95,who:'RICO',
-   desc:'Volg de blauwe checkpoints: over de Erasmusbrug, langs de Kop van Zuid en terug naar het plein!',
+  {type:'delivery',name:'01 • MARKTHAL-KOERIER',reward:250,pickup:'markthal',dropoff:'witteHuis',dropoffName:'Ome Henk bij het Witte Huis',
+   desc:'Haal het pakketje op bij de Markthal.',who:'SANNE',
+   intro:'Rico, haal het pakketje op bij de Markthal. Ome Henk wacht bij het Witte Huis.'},
+  {type:'delivery',name:'02 • SPOEDKLUS',reward:450,pickup:'garage',dropoff:'hospital',dropoffName:'het Erasmus MC',time:120,who:'BAAS VAN DER MEER',
+   desc:'Stap in een auto en bezorg de medische zending bij het Erasmus MC. Voor de klok!',
+   intro:'Van de Kop van Zuid over de Erasmusbrug naar het Erasmus MC. Gas erop, maar vermijd de politie.'},
+  {type:'race',name:'03 • ERASMUSBRUG SPRINT',reward:700,time:150,who:'RICO',
+   desc:'Volg de blauwe checkpoints: over de Erasmusbrug, langs de Kop van Zuid, over de Willemsbrug en terug naar de Boompjes!',
    intro:'De bruggen roepen! Pak de checkpoints in volgorde. Eerst als de bliksem, boetes komen later.'},
-  {type:'steal',name:'04 • DE PINK LADY',reward:1000,dropoff:[96,-226],who:'SANNE',
-   desc:'Jat de opvallende roze sportwagen bij de westhaven en lever hem af bij Garage Van der Meer.',
-   intro:'Er staat een peperdure roze sportwagen te glimmen bij de Westhavenweg. Rij hem naar de garage bij het station. Stil hè?'},
+  {type:'steal',name:'04 • DE PINK LADY',reward:1000,dropoff:'garage',who:'SANNE',
+   desc:'Jat de opvallende roze sportwagen bij de Euromast en lever hem af bij Garage Van der Meer op de Kop van Zuid.',
+   intro:'Er staat een peperdure roze sportwagen te glimmen bij de Euromast. Rij hem naar de garage op de Kop van Zuid. Stil hè?'},
   {type:'escape',name:'05 • WEGWEZEN!',reward:800,who:'DISPATCH',
    desc:'De politie heeft het op je gemunt. Blijf uit hun zicht tot de sterren verdwijnen.',
    intro:'Ze hebben je gezien, Rico. Rij als een gek weg en verstop je tot ze afhaken.'},
-  {type:'race',name:'06 • HAVENCIRCUIT',reward:1200,time:130,who:'RICO',
-   desc:'Een rondje om de haven: noordkade, westkade en terug. Volg de checkpoints!',
-   intro:'Het hele havengebied als racebaan. Kranen, containers en jij. Laat zien wat je kan.'},
+  {type:'race',name:'06 • RONDJE CENTRUM',reward:1200,time:200,who:'RICO',
+   desc:'Coolsingel, Centraal, Westblaak, Boompjes en Blaak. Volg de checkpoints!',
+   intro:'Het hele centrum als racebaan. Trams, fietsers en jij. Laat zien wat je kan.'},
 ];
-const RACE1=[[80,160],[80,195],[160,195],[160,240],[160,280],[80,280],[0,280],[-80,280],[-80,240],[-80,195],[-80,80],[0,80]];
-const RACE2=[[0,80],[-80,80],[-160,80],[-240,80],[-240,160],[-240,195],[-240,160],[-240,80],[-160,80],[-80,80],[-80,160],[-80,195]];
-const DELIVERY_SPOTS=[
-  {n:'Café Haven • Schouwburgplein',p:[10,-12]},{n:'Garage Van der Meer',p:[96,-236]},
-  {n:'Ziekenhuis Maasland',p:[103,-24]},{n:'Politiebureau',p:[-104,62]},
-  {n:'Westhaven • Kraan 1',p:[-226,124]},{n:'Oosthaven • Kraan 2',p:[-84,158]},
-  {n:'Maasboulevard',p:[120,184]},{n:'Rotterdam Centraal',p:[20,-252]},
-  {n:'Kerkplein',p:[-24,-8]},{n:'Stadhuis',p:[-24,66]},
-];
+// checkpoints: [lat, lon, straatnaam]
+const RACE1_DEF=[[51.9112,4.4836,'Boompjes'],[51.9086,4.4857,'Erasmusbrug'],[51.9064,4.4885,'Wilhelminakade'],[51.9068,4.4950,null],[51.9120,4.5010,'Willemsbrug'],[51.9165,4.4960,'Willemsbrug'],[51.9145,4.4905,'Boompjes'],[51.9112,4.4836,'Boompjes']];
+const RACE2_DEF=[[51.9205,4.4795,'Coolsingel'],[51.9232,4.4785,'Coolsingel'],[51.9230,4.4710,'Weena'],[51.9175,4.4690,'Westblaak'],[51.9160,4.4760,'Westblaak'],[51.9140,4.4805,'Schiedamsedijk'],[51.9125,4.4860,'Boompjes'],[51.9180,4.4870,'Blaak'],[51.9205,4.4795,'Coolsingel']];
+let RACE1=[],RACE2=[];
+let DELIVERY_SPOTS=[];
+function resolveMissions(){
+  for(const m of MAIN_MISSIONS){
+    if(typeof m.pickup==='string'){m.pickupName=m.pickupName||LOC[m.pickup].name;m.pickup=P(m.pickup);}
+    if(typeof m.dropoff==='string'){m.dropoffName=m.dropoffName||LOC[m.dropoff].name;m.dropoff=P(m.dropoff);}
+  }
+  RACE1=RACE1_DEF.map(([a,b,h])=>{const p=roadPt(a,b,h);return [p.x,p.z];});
+  RACE2=RACE2_DEF.map(([a,b,h])=>{const p=roadPt(a,b,h);return [p.x,p.z];});
+  DELIVERY_SPOTS=['markthal','kubus','witteHuis','hny','deRotterdam','euromast','centraal','stadhuis','blaak','maritiem','noordereiland','willemsplein','garage','hospital']
+    .map(k=>({n:LOC[k].name,p:P(k)}));
+}
 function randomDeliveryDef(idx){
   const a=choice(DELIVERY_SPOTS);
   let b=choice(DELIVERY_SPOTS),guard=0;
@@ -3569,9 +2508,10 @@ function spawnMissionCar(){
     const v=vehicles[i];
     if(v.marked&&v!==player.vehicle)removeVehicle(v);
   }
-  const spots=[[-236.6,132,0],[-236.6,104,0],[-76,128,Math.PI]];
-  const [x,z,yaw]=choice(spots);
-  const v=spawnVehicle('sports',x,z,yaw,'mission',0xff2e88,false);
+  const e=LOC.euromast,slots=parkSlotsNear(e.x,e.z,160).filter(([,i])=>!parkedUsed.has(i));
+  let x=e.road.x,z=e.road.z,yaw=e.yaw,y=e.road.y;
+  if(slots.length){const sl=RW.parking[slots[0][1]];[x,z,yaw,y]=sl;parkedUsed.add(slots[0][1]);}
+  const v=spawnVehicle('sports',x,z,yaw,'mission',0xff2e88,false,y);
   v.marked=true;
   return v;
 }
@@ -3678,7 +2618,7 @@ function updateMission(dt){
   if(mission.type==='delivery'){
     if(mission.stage==='pickup'){
       const d=dist2d(pp.x,pp.z,def.pickup[0],def.pickup[1]);
-      const rr=player.mode==='car'?3.4:2.2;
+      const rr=player.mode==='car'?8:2.2;
       if(d<rr){
         mission.stage='dropoff';
         player.hasPackage=true;
@@ -3691,7 +2631,7 @@ function updateMission(dt){
       }
     }else if(mission.stage==='dropoff'){
       const d=dist2d(pp.x,pp.z,def.dropoff[0],def.dropoff[1]);
-      const rr=player.mode==='car'?4.6:2.6;
+      const rr=player.mode==='car'?8:2.6;
       if(d<rr)completeMission();
     }
   }else if(mission.type==='race'){
@@ -3728,16 +2668,16 @@ function updateMission(dt){
         if(policeNear(75)>0)addCrime(130,'sportwagen gestolen');
         else addCrime(45,'sportwagen gestolen');
         setMarker(def.dropoff[0],def.dropoff[1],'cash',0xff9a00);
-        setObjective(def.name,'Wegwezen! Breng de Pink Lady naar Garage Van der Meer bij het station.');
+        setObjective(def.name,'Wegwezen! Breng de Pink Lady naar Garage Van der Meer op de Kop van Zuid.');
         showSubtitle('Hij is van jou! Nu rustig naar de garage, geen schrammen.',2400,'SANNE');
       }
     }else if(mission.stage==='deliver'){
       const d=dist2d(pp.x,pp.z,def.dropoff[0],def.dropoff[1]);
-      if(player.vehicle&&mission.vehicle&&player.vehicle===mission.vehicle&&d<5.5){
+      if(player.vehicle&&mission.vehicle&&player.vehicle===mission.vehicle&&d<9){
         completeMission();
       }else if(d<6&&player.vehicle!==mission.vehicle){
         mission.remindT=(mission.remindT||0)-dt;
-        if(mission.remindT<=0){mission.remindT=5;showSubtitle('Eerst de Pink Lady ophalen — hij staat bij de Westhavenweg!',2200,'SANNE');}
+        if(mission.remindT<=0){mission.remindT=5;showSubtitle('Eerst de Pink Lady ophalen — hij staat bij de Euromast!',2200,'SANNE');}
       }
     }
   }else if(mission.type==='escape'){
@@ -3788,10 +2728,12 @@ function addCrime(points,label='',silent=false){
     setTimeout(()=>AudioSys.beep(440,.14,'square',.12),170);
   }
 }
+function LOC_Y(x,z){for(const l of Object.values(LOC))if(dist2d(l.x,l.z,x,z)<1)return l.y;return groundHeight(x,z);}
 function teleportPlayer(x,z,yaw){
   if(player.vehicle){player.vehicle.driver='parked';player.vehicle.speed=0;player.vehicle=null;}
   player.mode='foot';
-  player.group.position.set(x,groundHeight(x,z),z);
+  player.baseY=groundHeight(x,z,LOC_Y(x,z)+.5);
+  player.group.position.set(x,player.baseY+.116,z);
   player.group.rotation.set(0,yaw,0);
   player.yaw=yaw;
   player.jumpY=0;player.vy=0;player.onGround=true;
@@ -3821,11 +2763,11 @@ function endRun(type){
     G.wantedPoints=0;G.busted=0;G.bustedWarned=false;
     clearPoliceCars();
     if(type==='busted'){
-      teleportPlayer(-104,64,0);
+      teleportPlayer(LOC.police.x,LOC.police.z,LOC.police.yaw);
       showSubtitle(`Borg betaald: -$${fine}. De agenten lachen je uit.`,2800,'AGENT');
     }else{
-      teleportPlayer(103,-24,0);
-      showSubtitle(`Je wordt wakker in ziekenhuis Maasland. Kosten: -$${fine}.`,2800,'VERPLEEGSTER');
+      teleportPlayer(LOC.hospital.x,LOC.hospital.z,LOC.hospital.yaw);
+      showSubtitle(`Je wordt wakker in het Erasmus MC. Kosten: -$${fine}.`,2800,'VERPLEEGSTER');
     }
     mission.delayT=0;
     if(mission.def&&mission.active)resetMissionToStart();
@@ -3999,169 +2941,118 @@ function fmtTime(s){
 }
 
 /* ================= KAARTEN ================= */
-function drawMap(ctx,size,big,t){
-  const X=x=>(x-MAPV.x0)/MAPV.span*size, Y=z=>(z-MAPV.z0)/MAPV.span*size;
-  ctx.clearRect(0,0,size,size);
-  // polder rondom
-  ctx.fillStyle='#77875f';ctx.fillRect(0,0,size,size);
-  // stadsplattegrond noord (Centrum) en zuid (Kop van Zuid / Feijenoord)
-  ctx.fillStyle='#d3cbbb';
-  ctx.fillRect(X(-320),Y(-320),X(320)-X(-320),Y(203)-Y(-320));
-  ctx.fillRect(X(-330),Y(258),X(330)-X(-330),Y(560)-Y(258));
-  // parken en De Kuip
-  ctx.fillStyle='#8fa874';
-  ctx.fillRect(X(-310),Y(10),X(-250)-X(-310),Y(150)-Y(10));
-  ctx.fillStyle='#b23a35';
-  ctx.beginPath();ctx.ellipse(X(280),Y(440),(X(310)-X(250))/2,(Y(465)-Y(415))/2,0,0,7);ctx.fill();
-  ctx.fillStyle='#ada798';
-  for(const b of colliders)if(b.x2-b.x1>4&&b.z2-b.z1>4)
-    ctx.fillRect(X(b.x1),Y(b.z1),X(b.x2)-X(b.x1),Y(b.z2)-Y(b.z1));
-  ctx.fillStyle='#efe1c7';
-  ctx.fillRect(X(27),Y(7.5),X(37)-X(27),Y(72.5)-Y(7.5));
-  // havenwater
-  ctx.fillStyle='#176f7d';
-  ctx.fillRect(X(HARBOR.x1),Y(HARBOR.z1),X(HARBOR.x2)-X(HARBOR.x1),Y(HARBOR.z2)-Y(HARBOR.z1));
-  // rivier-label zone
-  ctx.fillStyle='#176f7d';
-  ctx.fillRect(0,Y(RIVER.z1),size,Y(RIVER.z2)-Y(RIVER.z1));
-  // wegen
-  ctx.strokeStyle='#514e49';
-  ctx.lineWidth=size*(big?.024:.02);
-  ctx.lineCap='round';
-  const drawn=new Set();
-  ctx.beginPath();
-  for(const n of nodeList){
-    for(const nbKey of n.neighbors){
-      const k=[nodeKey(n.x,n.z),nbKey].sort().join('|');
-      if(drawn.has(k))continue;drawn.add(k);
-      const b=nodes.get(nbKey);if(!b)continue;
-      ctx.moveTo(X(n.x),Y(n.z));ctx.lineTo(X(b.x),Y(b.z));
-    }
-  }
-  ctx.stroke();
-  // bruggen eroverheen
-  ctx.strokeStyle='#67c7d8';
-  ctx.lineWidth=size*(big?.03:.026);
-  ctx.beginPath();
-  for(const bx of BRIDGES){ctx.moveTo(X(bx),Y(190));ctx.lineTo(X(bx),Y(280));}
-  ctx.stroke();
-  // tramlijn 25
-  ctx.strokeStyle='#d4202a';ctx.lineWidth=size*(big?.006:.007);ctx.setLineDash([size*.01,size*.006]);
-  ctx.beginPath();ctx.moveTo(X(-80),Y(-238));ctx.lineTo(X(-80),Y(478));ctx.stroke();ctx.setLineDash([]);
-  const label=(txt,x,z,col='#ffffff',fs=null)=>{
-    if(!big&&fs===null&&txt.length>2)return;
-    ctx.font=`700 ${fs||(big?size*.021:size*.03)}px Rajdhani, sans-serif`;
-    ctx.textAlign='center';ctx.textBaseline='middle';
-    ctx.shadowColor='rgba(0,0,0,.75)';ctx.shadowBlur=big?5:2;
-    ctx.fillStyle=col;ctx.fillText(txt,X(x),Y(z));
-    ctx.shadowBlur=0;
+// Kaart = echte BGT-plattegrond (map.webp, 2 m/px) + NWB-straatnamen + landmarks
+const MAP_ICONS=[['hospital','H','#3fae8f'],['police','P','#2b62c9'],['centraal','CS','#d39a1f'],['euromast','E','#c43c3c'],['markthal','M','#e08a1a'],['garage','G','#8a5bd6']];
+const LANDMARKS=[['Erasmusbrug',51.9086,4.4857],['Willemsbrug',51.9150,4.4985],['De Rotterdam',51.9064,4.4887],['Markthal',51.9199,4.4866],['Kubuswoningen',51.9203,4.4904],['Euromast',51.9054,4.4666],['Rotterdam Centraal',51.9244,4.4690],['Hotel New York',51.9033,4.4840],['Witte Huis',51.9178,4.4900],['Coolsingel',51.9200,4.4790],['Blaak',51.9196,4.4885],['Kop van Zuid',51.9050,4.4930],['Noordereiland',51.9135,4.4995],['Wilhelminapier',51.9050,4.4875],['Leuvehaven',51.9150,4.4825],['Het Park',51.9070,4.4700]];
+let LANDMARK_XY=null;
+function mapBase(ctx){
+  const A=RW.area;
+  ctx.fillStyle='#3d5f6c';ctx.fillRect(A.x0-4000,A.z0-4000,A.x1-A.x0+8000,A.z1-A.z0+8000);
+  if(RW.mapImage)ctx.drawImage(RW.mapImage,A.x0,A.z0,A.x1-A.x0,A.z1-A.z0);
+}
+function mapOverlays(ctx,t,ppm,big,rot=0){
+  // ppm = pixels per meter; tekst/iconen in schermpixels
+  const txt=(str,x,z,px,col='#fff',ang=0)=>{
+    ctx.save();ctx.translate(x,z);ctx.rotate(-rot+ang);ctx.scale(1/ppm,1/ppm);
+    ctx.font=`700 ${px}px Rajdhani, Arial, sans-serif`;ctx.textAlign='center';ctx.textBaseline='middle';
+    ctx.lineWidth=3;ctx.strokeStyle='rgba(20,22,26,.75)';ctx.strokeText(str,0,0);ctx.fillStyle=col;ctx.fillText(str,0,0);ctx.restore();
   };
-  const icon=(letter,x,z,col)=>{
-    const r=size*(big?.016:.03);
-    ctx.fillStyle=col;
-    ctx.beginPath();ctx.arc(X(x),Y(z),r,0,7);ctx.fill();
-    ctx.fillStyle='#fff';ctx.font=`900 ${r*1.25}px Arial`;ctx.textAlign='center';ctx.textBaseline='middle';
-    ctx.fillText(letter,X(x),Y(z)+1);
-  };
+  const dot=(x,z,r,fill,stroke='#fff',lw=2)=>{ctx.beginPath();ctx.arc(x,z,r/ppm,0,7);ctx.fillStyle=fill;ctx.fill();if(stroke){ctx.lineWidth=lw/ppm;ctx.strokeStyle=stroke;ctx.stroke();}};
+  if(!LANDMARK_XY)LANDMARK_XY=LANDMARKS.map(([n,a,b])=>{const [x,z]=ll(a,b);return [n,x,z];});
   if(big){
-    label('NIEUWE  MAAS',-250,231,'#bdf3ff',size*.03);
-    label('Laurenskerk',-40,-40);
-    label('Schouwburgplein',40,-62);
-    label('Stadhuis',-40,40);
-    label('Parkhaven',-155,150,'#bdf3ff');
-    label('Euromast',-280,104);
-    label('Delfshaven',-280,58);
-    label('Markthal',120,104);
-    label('Kubuswoningen',200,96);
-    label('Witte Huis',280,104);
-    label('Boompjes',60,178);
-    label('Erasmusbrug',-42,232,'#ffffff');
-    label('Willemsbrug',200,232,'#ff9a9a');
-    label('Rotterdam Centraal',0,-300);
-    label('Coolsingel',-80,-120);
-    label('Ziekenhuis',120,-40);
-    label('Politie',-120,40);
-    label('Kop van Zuid',-80,345,'#ffffff',size*.026);
-    label('Hotel New York',-200,286);
-    label('De Rotterdam',-40,286);
-    label('Feijenoord',100,440);
-    label('De Kuip',280,440,'#ffffff');
-    label('Afrikaanderwijk',-160,515);
-  }else{
-    icon('H',120,-40,'#45c8aa');
-    icon('P',-120,40,'#2266dd');
-    icon('CS',0,-278,'#e8a91c');
-    icon('✚',-40,-40,'#c9a44a');
-    icon('E',-280,120,'#d23b3b');
-    icon('M',120,120,'#f39c12');
-    icon('⚽',280,440,'#c8102e');
+    for(const l of RW.labels){if(l[4]==='Water')txt(l[2],l[0],l[1],13,'#bfe6f2');}
+    if(ppm>.8)for(const l of RW.labels){if(l[4]==='Weg'){let a=-l[3]*Math.PI/180;if(a>Math.PI/2)a-=Math.PI;if(a<-Math.PI/2)a+=Math.PI;txt(l[2],l[0],l[1],10,'#f2efe6',a);}}
+    for(const [n,x,z] of LANDMARK_XY)txt(n,x,z,15,'#ffe9b0');
+  }
+  for(const [k,letter,col] of MAP_ICONS){
+    const L=LOC[k];if(!L)continue;
+    dot(L.x,L.z,big?10:9,col);
+    txt(letter,L.x,L.z,big?11:10,'#fff');
   }
   if(big){
-    // verkeer
-    ctx.fillStyle='rgba(255,255,255,.75)';
+    ctx.fillStyle='rgba(255,255,255,.85)';
     for(const v of vehicles){
-      if(v.isPolice&&v.driver==='police')continue;
-      if(v===player.vehicle)continue;
-      ctx.beginPath();ctx.arc(X(v.group.position.x),Y(v.group.position.z),size*.006,0,7);ctx.fill();
+      if((v.isPolice&&v.driver==='police')||v===player.vehicle||v.driver==='parked')continue;
+      ctx.beginPath();ctx.arc(v.group.position.x,v.group.position.z,2.2/ppm,0,7);ctx.fill();
     }
   }
-  // missiedoel
+  // race-checkpoints
+  if(mission.active&&mission.type==='race'){
+    ctx.strokeStyle='rgba(1,205,254,.8)';ctx.lineWidth=3/ppm;ctx.beginPath();
+    mission.checkpoints.slice(mission.cpIdx).forEach((c,i)=>{if(i)ctx.lineTo(c.x,c.z);else ctx.moveTo(c.x,c.z);});ctx.stroke();
+  }
   const mt=missionTargetPos();
   if(mission.active&&mt){
-    const pulse=1+Math.sin(t*6)*.25;
-    ctx.fillStyle='#cb721d';
-    ctx.beginPath();ctx.arc(X(mt.x),Y(mt.z),size*(big?.02:.011)*pulse,0,7);ctx.fill();
-    ctx.strokeStyle='#fff';ctx.lineWidth=2.5;
-    ctx.beginPath();ctx.arc(X(mt.x),Y(mt.z),size*(big?.02:.011)*pulse,0,7);ctx.stroke();
-    ctx.fillStyle='#fff';ctx.font=`900 ${size*(big?.026:.014)}px Arial`;ctx.textAlign='center';ctx.textBaseline='middle';
-    ctx.fillText(mission.type==='race'?'⚑':mission.type==='steal'?'➤':'!',X(mt.x),Y(mt.z)+1);
+    const pulse=1+Math.sin(t*6)*.2;
+    dot(mt.x,mt.z,(big?11:9)*pulse,'#e8a21c','#fff',2.5);
   }
-  // politie
   const flash=Math.floor(t*5)%2===0;
   for(const v of vehicles){
     if(!(v.isPolice&&v.driver==='police'))continue;
-    ctx.fillStyle=flash?'#ff3344':'#3388ff';
-    ctx.beginPath();ctx.arc(X(v.group.position.x),Y(v.group.position.z),size*(big?.011:.013),0,7);ctx.fill();
-    ctx.strokeStyle='#fff';ctx.lineWidth=1.5;ctx.stroke();
+    dot(v.group.position.x,v.group.position.z,big?6:7,flash?'#ff3344':'#3388ff','#fff',1.5);
   }
-  // speler
-  const pp=player.group.position;
-  const heading=player.mode==='car'&&player.vehicle?player.vehicle.yaw:player.yaw;
-  ctx.save();
-  ctx.translate(X(pp.x),Y(pp.z));
-  ctx.rotate(-heading);
-  ctx.fillStyle=player.mode==='car'?'#ff71ce':'#ffffff';
-  ctx.strokeStyle='#1b1026';ctx.lineWidth=2;
-  const s=size*(big?.02:.016);
-  ctx.beginPath();
-  ctx.moveTo(0,s);ctx.lineTo(-s*.62,-s*.72);ctx.lineTo(s*.62,-s*.72);ctx.closePath();
-  ctx.fill();ctx.stroke();
-  ctx.restore();
-  if(!big)return;
-  // noord
-  ctx.fillStyle='rgba(255,255,255,.9)';
-  ctx.font=`900 ${size*.04}px Arial`;ctx.textAlign='center';
-  ctx.fillText('N ↑',size*.88,size*.07);
+}
+function drawPlayerArrow(ctx,x,y,heading,s){
+  ctx.save();ctx.translate(x,y);ctx.rotate(heading);
+  ctx.fillStyle=player.mode==='car'?'#ffd34d':'#ffffff';
+  ctx.strokeStyle='#14161a';ctx.lineWidth=2;
+  ctx.beginPath();ctx.moveTo(0,-s);ctx.lineTo(-s*.66,s*.72);ctx.lineTo(0,s*.36);ctx.lineTo(s*.66,s*.72);ctx.closePath();
+  ctx.fill();ctx.stroke();ctx.restore();
 }
 function drawMinimap(){
-  const c=$('minimap');if(!c)return;
-  const ctx=c.getContext('2d'),p=player.group.position;
-  const zoom=3.6*MAPV.span/680,k=392*zoom/MAPV.span;
-  ctx.save();ctx.translate(196-(p.x-MAPV.x0)*k,196-(p.z-MAPV.z0)*k);
-  drawMap(ctx,392*zoom,false,performance.now()/1000);
+  const c=$('minimap');if(!c||!RW.ready)return;
+  const ctx=c.getContext('2d'),p=player.group.position,W=c.width,R=W/2;
+  const t=performance.now()/1000;
+  const speed=player.vehicle?Math.abs(player.vehicle.speed):0;
+  const radiusM=150+clamp(speed*4,0,120);          // uitzoomen bij snelheid
+  const ppm=R/radiusM;
+  // kaart draait mee met de camera: kijkrichting = omhoog
+  const fx=-Math.sin(CAM.yaw),fz=-Math.cos(CAM.yaw);
+  const rot=-Math.PI/2-Math.atan2(fz,fx);
+  ctx.save();
+  ctx.clearRect(0,0,W,W);
+  ctx.translate(R,R);ctx.rotate(rot);ctx.scale(ppm,ppm);ctx.translate(-p.x,-p.z);
+  ctx.imageSmoothingEnabled=true;
+  mapBase(ctx);
+  mapOverlays(ctx,t,ppm,false,rot);
   ctx.restore();
+  // speler-pijl (heading relatief aan de kaartrotatie)
+  const heading=player.mode==='car'&&player.vehicle?player.vehicle.yaw:player.yaw;
+  const hx=Math.sin(heading),hz=Math.cos(heading);
+  drawPlayerArrow(ctx,R,R,Math.atan2(hx,-hz)+rot,15);
+  // doel buiten beeld: pijltje op de rand
   const target=mission.active&&missionTargetPos();
   if(target){
     const dx=target.x-p.x,dz=target.z-p.z,r=Math.hypot(dx,dz);
-    if(r*k>170){
-      ctx.fillStyle='#ffbc4c';ctx.strokeStyle='#201c16';ctx.lineWidth=4;
-      ctx.beginPath();ctx.arc(196+dx/r*170,196+dz/r*170,13,0,Math.PI*2);ctx.fill();ctx.stroke();
+    if(r*ppm>R-16){
+      const a=Math.atan2(dz,dx)+rot;
+      ctx.fillStyle='#e8a21c';ctx.strokeStyle='#14161a';ctx.lineWidth=3;
+      ctx.beginPath();ctx.arc(R+Math.cos(a)*(R-16),R+Math.sin(a)*(R-16),11,0,Math.PI*2);ctx.fill();ctx.stroke();
     }
   }
+  // noordpijl op de rand
+  const na=-Math.PI/2+rot;
+  ctx.save();ctx.translate(R+Math.cos(na)*(R-18),R+Math.sin(na)*(R-18));
+  ctx.fillStyle='rgba(20,22,26,.8)';ctx.beginPath();ctx.arc(0,0,12,0,7);ctx.fill();
+  ctx.fillStyle='#fff';ctx.font='900 15px Arial';ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillText('N',0,1);ctx.restore();
 }
 function drawBigMap(){
-  const c=$('bigMapCanvas');if(!c)return;
-  drawMap(c.getContext('2d'),860,true,performance.now()/1000);
+  const c=$('bigMapCanvas');if(!c||!RW.ready)return;
+  const ctx=c.getContext('2d'),W=c.width,H=c.height,A=RW.area;
+  const t=performance.now()/1000;
+  const p=player.group.position;
+  const ppm=Math.min(W/(A.x1-A.x0),H/(A.z1-A.z0))*(G.mapZoom||1.6);
+  const cx=clamp(p.x,A.x0+W/2/ppm,A.x1-W/2/ppm),cz=clamp(p.z,A.z0+H/2/ppm,A.z1-H/2/ppm);
+  ctx.save();ctx.clearRect(0,0,W,H);
+  ctx.translate(W/2,H/2);ctx.scale(ppm,ppm);ctx.translate(-cx,-cz);
+  mapBase(ctx);
+  mapOverlays(ctx,t,ppm,true,0);
+  ctx.restore();
+  const heading=player.mode==='car'&&player.vehicle?player.vehicle.yaw:player.yaw;
+  drawPlayerArrow(ctx,W/2+(p.x-cx)*ppm,H/2+(p.z-cz)*ppm,Math.atan2(Math.sin(heading),-Math.cos(heading)),14);
+  ctx.fillStyle='rgba(255,255,255,.9)';ctx.font='900 30px Arial';ctx.textAlign='center';ctx.fillText('N ↑',W-50,46);
+  ctx.font='600 14px Arial';ctx.textAlign='left';ctx.fillStyle='rgba(255,255,255,.75)';
+  ctx.fillText('Kaart: BGT (Kadaster) + NWB (Rijkswaterstaat), CC0 • scroll = zoom',14,H-14);
 }
 /* ================= OPSLAAN / LADEN / START ================= */
 const SAVE_KEY='maassluisViceSaveV1';
@@ -4203,7 +3094,7 @@ function resetGame(){
   $('wastedText').classList.remove('show');
   $('fade').classList.remove('on');
   G.timeMinutes=14*60+12;
-  teleportPlayer(start.x,start.z,Math.PI);
+  teleportPlayer(LOC.start.x,LOC.start.z,LOC.start.startYaw??LOC.start.yaw);
   resetFollow(CAM,player.yaw);
   startMission(0);
   saveGame();
@@ -4236,67 +3127,26 @@ $('newGameBtn').addEventListener('click',()=>{
   resetGame();
 });
 $('bigMapModal').addEventListener('click',e=>{if(e.target.id==='bigMapModal')toggleBigMap(false);});
+$('bigMapModal').addEventListener('wheel',e=>{G.mapZoom=clamp((G.mapZoom||1.6)*(e.deltaY>0?.85:1.18),1,8);drawBigMap();},{passive:true});
 document.addEventListener('visibilitychange',()=>{if(document.hidden&&G.started&&!G.dead)setPaused(true);});
 
 /* ================= WERELD OPBOUWEN ================= */
 const scenery=[];
 function initWorld(){
-  initRotterdam(rdCtx());
   buildGraph();
-  buildTerrain();
-  buildRoads();
-  buildBridges();
-  buildCityBlocks();finishTrim();
-  buildChurch();
-  buildSchouwburgplein();
-  buildStadhuis();
-  buildPoliceStation();
-  buildHospital();
-  buildStation();
-  buildHarbor();
-  buildShips();
-  buildSkyline();
-  buildGarageAndShops();
-  buildRotterdam(rdCtx());
-  for(let x=-144;x<145;x+=18)if(Math.abs(x%80)>12)plantTree(x,170,1.24);
-  plantStreetlights();
-  placeStreetSigns();
-  scatterProps();
-  buildClouds();
-  // Only cull fixed scenery. Moving vehicles, people and collectibles manage their own visibility.
-  for(const obj of scene.children){
-    if(!obj.isMesh||obj.isInstancedMesh||!obj.visible||obj===skyDome||obj.material?.transparent)continue;
-    obj.geometry.computeBoundingSphere();
-    const radius=obj.geometry.boundingSphere.radius;
-    if(radius<60)scenery.push({obj,radius});
-  }
+  resolveLocations();
+  resolveMissions();
+  // start: op de stoep bij de noordelijke aanlanding van de Erasmusbrug, kijkend naar de brug
+  {const st=LOC.start,br=snapNode(51.9086,4.4857,'Erasmusbrug');st.startYaw=Math.atan2(br.x-st.x,br.z-st.z);}
   createPlayer();
   createMissionMarker();
   scatterPickups();
-  initialPeds(36);
-  addShoppers(spawnPed);
-  for(const [x,z,dir] of [[10.4,39,-1],[12.6,22,1],[9.9,17,1],[-9.6,48,-1]]){
-    const p=spawnPed(x,z);
-    p.nodeKey=nodeKey(0,dir<0?80:0);p.targetKey=nodeKey(0,dir<0?0:80);
-    p.side=Math.sign(x)*dir;
-  }
-  spawnParkedCars();
+  initialPeds(40);
+  maintainParked(0,true);
   for(let i=0;i<trafficTarget;i++)spawnTrafficCar(true);
-  // Diffuse materialen krijgen max. een tikje IBL; metalen/glas houden hun reflectie.
-  scene.traverse(o=>{
-    const m=o.material;
-    if(o.isMesh&&m&&'envMapIntensity' in m&&!(m.metalness>.4))m.envMapIntensity=Math.min(m.envMapIntensity,.38);
-  });
   updateDayCycle(0);
 }
 
-function rdCtx(){
-  return {scene,addCollider,canvasTex,textPlane,plantTree,groundHeight,windowMats,facadeMats,
-    grassMat,pavementMat,asphaltMat,
-    playerPos:()=>player.mode==='foot'&&player.group?player.group.position:null,
-    onHit:sp=>{if(G.started&&G.elapsed-player.lastHurt>1){damagePlayer(Math.min(40,sp*3));showSubtitle('Ding ding! Kijk uit voor de tram!',1600,'TRAMBESTUURDER');}}};
-}
-let _rdCtx=null;
 /* ================= HOOFDLOOP ================= */
 let lastNow=performance.now();
 let mapDrawT=0; // kaart op ~8 fps tekenen i.p.v. elke frame (canvas2d + shadowBlur is traag)
@@ -4333,7 +3183,7 @@ function simulate(nowMs,step,render=true){
       maintainTraffic(dt);
     }
     updatePeds(dt);
-    updateRotterdam(dt,_rdCtx||(_rdCtx=rdCtx()));
+    maintainParked(dt);
     if(player.ch)updatePerson(player.ch,dt,camera.position);
     for(const ped of peds)if(ped.group.visible)updatePerson(ped.ch,dt,camera.position);
     updateProps(dt);
@@ -4350,14 +3200,27 @@ function simulate(nowMs,step,render=true){
     if(mapDrawT<=0){mapDrawT=G.mapOpen?.15:.12;if(G.mapOpen)drawBigMap();else drawMinimap();}
   }
   if(render){
-    for(const {obj,radius} of scenery)obj.visible=obj.position.distanceToSquared(camera.position)<(scene.fog.far+radius)**2;
     for(const v of vehicles)v.group.visible=v.group.position.distanceToSquared(camera.position)<(scene.fog.far+10)**2;
     for(const ped of peds)ped.group.visible=ped.group.position.distanceToSquared(camera.position)<(scene.fog.far+3)**2;
-    showAwnings(camera.position,player.group.position);
+    updateRealWorld(camera,dt,t,nightFactor);
     renderer.render(scene,camera);
   }
 }
 
+// testhaken (Playwright visuele check)
+window.__debugView=v=>{
+  if(v.time!==undefined)G.timeMinutes=v.time*60;
+  if(v.cam){G.debugCam={cam:v.cam,look:v.look,fov:v.fov};}else G.debugCam=null;
+  if(v.loc){const L=LOC[v.loc];teleportPlayer(L.x,L.z,v.yaw??L.yaw);resetFollow(CAM,player.yaw);}
+  if(v.player){teleportPlayer(v.player[0],v.player[1],v.player[2]||0);resetFollow(CAM,player.yaw);}
+  if(v.camYaw!==undefined){CAM.yaw=v.camYaw;CAM.pitch=v.camPitch??CAM.pitch;CAM.autoT=5;}
+  if(v.car){const pp=player.group.position;const n=nearestNode(pp.x,pp.z),nb=nodes.get(n.neighbors[0]);
+    const hv={x:nb.x-n.x,z:nb.z-n.z},p=laneOffsetPoint(n,hv);
+    const car=spawnVehicle(v.car,p.x,p.z,Math.atan2(hv.x,hv.z),'parked',0x2b3a4a,false,n.y);enterVehicle(car);resetFollow(CAM,car.yaw);}
+  if(v.drive)G.debugDrive=v.drive;
+};
+window.__stats=()=>({calls:renderer.info.render.calls,tris:renderer.info.render.triangles,geos:renderer.info.memory.geometries,texs:renderer.info.memory.textures,
+  rw:RW.stats,vehicles:vehicles.length,peds:peds.length,player:player.group.position.toArray().map(v=>+v.toFixed(1))});
 window.advanceTime=ms=>{
   const n=Math.max(1,Math.ceil(ms/50));
   for(let i=0;i<n;i++)simulate(performance.now(),ms/n/1000,i===n-1);
@@ -4372,23 +3235,26 @@ window.render_game_to_text=()=>JSON.stringify({
 async function boot(){
   const btns=['startBtn','continueBtn','howBtn'].map($).filter(Boolean);
   const sub=document.querySelector('.t-sub');
+  const say=txt=>{if(sub){sub.style.display='block';sub.textContent=txt;}};
   for(const b of btns)b.disabled=true;
-  if(sub){sub.style.display='block';sub.textContent='Mensen laden… 0%';}
   try{
-    await loadPeople(f=>{if(sub)sub.textContent=`Mensen laden… ${Math.round(f*100)}%`;});
-  }catch(err){
-    console.warn('Realistische personages niet geladen, procedurele figuren worden gebruikt.',err);
-  }
-  if(sub){sub.style.display='';sub.textContent='';}
-  for(const b of btns)b.disabled=false;
-  loadSaveData();
-  try{
+    // 1) echte stad: hoogtes, wegen, gebouwen (3D Rotterdam), bruggen
+    const focus={x:-150,z:-230};
+    await loadRealWorld({scene,renderer,focus},(f,label)=>say(`Rotterdam laden… ${Math.round(f*100)}%  (${label})`));
+    // 2) mensen
+    say('Mensen laden…');
+    try{await loadPeople(f=>say(`Mensen laden… ${Math.round(f*100)}%`));}
+    catch(err){console.warn('Realistische personages niet geladen, procedurele figuren worden gebruikt.',err);}
+    loadSaveData();
     initWorld();
+    // 3) straten rond de start en het titelbeeld
+    say('Straten rond de Erasmusbrug laden…');
+    await preloadAround(LOC.start.x,LOC.start.z,260);
+    if(sub){sub.style.display='';sub.textContent='';}
+    for(const b of btns)b.disabled=false;
   }catch(err){
     console.error('Fout bij opbouwen van Rotterdam:',err);
-    const sub=document.querySelector('.t-sub');
-    if(sub)sub.style.display="block";
-    if(sub)sub.textContent='⚠ Er ging iets mis bij het laden — zie console (F12)';
+    say('⚠ Er ging iets mis bij het laden — zie console (F12)');
   }
   $('radioHud').textContent=AudioSys.stations[AudioSys.radio].name;
   if(new URLSearchParams(location.search).has('autostart'))setTimeout(()=>{if(!G.started)startGame(!!loadedSave);},300);

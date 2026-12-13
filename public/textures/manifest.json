@@ -1,0 +1,94 @@
+{
+ "materials": {
+  "asphalt": {
+   "size": 4,
+   "normal": true,
+   "source": "Asphalt 02 — Poly Haven (Rob Tuytel), CC0, https://polyhaven.com/a/asphalt_02"
+  },
+  "asphalt_clean": {
+   "size": 5,
+   "normal": true,
+   "source": "Clean Asphalt — Poly Haven (Dimitrios Savva), CC0, https://polyhaven.com/a/clean_asphalt"
+  },
+  "klinker": {
+   "size": 2.4,
+   "normal": true,
+   "source": "Herringbone Pavement — Poly Haven (Charlotte Baglioni), CC0, https://polyhaven.com/a/herringbone_pavement"
+  },
+  "tiles": {
+   "size": 2.4,
+   "normal": true,
+   "source": "Square Concrete Pavers — Poly Haven (Amal Kumar), CC0, https://polyhaven.com/a/square_concrete_pavers"
+  },
+  "paving": {
+   "size": 2,
+   "normal": true,
+   "source": "Concrete Pavers — Poly Haven (Amal Kumar), CC0, https://polyhaven.com/a/concrete_pavers"
+  },
+  "plaza": {
+   "size": 3,
+   "normal": true,
+   "source": "Rectangular Paving — Poly Haven (Dimitrios Savva), CC0, https://polyhaven.com/a/rectangular_paving"
+  },
+  "grass": {
+   "size": 3,
+   "normal": true,
+   "source": "Grass004 — ambientCG (Lennart Demes), CC0, https://ambientcg.com/a/Grass004"
+  },
+  "soil": {
+   "size": 3,
+   "normal": true,
+   "source": "Brown Mud Leaves 01 — Poly Haven (Rob Tuytel), CC0, https://polyhaven.com/a/brown_mud_leaves_01"
+  },
+  "gravel": {
+   "size": 2,
+   "normal": true,
+   "source": "Gravel Stones — Poly Haven (Amal Kumar), CC0, https://polyhaven.com/a/gravel_stones"
+  },
+  "concrete": {
+   "size": 3,
+   "normal": true,
+   "source": "Brushed Concrete  — Poly Haven (Dario Barresi, Dimitrios Savva), CC0, https://polyhaven.com/a/brushed_concrete"
+  },
+  "sand": {
+   "size": 3,
+   "normal": true,
+   "source": "Park Sand — Poly Haven (Amal Kumar), CC0, https://polyhaven.com/a/park_sand"
+  },
+  "granite": {
+   "size": 1.5,
+   "normal": true,
+   "source": "Granite Tile — Poly Haven (Charlotte Baglioni), CC0, https://polyhaven.com/a/granite_tile"
+  },
+  "roof_tiles": {
+   "size": 3,
+   "normal": true,
+   "source": "Roof Tiles — Poly Haven (Stephan Seeliger), CC0, https://polyhaven.com/a/roof_tiles"
+  },
+  "roof_flat": {
+   "size": 4,
+   "normal": true,
+   "source": "Tarred Gravel — Poly Haven (Dimitrios Savva), CC0, https://polyhaven.com/a/tarred_gravel"
+  },
+  "brick": {
+   "size": 2.5,
+   "normal": true,
+   "source": "Brick Wall 02 — Poly Haven (Dimitrios Savva), CC0, https://polyhaven.com/a/brick_wall_02"
+  },
+  "metal": {
+   "size": 1,
+   "normal": true,
+   "source": "Metal032 — ambientCG (Lennart Demes), CC0, https://ambientcg.com/a/Metal032"
+  },
+  "bark": {
+   "size": 1.5,
+   "normal": true,
+   "source": "Bark Brown 02 — Poly Haven (Rob Tuytel), CC0, https://polyhaven.com/a/bark_brown_02"
+  }
+ },
+ "hdri": {
+  "env": "sky_1k.hdr",
+  "background": "sky_4k.jpg",
+  "source": "Kloofendal 48d Partly Cloudy (Pure Sky) — Poly Haven (Greg Zaal, Jarod Guest), CC0, https://polyhaven.com/a/kloofendal_48d_partly_cloudy_puresky"
+ }
+}

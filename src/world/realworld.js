@@ -1,0 +1,587 @@
+// Echte Rotterdamse wereld uit public/world (gegenereerd door tools/worldgen):
+//  - gebouwen en bruggen: 3D Rotterdam (getextureerde LOD2-modellen, per 250 m-chunk, scherpe atlas dichtbij)
+//  - grond: 3D BGT (rijbaan, klinkers, stoep met stoepranden, fietspad, gras, water) met PBR-materialen
+//  - hoogte/water/dek/daken: rasters van 2 m; botsing: BGT-pandcontouren
+//  - straatmeubilair en bomen op de echte BGT-posities (PDOK), parkeervakken uit de BGT
+import * as THREE from 'three';
+import {GLTFLoader} from 'three/examples/jsm/loaders/GLTFLoader.js';
+import {MeshoptDecoder} from 'three/examples/jsm/libs/meshopt_decoder.module.js';
+import {RGBELoader} from 'three/examples/jsm/loaders/RGBELoader.js';
+import {mergeGeometries} from 'three/examples/jsm/utils/BufferGeometryUtils.js';
+import {buildProps, updatePropsNight} from './streetprops.js';
+
+const BASE = (import.meta.env && import.meta.env.BASE_URL) || '/';
+const WURL = BASE + 'world/', TURL = BASE + 'textures/', MURL = BASE + 'models/props/';
+export const SURF = {ASPHALT: 0, KLINKER: 1, TILES: 2, BIKE: 3, GRASS: 4, PLANT: 5, PAVING: 6, RAIL: 7, WATER: 8, WALL: 9, SAND: 10, BUILDING: 11, CURB: 13};
+
+export const RW = {
+  ready: false, area: null, waterLevel: 0, roads: null, parking: [], props: null, labels: [], mapImage: null,
+  chunks: new Map(), stats: {buildings: 0, ground: 0, hiTex: 0},
+};
+let T = null, ground, deck, water, roof, surf;
+let segs, segGrid, segGW, segGH, segStamp, stampId = 1;
+const SEG_CELL = 12;
+let scene = null, renderer = null, aniso = 4;
+const gltf = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder);
+const texLoader = new THREE.TextureLoader();
+
+/* ---------------- rasters ---------------- */
+async function loadRaster(url) {
+  const blob = await (await fetch(url)).blob();
+  const bmp = await createImageBitmap(blob, {colorSpaceConversion: 'none', premultiplyAlpha: 'none'});
+  const c = document.createElement('canvas'); c.width = bmp.width; c.height = bmp.height;
+  const x = c.getContext('2d', {willReadFrequently: true});
+  x.drawImage(bmp, 0, 0);
+  return {w: bmp.width, h: bmp.height, data: x.getImageData(0, 0, bmp.width, bmp.height).data};
+}
+function decodeHeights(r, hasMaskInB, out, mask) {
+  const n = r.w * r.h, d = r.data;
+  for (let i = 0; i < n; i++) {
+    const v = (d[i * 4] * 256 + d[i * 4 + 1]) / 100 - 50;
+    if (mask) mask[i] = d[i * 4 + 2] > 127 ? 1 : 0;
+    out[i] = hasMaskInB && d[i * 4 + 2] < 128 ? NaN : v;
+  }
+}
+const cellI = x => Math.floor((x - T.x0) / T.cell), cellJ = z => Math.floor((z - T.z0) / T.cell);
+function inGrid(i, j) { return i >= 0 && j >= 0 && i < T.width && j < T.height; }
+function gAt(i, j) { i = Math.max(0, Math.min(T.width - 1, i)); j = Math.max(0, Math.min(T.height - 1, j)); return ground[j * T.width + i]; }
+RW.groundAt = (x, z) => {
+  if (!T) return 0;
+  const fx = (x - T.x0) / T.cell - .5, fz = (z - T.z0) / T.cell - .5;
+  const i = Math.floor(fx), j = Math.floor(fz), tx = fx - i, tz = fz - j;
+  const a = gAt(i, j), b = gAt(i + 1, j), c = gAt(i, j + 1), d = gAt(i + 1, j + 1);
+  return (a * (1 - tx) + b * tx) * (1 - tz) + (c * (1 - tx) + d * tx) * tz;
+};
+RW.deckAt = (x, z) => {
+  if (!T) return NaN;
+  const i = cellI(x), j = cellJ(z);
+  if (!inGrid(i, j)) return NaN;
+  const v = deck[j * T.width + i];
+  if (!isNaN(v)) {
+    // zacht interpoleren met buren die ook dek hebben
+    const fx = (x - T.x0) / T.cell - .5, fz = (z - T.z0) / T.cell - .5;
+    const i0 = Math.floor(fx), j0 = Math.floor(fz), tx = fx - i0, tz = fz - j0;
+    let s = 0, w = 0;
+    for (const [di, dj, ww] of [[0, 0, (1 - tx) * (1 - tz)], [1, 0, tx * (1 - tz)], [0, 1, (1 - tx) * tz], [1, 1, tx * tz]]) {
+      const ii = i0 + di, jj = j0 + dj;
+      if (!inGrid(ii, jj)) continue;
+      const dv = deck[jj * T.width + ii];
+      if (!isNaN(dv)) { s += dv * ww; w += ww; }
+    }
+    return w > 0 ? s / w : v;
+  }
+  // één cel uitbreiden (randen van het dek)
+  let best = NaN;
+  for (const [di, dj] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+    if (!inGrid(i + di, j + dj)) continue;
+    const dv = deck[(j + dj) * T.width + i + di];
+    if (!isNaN(dv) && !(best >= dv)) best = dv;
+  }
+  return best;
+};
+// Hoogte van het oppervlak waar iets op y staat (brugdek of maaiveld)
+RW.height = (x, z, y) => {
+  const g = RW.groundAt(x, z);
+  if (y !== undefined) {
+    const d = RW.deckAt(x, z);
+    if (d > g + .25 && y > d - 1.7) return d;
+  }
+  return g;
+};
+RW.onDeck = (x, z, y) => { const d = RW.deckAt(x, z); return d > RW.groundAt(x, z) + .25 && y > d - 1.7; };
+RW.water = (x, z, y) => {
+  if (!T) return false;
+  const i = cellI(x), j = cellJ(z);
+  if (!inGrid(i, j)) return true;
+  if (!water[j * T.width + i]) return false;
+  if (y !== undefined && RW.onDeck(x, z, y)) return false;
+  return true;
+};
+RW.surf = (x, z) => {
+  const i = cellI(x), j = cellJ(z);
+  return inGrid(i, j) ? surf[j * T.width + i] : 255;
+};
+RW.roofAt = (x, z) => {
+  const i = cellI(x), j = cellJ(z);
+  return inGrid(i, j) ? roof[j * T.width + i] : NaN;
+};
+// massief gebouw op deze plek (BGT-pand met dak ruim boven maaiveld)
+RW.solidAt = (x, z) => {
+  const i = cellI(x), j = cellJ(z);
+  if (!inGrid(i, j)) return true;
+  const k = j * T.width + i;
+  return surf[k] === SURF.BUILDING && roof[k] > ground[k] + 2.5;
+};
+RW.inBounds = (x, z, pad = 0) => T && x > T.x0 + pad && z > T.z0 + pad && x < T.x0 + T.width * T.cell - pad && z < T.z0 + T.height * T.cell - pad;
+
+/* ---------------- botsing met pandcontouren ---------------- */
+function buildSegGrid(buf) {
+  const a = new Int16Array(buf);
+  segs = new Float32Array(a.length);
+  for (let i = 0; i < a.length; i++) segs[i] = a[i] / 10;
+  segGW = Math.ceil(T.width * T.cell / SEG_CELL); segGH = Math.ceil(T.height * T.cell / SEG_CELL);
+  const lists = Array.from({length: segGW * segGH}, () => []);
+  const n = segs.length / 4;
+  for (let s = 0; s < n; s++) {
+    const x1 = segs[s * 4], z1 = segs[s * 4 + 1], x2 = segs[s * 4 + 2], z2 = segs[s * 4 + 3];
+    const i0 = Math.floor((Math.min(x1, x2) - T.x0) / SEG_CELL), i1 = Math.floor((Math.max(x1, x2) - T.x0) / SEG_CELL);
+    const j0 = Math.floor((Math.min(z1, z2) - T.z0) / SEG_CELL), j1 = Math.floor((Math.max(z1, z2) - T.z0) / SEG_CELL);
+    for (let j = Math.max(0, j0); j <= Math.min(segGH - 1, j1); j++) for (let i = Math.max(0, i0); i <= Math.min(segGW - 1, i1); i++) lists[j * segGW + i].push(s);
+  }
+  segGrid = lists.map(l => Int32Array.from(l));
+  segStamp = new Uint32Array(n);
+}
+// Duwt een cirkel uit pandcontouren; geeft true bij contact.
+RW.collideCircle = (pos, r) => {
+  if (!segGrid) return false;
+  let hit = false;
+  for (let iter = 0; iter < 2; iter++) {
+    stampId++;
+    const i0 = Math.floor((pos.x - r - T.x0) / SEG_CELL), i1 = Math.floor((pos.x + r - T.x0) / SEG_CELL);
+    const j0 = Math.floor((pos.z - r - T.z0) / SEG_CELL), j1 = Math.floor((pos.z + r - T.z0) / SEG_CELL);
+    let moved = false;
+    for (let j = Math.max(0, j0); j <= Math.min(segGH - 1, j1); j++) for (let i = Math.max(0, i0); i <= Math.min(segGW - 1, i1); i++) {
+      const list = segGrid[j * segGW + i];
+      for (let k = 0; k < list.length; k++) {
+        const s = list[k];
+        if (segStamp[s] === stampId) continue;
+        segStamp[s] = stampId;
+        const ax = segs[s * 4], az = segs[s * 4 + 1], bx = segs[s * 4 + 2], bz = segs[s * 4 + 3];
+        const dx = bx - ax, dz = bz - az, L = dx * dx + dz * dz;
+        let t = L > 0 ? ((pos.x - ax) * dx + (pos.z - az) * dz) / L : 0;
+        t = t < 0 ? 0 : t > 1 ? 1 : t;
+        const cx = ax + dx * t, cz = az + dz * t;
+        const ex = pos.x - cx, ez = pos.z - cz, d2 = ex * ex + ez * ez;
+        if (d2 < r * r) {
+          const d = Math.sqrt(d2);
+          if (d > 1e-5) { pos.x += ex / d * (r - d); pos.z += ez / d * (r - d); }
+          else { const l = Math.sqrt(L) || 1; pos.x += -dz / l * r; pos.z += dx / l * r; }
+          hit = moved = true;
+        }
+      }
+    }
+    if (!moved) break;
+  }
+  return hit;
+};
+// camera-/zichtlijn: afstand tot het eerste gebouw langs een straal (gebruikt het dakraster)
+RW.clipRay = (o, dir, maxDist, pad = .35) => {
+  for (let t = .4; t < maxDist; t += .35) {
+    const x = o.x + dir.x * t, y = o.y + dir.y * t, z = o.z + dir.z * t;
+    if (RW.solidAt(x, z) && y < RW.roofAt(x, z) + .4) return Math.max(.3, t - pad);
+  }
+  return maxDist;
+};
+RW.lineOfSight = (a, b) => {
+  const dx = b.x - a.x, dy = b.y - a.y, dz = b.z - a.z, L = Math.hypot(dx, dz);
+  for (let t = 2; t < L - 1; t += 1.5) {
+    const k = t / L, x = a.x + dx * k, z = a.z + dz * k, y = a.y + dy * k;
+    if (RW.solidAt(x, z) && y < RW.roofAt(x, z)) return false;
+  }
+  return true;
+};
+// eerste stoepcel naast een punt (richting rx,rz): afstand in meters of null
+RW.sidewalkOffset = (x, z, rx, rz, min = 1.5, max = 16) => {
+  for (let d = min; d <= max; d += .5) {
+    const s = RW.surf(x + rx * d, z + rz * d);
+    if (s === SURF.TILES || s === SURF.PAVING) return d + .9;
+    if (s === SURF.BUILDING || s === SURF.WATER) return null;
+  }
+  return null;
+};
+
+/* ---------------- materialen ---------------- */
+const matCache = {};
+function pbr(id, opts = {}) {
+  const key = id + JSON.stringify(opts);
+  if (matCache[key]) return matCache[key];
+  const info = RW.texManifest?.materials?.[id];
+  const load = (suffix, srgb) => {
+    const t = texLoader.load(`${TURL}${id}_${suffix}.webp`);
+    t.wrapS = t.wrapT = THREE.RepeatWrapping;
+    t.anisotropy = aniso;
+    if (srgb) t.colorSpace = THREE.SRGBColorSpace;
+    return t;
+  };
+  const m = new THREE.MeshStandardMaterial({color: opts.color ?? 0xffffff, roughness: 1, metalness: opts.metal ? 1 : 0, envMapIntensity: opts.env ?? .55});
+  if (info) {
+    m.map = load('diff', true);
+    m.aoMap = m.roughnessMap = m.metalnessMap = load('arm', false);
+    if (!opts.metal) m.metalnessMap = null;
+    if (info.normal) { m.normalMap = load('nor', false); m.normalScale = new THREE.Vector2(opts.normal ?? 1, opts.normal ?? 1); }
+    m.aoMapIntensity = .8;
+  }
+  m.userData.tileSize = opts.size ?? info?.size ?? 2;
+  if (opts.polygonOffset) { m.polygonOffset = true; m.polygonOffsetFactor = opts.polygonOffset; m.polygonOffsetUnits = opts.polygonOffset; }
+  matCache[key] = m;
+  return m;
+}
+RW.pbr = pbr;
+let waterMat = null, waterNormals = [];
+function makeWaterNormal(seed) {
+  // naadloos golfpatroon (som van sinussen met gehele frequenties) als normalmap
+  const S = 256, c = document.createElement('canvas'); c.width = c.height = S;
+  const x = c.getContext('2d'), img = x.createImageData(S, S);
+  const waves = [];
+  let r = seed;
+  const rnd = () => (r = (r * 16807) % 2147483647) / 2147483647;
+  for (let k = 0; k < 22; k++) waves.push({fx: Math.round((rnd() - .5) * 14), fz: Math.round((rnd() - .5) * 14), a: .3 + rnd(), p: rnd() * 6.28});
+  const h = new Float32Array(S * S);
+  for (let j = 0; j < S; j++) for (let i = 0; i < S; i++) {
+    let v = 0;
+    for (const w of waves) v += w.a * Math.sin(((i * w.fx + j * w.fz) / S) * 6.2832 + w.p) / (1 + Math.hypot(w.fx, w.fz) * .25);
+    h[j * S + i] = v;
+  }
+  for (let j = 0; j < S; j++) for (let i = 0; i < S; i++) {
+    const dx = h[j * S + (i + 1) % S] - h[j * S + (i + S - 1) % S], dz = h[((j + 1) % S) * S + i] - h[((j + S - 1) % S) * S + i];
+    const nx = -dx * 2.2, nz = -dz * 2.2, l = Math.hypot(nx, nz, 1);
+    const k = (j * S + i) * 4;
+    img.data[k] = (nx / l * .5 + .5) * 255; img.data[k + 1] = (nz / l * .5 + .5) * 255; img.data[k + 2] = (1 / l * .5 + .5) * 255; img.data[k + 3] = 255;
+  }
+  x.putImageData(img, 0, 0);
+  const t = new THREE.CanvasTexture(c);
+  t.wrapS = t.wrapT = THREE.RepeatWrapping;
+  return t;
+}
+function makeWaterMaterial() {
+  const n1 = makeWaterNormal(7), n2 = makeWaterNormal(91);
+  n1.repeat.set(1 / 18, 1 / 18); n2.repeat.set(1 / 7, 1 / 7);
+  waterNormals = [n1, n2];
+  const m = new THREE.MeshPhysicalMaterial({color: 0x2c3a3a, roughness: .08, metalness: 0, normalMap: n1, normalScale: new THREE.Vector2(.55, .55),
+    envMapIntensity: 1.0, clearcoat: .6, clearcoatRoughness: .12, clearcoatNormalMap: n2, clearcoatNormalScale: new THREE.Vector2(.35, .35), reflectivity: .6});
+  m.userData.water = true;
+  return m;
+}
+function surfaceMaterial(cls) {
+  switch (cls) {
+    case SURF.ASPHALT: return pbr('asphalt_clean', {color: 0xb8b8b8, size: 5, normal: .8});
+    case SURF.KLINKER: return pbr('klinker', {color: 0xd6cfc8, size: 2.4});
+    case SURF.TILES: return pbr('tiles', {color: 0xd8d6d2, size: 2.4});
+    case SURF.BIKE: return pbr('asphalt_clean', {color: 0xb55a4c, size: 5, normal: .8});
+    case SURF.GRASS: return pbr('grass', {color: 0xd8e0c8, size: 3});
+    case SURF.PLANT: return pbr('soil', {color: 0xc8c0b0, size: 3});
+    case SURF.PAVING: return pbr('paving', {color: 0xd8d4cc, size: 2});
+    case SURF.RAIL: return pbr('gravel', {color: 0xbcb4a8, size: 2});
+    case SURF.WALL: return pbr('concrete', {color: 0xc8c4bc, size: 3});
+    case SURF.SAND: return pbr('sand', {size: 3});
+    case SURF.CURB: return pbr('concrete', {color: 0xe6e2da, size: 1.2});
+    case SURF.WATER: return waterMat;
+    default: return pbr('paving', {size: 2});
+  }
+}
+// wereld-UV: horizontaal (x,z)/tegel; verticaal langs de wand en y
+function worldUV(geo, size) {
+  const p = geo.attributes.position, n = geo.attributes.normal;
+  const uv = new Float32Array(p.count * 2);
+  for (let i = 0; i < p.count; i++) {
+    const ny = n ? Math.abs(n.getY(i)) : 1;
+    if (ny > .6) { uv[i * 2] = p.getX(i) / size; uv[i * 2 + 1] = p.getZ(i) / size; }
+    else {
+      const nx = n.getX(i), nz = n.getZ(i), l = Math.hypot(nx, nz) || 1;
+      uv[i * 2] = (p.getX(i) * -nz / l + p.getZ(i) * nx / l) / size; uv[i * 2 + 1] = p.getY(i) / size;
+    }
+  }
+  geo.setAttribute('uv', new THREE.BufferAttribute(uv, 2));
+  geo.setAttribute('uv2', geo.attributes.uv);
+}
+
+/* ---------------- laden ---------------- */
+const getJSON = async u => (await fetch(u)).json();
+export async function loadRealWorld(ctx, onProgress = () => {}) {
+  scene = ctx.scene; renderer = ctx.renderer;
+  aniso = Math.min(8, renderer.capabilities.getMaxAnisotropy());
+  const step = (f, label) => onProgress(f, label);
+  step(0, 'kaartgegevens');
+  T = await getJSON(WURL + 'terrain.json');
+  RW.waterLevel = T.waterLevel;
+  RW.area = {x0: T.x0, z0: T.z0, x1: T.x0 + T.width * T.cell, z1: T.z0 + T.height * T.cell};
+  const [h, d, s, r, colBuf, roads, props, parking, bIndex, brIndex, gIndex, texManifest] = await Promise.all([
+    loadRaster(WURL + 'heights.png'), loadRaster(WURL + 'deck.png'), loadRaster(WURL + 'surface.png'), loadRaster(WURL + 'roofs.png'),
+    fetch(WURL + 'colliders.bin').then(r => r.arrayBuffer()), getJSON(WURL + 'roads.json'), getJSON(WURL + 'props.json'), getJSON(WURL + 'parking.json'),
+    getJSON(WURL + 'buildings/index.json'), getJSON(WURL + 'bridges/index.json'), getJSON(WURL + 'ground/index.json'), getJSON(TURL + 'manifest.json'),
+  ]);
+  const n = T.width * T.height;
+  ground = new Float32Array(n); deck = new Float32Array(n); water = new Uint8Array(n); roof = new Float32Array(n); surf = new Uint8Array(n);
+  decodeHeights(h, false, ground, water);
+  decodeHeights(d, true, deck, null);
+  decodeHeights(r, true, roof, null);
+  for (let i = 0; i < n; i++) surf[i] = s.data[i * 4];
+  buildSegGrid(colBuf);
+  RW.roads = roads.nodes; RW.props = props; RW.labels = props.labels || []; RW.parking = parking; RW.texManifest = texManifest;
+  RW.mapImage = await new Promise(res => { const im = new Image(); im.onload = () => res(im); im.onerror = () => res(null); im.src = WURL + 'map.webp'; });
+  step(.08, 'hemel');
+  await loadSky(ctx);
+  waterMat = makeWaterMaterial();
+  // chunk-administratie
+  const CS = gIndex.chunkSize;
+  RW.chunkSize = CS;
+  const chunk = (cx, cz) => {
+    const key = `${cx}_${cz}`;
+    if (!RW.chunks.has(key)) RW.chunks.set(key, {key, cx, cz, x: T.x0 + (cx + .5) * CS, z: T.z0 + (cz + .5) * CS, ground: null, gState: 0, far: null, bld: [], hiState: 0});
+    return RW.chunks.get(key);
+  };
+  const nx = Math.ceil(T.width * T.cell / CS), nz = Math.ceil(T.height * T.cell / CS);
+  for (let cx = 0; cx < nx; cx++) for (let cz = 0; cz < nz; cz++) chunk(cx, cz);
+  for (const c of gIndex.chunks) if (RW.chunks.has(c.key)) RW.chunks.get(c.key).groundFile = c.key + '.glb';
+  buildFarTerrain(nx, nz);
+  // modellen voor straatmeubilair
+  step(.12, 'straatmeubilair');
+  RW.models = {};
+  await Promise.all(['utility_box', 'trash_can', 'shrub', 'bench'].map(async id => {
+    try { RW.models[id] = extractModel(await gltf.loadAsync(MURL + id + '.glb')); } catch (e) { console.warn('model', id, e); }
+  }));
+  // bruggen en gebouwen: alles laden (lage textuur) zodat de skyline altijd zichtbaar is
+  const jobs = [...brIndex.chunks.map(c => ({kind: 'bridges', c})), ...bIndex.chunks.map(c => ({kind: 'buildings', c}))];
+  const start = ctx.focus || {x: 0, z: 0};
+  jobs.sort((a, b) => Math.hypot(a.c.min[0] + a.c.max[0] - 2 * start.x, a.c.min[2] + a.c.max[2] - 2 * start.z) - Math.hypot(b.c.min[0] + b.c.max[0] - 2 * start.x, b.c.min[2] + b.c.max[2] - 2 * start.z));
+  let done = 0;
+  const worker = async () => {
+    while (jobs.length) {
+      const j = jobs.shift();
+      try { await loadBuildingChunk(j.kind, j.c, chunk(j.c.cx, j.c.cz)); } catch (e) { console.warn('chunk', j.kind, j.c.key, e); }
+      done++;
+      step(.15 + .75 * done / (done + jobs.length), 'gebouwen ' + done);
+    }
+  };
+  await Promise.all([worker(), worker(), worker(), worker()]);
+  RW.ready = true;
+  step(1, 'klaar');
+}
+
+async function loadSky(ctx) {
+  const m = RW.texManifest.hdri;
+  try {
+    const hdr = await new RGBELoader().loadAsync(TURL + m.env);
+    hdr.mapping = THREE.EquirectangularReflectionMapping;
+    const pm = new THREE.PMREMGenerator(renderer);
+    RW.envMap = pm.fromEquirectangular(hdr).texture;
+    hdr.dispose(); pm.dispose();
+  } catch (e) { console.warn('HDRI', e); }
+  RW.skyTexture = await texLoader.loadAsync(TURL + m.background);
+  RW.skyTexture.colorSpace = THREE.SRGBColorSpace;
+  RW.skyTexture.mapping = THREE.EquirectangularReflectionMapping;
+}
+
+function extractModel(g) {
+  const geos = [], mats = [];
+  g.scene.updateMatrixWorld(true);
+  g.scene.traverse(o => {
+    if (!o.isMesh) return;
+    const geo = o.geometry.clone().applyMatrix4(o.matrixWorld);
+    for (const k of Object.keys(geo.attributes)) if (!['position', 'normal', 'uv'].includes(k)) geo.deleteAttribute(k);
+    geos.push(geo); mats.push(o.material);
+  });
+  // alles naar één geometrie met groepen; materialen houden
+  const merged = mergeGeometries(geos.map(gg => gg.index ? gg.toNonIndexed() : gg), true);
+  merged.computeBoundingBox();
+  const bb = merged.boundingBox;
+  merged.translate(-(bb.min.x + bb.max.x) / 2, -bb.min.y, -(bb.min.z + bb.max.z) / 2);
+  for (const m of mats) { m.envMapIntensity = .6; }
+  return {geometry: merged, materials: mats.length === 1 ? mats[0] : mats, height: bb.max.y - bb.min.y};
+}
+
+// gekwantiseerde (meshopt/quantize) geometrie → float32 wereldcoördinaten
+const _v = new THREE.Vector3(), _nm = new THREE.Matrix3();
+function bakeWorld(geo, matrix) {
+  const p = geo.attributes.position, pos = new Float32Array(p.count * 3);
+  for (let i = 0; i < p.count; i++) { _v.fromBufferAttribute(p, i).applyMatrix4(matrix); pos[i * 3] = _v.x; pos[i * 3 + 1] = _v.y; pos[i * 3 + 2] = _v.z; }
+  geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+  const n = geo.attributes.normal;
+  if (n) {
+    _nm.getNormalMatrix(matrix);
+    const nor = new Float32Array(n.count * 3);
+    for (let i = 0; i < n.count; i++) { _v.fromBufferAttribute(n, i).applyMatrix3(_nm).normalize(); nor[i * 3] = _v.x; nor[i * 3 + 1] = _v.y; nor[i * 3 + 2] = _v.z; }
+    geo.setAttribute('normal', new THREE.BufferAttribute(nor, 3));
+  }
+  geo.computeBoundingBox(); geo.computeBoundingSphere();
+  return geo;
+}
+// fotogrammetrie-gevels hebben belichting ingebakken: een deel van de textuur als 'eigen licht'
+const facadeMats = [];
+RW.setFacadeGlow = k => { for (const m of facadeMats) m.emissiveIntensity = k; };
+
+/* ---------------- gebouw- en brugchunks ---------------- */
+const roofMatFlat = () => pbr('roof_flat', {color: 0x9a968e, size: 4});
+const plainWallMat = () => pbr('concrete', {color: 0xbab4aa, size: 3});
+async function loadBuildingChunk(kind, info, ch) {
+  const g = await gltf.loadAsync(`${WURL}${kind}/${info.key}.glb`);
+  g.scene.updateMatrixWorld(true);
+  const list = [];
+  g.scene.traverse(o => { if (o.isMesh) list.push(o); });
+  const root = new THREE.Group();
+  for (const src of list) {
+    const o = new THREE.Mesh(bakeWorld(src.geometry, src.matrixWorld), src.material);
+    o.matrixAutoUpdate = false;
+    root.add(o);
+    o.castShadow = true; o.receiveShadow = true;
+    const m = o.material;
+    if (m.map) {
+      m.map.anisotropy = aniso;
+      const mat = new THREE.MeshStandardMaterial({map: m.map, emissiveMap: m.map, emissive: 0xffffff, emissiveIntensity: .32, color: 0xf2f2f2, roughness: kind === 'bridges' ? .55 : .86, metalness: 0, envMapIntensity: .5});
+      facadeMats.push(mat);
+      o.material = mat;
+      if (info.hi) { ch.bld.push({mesh: o, mat, lo: m.map, hiUrl: `${WURL}${kind}/${info.hi}`, hi: null}); }
+    } else {
+      // effen delen: daken (naar boven) krijgen dakbedekking, wanden beton
+      const geo = o.geometry;
+      if (geo.attributes.color) geo.deleteAttribute('color');
+      splitByNormal(geo);
+      worldUV(geo, 3);
+      o.material = kind === 'bridges' ? [pbr('concrete', {color: 0xf2f2f0, size: 3, env: .8}), pbr('concrete', {color: 0xeeeeec, size: 3, env: .8})] : [roofMatFlat(), plainWallMat()];
+    }
+  }
+  scene.add(root);
+  root.updateMatrixWorld(true);
+  RW.stats.buildings++;
+}
+function splitByNormal(geo) {
+  const idx = geo.index ? geo.index.array : null, n = geo.attributes.normal, p = geo.attributes.position;
+  const tri = idx ? idx.length / 3 : p.count / 3;
+  const up = [], side = [];
+  for (let t = 0; t < tri; t++) {
+    const a = idx ? idx[t * 3] : t * 3, b = idx ? idx[t * 3 + 1] : t * 3 + 1, c = idx ? idx[t * 3 + 2] : t * 3 + 2;
+    const ny = (n.getY(a) + n.getY(b) + n.getY(c)) / 3;
+    (ny > .55 ? up : side).push(a, b, c);
+  }
+  const all = new (p.count > 65535 ? Uint32Array : Uint16Array)(up.length + side.length);
+  all.set(up, 0); all.set(side, up.length);
+  geo.setIndex(new THREE.BufferAttribute(all, 1));
+  geo.clearGroups();
+  geo.addGroup(0, up.length, 0);
+  geo.addGroup(up.length, side.length, 1);
+}
+
+/* ---------------- verre grond (kaartbeeld op hoogteraster) ---------------- */
+let farMat = null;
+function buildFarTerrain(nx, nz) {
+  const tex = new THREE.Texture(RW.mapImage);
+  tex.needsUpdate = true; tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = aniso;
+  farMat = new THREE.MeshStandardMaterial({map: tex, roughness: .95, envMapIntensity: .3});
+  const CS = RW.chunkSize, STEP = 6.25, N = Math.round(CS / STEP);
+  const W = T.width * T.cell, H = T.height * T.cell;
+  for (const ch of RW.chunks.values()) {
+    const x0 = T.x0 + ch.cx * CS, z0 = T.z0 + ch.cz * CS;
+    const pos = new Float32Array((N + 1) * (N + 1) * 3), uv = new Float32Array((N + 1) * (N + 1) * 2);
+    for (let j = 0; j <= N; j++) for (let i = 0; i <= N; i++) {
+      const x = x0 + i * STEP, z = z0 + j * STEP, k = j * (N + 1) + i;
+      let y = RW.groundAt(x, z);
+      if (RW.water(x, z)) y = RW.waterLevel;
+      pos[k * 3] = x; pos[k * 3 + 1] = y - .08; pos[k * 3 + 2] = z;
+      uv[k * 2] = (x - T.x0) / W; uv[k * 2 + 1] = 1 - (z - T.z0) / H;
+    }
+    const index = [];
+    for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) {
+      const a = j * (N + 1) + i, b = a + 1, c = a + N + 1, d = c + 1;
+      index.push(a, c, b, b, c, d);
+    }
+    const geo = new THREE.BufferGeometry();
+    geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+    geo.setAttribute('uv', new THREE.BufferAttribute(uv, 2));
+    geo.setIndex(index);
+    geo.computeVertexNormals();
+    const m = new THREE.Mesh(geo, farMat);
+    m.receiveShadow = true;
+    scene.add(m);
+    ch.far = m;
+  }
+}
+
+/* ---------------- grond-chunks (streaming) ---------------- */
+async function loadGroundChunk(ch) {
+  ch.gState = 1;
+  try {
+    const g = await gltf.loadAsync(`${WURL}ground/${ch.groundFile}`);
+    if (ch.gState !== 1) return; // intussen weer verwijderd
+    const group = new THREE.Group();
+    g.scene.updateMatrixWorld(true);
+    const list = [];
+    g.scene.traverse(o => { if (o.isMesh) list.push(o); });
+    for (const o of list) {
+      const cls = +(o.material.name || 's6').slice(1);
+      const mat = surfaceMaterial(cls);
+      const geo = bakeWorld(o.geometry, o.matrixWorld);
+      if (cls !== SURF.WATER) worldUV(geo, mat.userData.tileSize || 2);
+      const mesh = new THREE.Mesh(geo, mat);
+      mesh.receiveShadow = true;
+      mesh.castShadow = cls === SURF.CURB || cls === SURF.WALL;
+      mesh.matrixAutoUpdate = false;
+      group.add(mesh);
+      o.material.dispose?.();
+    }
+    // straatmeubilair voor dit vak
+    const props = buildProps(ch, RW);
+    if (props) group.add(props);
+    scene.add(group);
+    ch.ground = group; ch.gState = 2;
+    if (ch.far) ch.far.visible = false;
+    RW.stats.ground++;
+  } catch (e) {
+    console.warn('grond', ch.key, e);
+    ch.gState = 0;
+  }
+}
+function unloadGroundChunk(ch) {
+  if (ch.ground) {
+    scene.remove(ch.ground);
+    ch.ground.traverse(o => {
+      if (o.isMesh || o.isInstancedMesh) {
+        o.geometry.dispose();
+        if (o.userData.ownMaterial) (Array.isArray(o.material) ? o.material : [o.material]).forEach(m => m.dispose());
+      }
+    });
+    ch.ground = null;
+    RW.stats.ground--;
+  }
+  ch.gState = 0;
+  if (ch.far) ch.far.visible = true;
+}
+
+/* ---------------- per frame ---------------- */
+let checkT = 0, loading = 0;
+const GROUND_IN = 430, GROUND_OUT = 560, HI_IN = 360, HI_OUT = 480;
+export function updateRealWorld(camera, dt, t, night = 0) {
+  if (!RW.ready) return;
+  updatePropsNight(night, dt);
+  for (const [i, n] of waterNormals.entries()) n.offset.set(t * (i ? -.011 : .007), t * (i ? .006 : .009));
+  checkT -= dt;
+  if (checkT > 0) return;
+  checkT = .25;
+  const cx = camera.position.x, cz = camera.position.z;
+  const want = [];
+  for (const ch of RW.chunks.values()) {
+    const d = Math.hypot(ch.x - cx, ch.z - cz) - RW.chunkSize * .5;
+    if (ch.groundFile) {
+      if (d < GROUND_IN && ch.gState === 0) want.push([d, ch]);
+      else if (d > GROUND_OUT && ch.gState === 2) unloadGroundChunk(ch);
+      else if (d > GROUND_OUT && ch.gState === 1) ch.gState = 0;
+    }
+    // scherpe gevelatlas
+    if (ch.bld.length) {
+      if (d < HI_IN && ch.hiState === 0) {
+        ch.hiState = 1;
+        for (const b of ch.bld) {
+          if (b.hi) continue;
+          texLoader.load(b.hiUrl, tex => {
+            tex.flipY = false; tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = aniso;
+            if (ch.hiState === 0) { tex.dispose(); return; }
+            b.hi = tex; b.mat.map = tex; b.mat.needsUpdate = true; RW.stats.hiTex++;
+          });
+        }
+      } else if (d > HI_OUT && ch.hiState === 1) {
+        ch.hiState = 0;
+        for (const b of ch.bld) if (b.hi) { b.mat.map = b.lo; b.mat.needsUpdate = true; b.hi.dispose(); b.hi = null; RW.stats.hiTex--; }
+      }
+    }
+  }
+  want.sort((a, b) => a[0] - b[0]);
+  for (const [, ch] of want) {
+    if (loading >= 3) break;
+    loading++;
+    loadGroundChunk(ch).finally(() => loading--);
+  }
+}
+// wacht tot de grond rond een punt geladen is (start van het spel)
+export async function preloadAround(x, z, r = 300) {
+  const list = [...RW.chunks.values()].filter(ch => ch.groundFile && Math.hypot(ch.x - x, ch.z - z) < r + RW.chunkSize * .5);
+  await Promise.all(list.map(ch => ch.gState === 0 ? loadGroundChunk(ch) : null));
+}
