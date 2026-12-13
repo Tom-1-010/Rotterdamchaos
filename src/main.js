@@ -306,6 +306,9 @@ function buildGraph(){
   nodes.clear();nodeList.length=0;
   const list=RW.roads.map((n,i)=>({x:n[0],z:n[1],y:n[2],lane:n[3],name:n[5],idx:i,neighbors:[]}));
   const sig=signalJunctions(RW);for(const i of sig)list[i].signal=true;
+  // NWB-knoophoogtes met uitschieters (brugdek vs maaiveld) gladstrijken met de buren
+  {const nb=list.map(()=>[]);RW.roads.forEach((n,i)=>n[4].forEach(j=>{nb[i].push(j);nb[j].push(i);}));
+   list.forEach((n,i)=>{if(nb[i].length<2)return;const ys=nb[i].map(j=>list[j].y).sort((a,b)=>a-b),m=ys[ys.length>>1];if(Math.abs(n.y-m)>3)n.y=m;});}
   RW.roads.forEach((n,i)=>{list[i].neighbors=n[4].map(j=>nodeKey(list[j].x,list[j].z));});
   for(const n of list){const k=nodeKey(n.x,n.z);if(nodes.has(k))continue;nodes.set(k,n);nodeList.push(n);}
   for(const n of nodeList)n.neighbors=[...new Set(n.neighbors)].filter(k=>nodes.has(k)&&k!==nodeKey(n.x,n.z));

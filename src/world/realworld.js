@@ -287,6 +287,24 @@ function worldUV(geo, size) {
   geo.setAttribute('uv2', geo.attributes.uv);
 }
 
+// uitschieters in het brugdekraster (een laag vlak gekozen i.p.v. het rijdek) vervangen door de mediaan van de buren
+function cleanDeck() {
+  const W = T.width, H = T.height, out = deck.slice();
+  let fixed = 0;
+  for (let j = 2; j < H - 2; j++) for (let i = 2; i < W - 2; i++) {
+    const k = j * W + i, v = deck[k];
+    if (isNaN(v)) continue;
+    const nb = [];
+    for (let dj = -2; dj <= 2; dj++) for (let di = -2; di <= 2; di++) { const u = deck[k + dj * W + di]; if (!isNaN(u)) nb.push(u); }
+    if (nb.length < 6) continue;
+    nb.sort((a, b) => a - b);
+    const med = nb[nb.length >> 1];
+    if (Math.abs(v - med) > 1.2) { out[k] = med; fixed++; }
+  }
+  deck.set(out);
+  RW.stats.deckFixed = fixed;
+}
+
 /* ---------------- laden ---------------- */
 const getJSON = async u => (await fetch(u)).json();
 export async function loadRealWorld(ctx, onProgress = () => {}) {
@@ -306,6 +324,7 @@ export async function loadRealWorld(ctx, onProgress = () => {}) {
   ground = new Float32Array(n); deck = new Float32Array(n); water = new Uint8Array(n); roof = new Float32Array(n); surf = new Uint8Array(n);
   decodeHeights(h, false, ground, water);
   decodeHeights(d, true, deck, null);
+  cleanDeck();
   decodeHeights(r, true, roof, null);
   for (let i = 0; i < n; i++) surf[i] = s.data[i * 4];
   buildSegGrid(colBuf);
