@@ -363,7 +363,7 @@ const LOC_DEF={
   hospital:[51.9102,4.4687,null,'Erasmus MC'],
   garage:[51.9047,4.4958,null,'Garage Van der Meer • Kop van Zuid'],
   markthal:[51.9199,4.4866,null,'Markthal'],
-  kubus:[51.9203,4.4904,'Overblaak','Kubuswoningen'],
+  kubus:[51.9197,4.4912,'Blaak','Kubuswoningen'],
   witteHuis:[51.9178,4.4900,null,'Het Witte Huis'],
   hny:[51.9033,4.4840,null,'Hotel New York'],
   deRotterdam:[51.9064,4.4885,'Wilhelminakade','De Rotterdam'],
@@ -1809,7 +1809,7 @@ function exitVehicle(forced=false){
   player.baseY=groundHeight(placed.x,placed.z,v.group.position.y+.5);
   player.group.position.set(placed.x,player.baseY+.116,placed.z);
   player.yaw=v.yaw;
-  player.mode='foot';
+  player.mode='foot';player.group.visible=true;
   v.driver='parked';v.speed=forced?0:v.speed*.4;
   player.vehicle=null;
   poseReset(player.ch);
@@ -1829,15 +1829,16 @@ function pedsNear(dist){
 }
 function updatePlayerInCar(dt){
   const v=player.vehicle;if(!v)return;
-  if(G.debugDrive){updateTraffic(v,dt);return;} // testhaak: autopiloot over het wegennet
   const axis=inputAxis();
   const handbrake=!!(keys['Space']||touchJumpQueued);
   const controls={throttle:axis.y>-0.05?axis.y:axis.y,steer:-axis.x,handbrake};
   // inputAxis: y=+1 is vooruit. throttle direct gebruiken.
   controls.throttle=axis.y;
   controls.steer=-axis.x; // linkerflank: A geeft axis.x=-1 -> steer +1 (linksom yaw+)
-  updateVehiclePhysics(v,dt,controls,true);
-  // speler meenemen in de stoel
+  if(G.debugDrive)updateTraffic(v,dt); // testhaak: autopiloot over het wegennet
+  else updateVehiclePhysics(v,dt,controls,true);
+  // speler meenemen in de stoel (verborgen: het realistische model past niet onder elk dak)
+  player.group.visible=false;
   const f=vehicleForward(v),r=vehicleRight(v);
   const cabZ=v.group.userData.parts.cabZ||0;
   const sx=v.group.position.x-r.x*.45+f.x*cabZ;
@@ -2319,16 +2320,16 @@ function clearPoliceCars(){
 // Dagcyclus: kleuren zijn bewust gedempt (Hollandse lucht, geen oververzadiging).
 // tint = vermenigvuldiging van de HDRI-foto, fog = nevelkleur aan de horizon
 const dayStops=[
-  {h:0,  tint:0x2a3550,fog:0x10151f,sun:0x8899cc,sunI:.10,hemi:.10,env:.08,fogNear:60, fogFar:900, night:1},
-  {h:5,  tint:0x2a3550,fog:0x141a28,sun:0x8899cc,sunI:.10,hemi:.10,env:.08,fogNear:60, fogFar:900, night:1},
+  {h:0,  tint:0x2a3550,fog:0x10151f,sun:0x8899cc,sunI:.10,hemi:.2,env:.14,fogNear:60, fogFar:900, night:1},
+  {h:5,  tint:0x2a3550,fog:0x141a28,sun:0x8899cc,sunI:.10,hemi:.2,env:.14,fogNear:60, fogFar:900, night:1},
   {h:6.3,tint:0xd9a58a,fog:0xb79b90,sun:0xffa66a,sunI:1.1,hemi:.25,env:.45,fogNear:120,fogFar:1500,night:.1},
   {h:8,  tint:0xf2ede6,fog:0xc2ccd4,sun:0xfff0dc,sunI:2.3,hemi:.34,env:.85,fogNear:200,fogFar:2300,night:0},
   {h:12, tint:0xffffff,fog:0xc7d1da,sun:0xfff6ea,sunI:2.7,hemi:.36,env:1.0,fogNear:240,fogFar:2500,night:0},
   {h:16, tint:0xfffaf2,fog:0xc8d0d6,sun:0xfff0dc,sunI:2.6,hemi:.36,env:.95,fogNear:240,fogFar:2500,night:0},
   {h:18.3,tint:0xf4d2b0,fog:0xd2b8a4,sun:0xffb070,sunI:1.9,hemi:.3,env:.7,fogNear:180,fogFar:2000,night:0},
   {h:19.6,tint:0xb3807a,fog:0x8a6a6e,sun:0xff8550,sunI:.8,hemi:.2,env:.35,fogNear:120,fogFar:1500,night:.25},
-  {h:20.6,tint:0x404a6a,fog:0x262b3c,sun:0x8899cc,sunI:.15,hemi:.12,env:.12,fogNear:80, fogFar:1000,night:.85},
-  {h:24, tint:0x2a3550,fog:0x10151f,sun:0x8899cc,sunI:.10,hemi:.10,env:.08,fogNear:60, fogFar:900, night:1},
+  {h:20.6,tint:0x404a6a,fog:0x262b3c,sun:0x8899cc,sunI:.15,hemi:.2,env:.16,fogNear:80, fogFar:1000,night:.85},
+  {h:24, tint:0x2a3550,fog:0x10151f,sun:0x8899cc,sunI:.10,hemi:.2,env:.14,fogNear:60, fogFar:900, night:1},
 ];
 const _c1=new THREE.Color(),_c2=new THREE.Color(),_c3=new THREE.Color();
 function stopColor(a,b,key,t,out){out.setHex(a[key]);_c3.setHex(b[key]);out.lerp(_c3,t);return out;}
@@ -2385,7 +2386,7 @@ function updateDayCycle(dt){
   }
   nightFactor=clamp(lerp(a.night,b.night,t)*1.15,0,1);
   if(scene.userData.starMat)scene.userData.starMat.opacity=nightFactor*.9;
-  if(RW.setFacadeGlow)RW.setFacadeGlow(.06+.26*(1-nightFactor)*clamp(sunLight.intensity/2.6,.4,1));
+  if(RW.setFacadeGlow)RW.setFacadeGlow(.1+.32*(1-nightFactor)*clamp(sunLight.intensity/2.6,.4,1));
   for(const v of vehicles){
     const parts=v.group.userData.parts;
     if(parts.headMat)parts.headMat.emissiveIntensity=.3+nightFactor*2.6;
@@ -2732,7 +2733,7 @@ function addCrime(points,label='',silent=false){
 function LOC_Y(x,z){for(const l of Object.values(LOC))if(dist2d(l.x,l.z,x,z)<1)return l.y;return groundHeight(x,z);}
 function teleportPlayer(x,z,yaw){
   if(player.vehicle){player.vehicle.driver='parked';player.vehicle.speed=0;player.vehicle=null;}
-  player.mode='foot';
+  player.mode='foot';player.group.visible=true;
   player.baseY=groundHeight(x,z,LOC_Y(x,z)+.5);
   player.group.position.set(x,player.baseY+.116,z);
   player.group.rotation.set(0,yaw,0);
@@ -2752,7 +2753,7 @@ function endRun(type){
   wt.classList.add('show');
   for(const k in keys)keys[k]=false;
   const wasInCar=player.mode==='car';
-  if(player.vehicle){player.vehicle.driver='parked';player.vehicle.speed=0;player.vehicle=null;player.mode='foot';}
+  if(player.vehicle){player.vehicle.driver='parked';player.vehicle.speed=0;player.vehicle=null;player.mode='foot';player.group.visible=true;}
   if(!wasInCar)player.group.rotation.x=-1.4;
   AudioSys.missionFail();
   AudioSys.setEngine(0,1,false);AudioSys.setSiren(0);
@@ -3201,8 +3202,8 @@ function simulate(nowMs,step,render=true){
     if(mapDrawT<=0){mapDrawT=G.mapOpen?.15:.12;if(G.mapOpen)drawBigMap();else drawMinimap();}
   }
   if(render){
-    for(const v of vehicles)v.group.visible=v.group.position.distanceToSquared(camera.position)<(scene.fog.far+10)**2;
-    for(const ped of peds)ped.group.visible=ped.group.position.distanceToSquared(camera.position)<(scene.fog.far+3)**2;
+    for(const v of vehicles)v.group.visible=v.group.position.distanceToSquared(camera.position)<450*450;
+    for(const ped of peds)ped.group.visible=ped.group.position.distanceToSquared(camera.position)<180*180;
     updateRealWorld(camera,dt,t,nightFactor);
     renderer.render(scene,camera);
   }

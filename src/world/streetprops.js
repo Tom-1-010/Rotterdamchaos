@@ -97,7 +97,9 @@ function makeLamp() {
   ]);
   const head = part(box(.62, .09, .26), 0x2a2c2e, .9, 7.02, 0);
   const lens = part(box(.5, .02, .2), 0xffffff, .9, 6.97, 0);
-  return {pole, head, lens};
+  // lichtvlek op straat (additief, alleen 's nachts zichtbaar)
+  const pool = new THREE.PlaneGeometry(15, 15).rotateX(-Math.PI / 2).translate(1.4, .09, 0);
+  return {pole, head, lens, pool};
 }
 function makeSignal() {
   const pole = merge([part(cyl(.06, .06, 3.3, 10), 0x7c8084, 0, 1.65, 0), part(box(.12, .12, .12), 0x7c8084, 0, 3.3, 0)]);
@@ -196,6 +198,15 @@ function buildLib(RW) {
   });
   const lamp = makeLamp();
   night.lamp = new THREE.MeshStandardMaterial({color: 0xffffff, emissive: 0xffd9a0, emissiveIntensity: 0, roughness: .3});
+  {
+    const c = document.createElement('canvas'); c.width = c.height = 128; const x = c.getContext('2d');
+    const g = x.createRadialGradient(64, 64, 0, 64, 64, 64);
+    g.addColorStop(0, 'rgba(255,214,150,1)'); g.addColorStop(.35, 'rgba(255,196,120,.55)'); g.addColorStop(1, 'rgba(255,180,100,0)');
+    x.fillStyle = g; x.fillRect(0, 0, 128, 128);
+    const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace;
+    night.pool = new THREE.MeshBasicMaterial({map: t, transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4});
+    night.pool.visible = false;
+  }
   const sig = makeSignal();
   const sigMats = () => [0xff2a1a, 0xffb000, 0x22ff66].map(c => new THREE.MeshStandardMaterial({color: 0x111111, emissive: c, emissiveIntensity: 0, roughness: .3}));
   night.signal = sigMats(); night.signalB = sigMats();
@@ -333,6 +344,8 @@ export function buildProps(ch, RW) {
       add(inst(lib.lamp.pole, lib.metal, items));
       add(inst(lib.lamp.head, lib.metal, items));
       add(inst(lib.lamp.lens, night.lamp, items, {shadow: false}));
+      const pool = inst(lib.lamp.pool, night.pool, items, {shadow: false, receive: false});
+      if (pool) { pool.renderOrder = 2; add(pool); }
     }
     const simple = (list, geo, mat, yawFn = null, shadow = true) => {
       if (!list) return;
@@ -515,6 +528,7 @@ export function updatePropsNight(f, dt = 0) {
   night.f = f;
   SIGNAL.clock = (SIGNAL.clock + dt) % 24;
   if (night.lamp) night.lamp.emissiveIntensity = f * 3.2;
+  if (night.pool) { night.pool.opacity = f * .5; night.pool.visible = f > .02; }
   if (night.ad) night.ad.emissiveIntensity = .25 + f * 1.2;
   if (!night.signal.length) return;
   const sa = signalState(1, 0), sb = signalState(0, 1);
