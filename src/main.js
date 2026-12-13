@@ -1,4 +1,6 @@
 import {resetFollow,followDistance} from './game/follow-camera.js';
+import {createInventory} from './game/inventory.js';
+import {mountWheel} from './game/wheel.js';
 import {RW,loadRealWorld,updateRealWorld,preloadAround} from './world/realworld.js';
 import {signalJunctions,signalState} from './world/streetprops.js';
 import {ll} from './world/geo.js';
@@ -1446,6 +1448,25 @@ function inputAxis(){
   return {x,y,mag:Math.min(1,Math.hypot(x,y))};
 }
 let camDrag=null;
+// radiaal inventarismenu (TAB) met slow motion
+const inventory=createInventory({
+  map:()=>toggleBigMap(true),
+  radio:cycleRadioStation,
+  objective:()=>showSubtitle($('mDesc').textContent,4200,$('mName').textContent),
+  eat:item=>{
+    if(player.health>=100)return showToastSmall('Gezondheid is al maximaal.');
+    healPlayer(25);
+    item.quantity--;
+    G.saveDirty=true;
+    showToastSmall('Broodje gegeten');
+  }
+});
+const wheel=mountWheel(inventory,()=>G.started&&!G.dead&&!G.paused&&!G.mapOpen,()=>{
+  camDrag=null;
+  player.jumpQueued=touchJumpQueued=false;
+  joy.active=false;
+  for(const key in keys)keys[key]=false;
+});
 renderer.domElement.addEventListener('pointerdown',e=>{
   camDrag={x:e.clientX,y:e.clientY,moved:0,t:performance.now(),id:e.pointerId};
   renderer.domElement.setPointerCapture(e.pointerId);
@@ -2686,6 +2707,7 @@ function teleportPlayer(x,z,yaw){
   CAM.yaw=yaw+Math.PI;CAM.init=false;
 }
 function endRun(type){
+  wheel.cancel();
   if(G.dead)return;
   G.dead=true;
   const stars=wantedStars();
@@ -2748,6 +2770,7 @@ function cycleRadioStation(){
 }
 function setPaused(p){
   if(!G.started||G.dead)return;
+  if(p)wheel.cancel();
   G.paused=p;
   $('pauseModal').classList.toggle('on',p);
   if(AudioSys.ctx){
@@ -2759,7 +2782,7 @@ function toggleBigMap(force){
   if(!G.started)return;
   G.mapOpen=force!==undefined?force:!G.mapOpen;
   $('bigMapModal').classList.toggle('on',G.mapOpen);
-  if(G.mapOpen)drawBigMap();
+  if(G.mapOpen){wheel.cancel();drawBigMap();}
 }
 
 /* ================= STAD-INTERACTIE ================= */
@@ -3010,7 +3033,7 @@ function saveGame(manual=false){
   if(!player.group)return;
   try{
     localStorage.setItem(SAVE_KEY,JSON.stringify({
-      money:player.money,missionIdx:mission.idx,health:Math.round(player.health),armor:Math.round(player.armor)
+      inventory:inventory.snapshot(),money:player.money,missionIdx:mission.idx,health:Math.round(player.health),armor:Math.round(player.armor)
     }));
   }catch(e){}
   G.saveDirty=false;
@@ -3018,6 +3041,7 @@ function saveGame(manual=false){
 }
 function applyLoadedSave(){
   if(!loadedSave)return;
+  inventory.restore(loadedSave.inventory);
   player.money=clamp(loadedSave.money||250,0,99999999);
   if(player.money<250&&loadedSave.money===undefined)player.money=250;
   mission.idx=clamp(parseInt(loadedSave.missionIdx||0),0,999);
@@ -3025,6 +3049,8 @@ function applyLoadedSave(){
   player.armor=clamp(loadedSave.armor||0,0,100);
 }
 function resetGame(){
+  wheel.cancel();
+  inventory.restore();
   try{localStorage.removeItem(SAVE_KEY);}catch(e){}
   loadedSave=null;
   const cb=$('continueBtn');if(cb)cb.style.display='none';
@@ -3101,7 +3127,7 @@ function simulate(nowMs,step,render=true){
   const t=nowMs/1000;
   const dtRaw=step??(nowMs-lastNow)/1000;
   lastNow=nowMs;
-  const dt=clamp(dtRaw,0,.05);
+  const dt=wheel.state.step(clamp(dtRaw,0,.05));
   dtSafe=dt;
   if(!player.group){renderer.render(scene,camera);return;}
   if(!G.paused&&!G.mapOpen){
@@ -3190,6 +3216,7 @@ window.advanceTime=ms=>{
 };
 window.render_game_to_text=()=>JSON.stringify({
   mode:!player.group?'loading':!G.started?'title':G.paused?'paused':G.mapOpen?'map':player.mode,
+  inventory:{active:wheel.state.active,slot:wheel.state.slot,scale:wheel.state.scale,stock:inventory.snapshot()},
   coordinates:'metres, +x east, +z south',position:player.group?player.group.position:null,
   health:player.health,money:player.money,wanted:wantedStars(),mission:mission.stage,
   target:G.started?missionTargetPos():null,enter:!!player.enterCandidate

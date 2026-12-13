@@ -75,3 +75,12 @@ Testrondes 2 t/m 6 (13 december, `tools/visual-check.mjs`):
   - naden in het brugdekraster bij de Erasmusbrug (beweegbaar deel) lieten auto's door de brug vallen
 - Resultaat: de autopiloot rijdt over de hele Erasmusbrug op 15,5 m NAP en 39 km/u.
 - Bij elke ronde 0 consolefouten.
+
+## Realisme-pass (GTA IV/V / Damsko-look)
+- Belichting: bewolkte Hollandse lucht met fbm-wolkenshader, neutrale IBL, nieuwe dagcyclus zonder synthwave-kleuren, zachtere schaduwen, verdere mist.
+- AO: GTAO-postprocessing (toets O, zet zichzelf uit bij lage fps; ?ao=1/0), contact-AO-stroken langs gevels, AO in boomkronen.
+- Gebouwen: 3D-kozijnen, vensterbanken, rollagen, glas met reflectie, voordeuren met stoep, hardstenen plint, trap/hals/tuitgevels, dakpannen (src/world/details.js, instanced per 80 m-cel met afstands-culling).
+- Straat: stoepranden, Rotterdamse paaltjes, fietsen, kliko's, ondergrondse containers, banken, hagen, nieuwe lantaarnpalen, NL-verkeersborden.
+- Bomen: instanced bladkaart-bomen (3 varianten).
+- Voertuigen: wielkasten, velgen, banden, spiegels, deurnaden, NL-kentekens (taxi blauw), realistische kleuren, politie-striping.
+- Camera: framerate-onafhankelijke demping, schouder-offset, realistischere FOV. HUD: meedraaiende radar, subtielere meldingen.
