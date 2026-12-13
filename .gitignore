@@ -3,3 +3,6 @@ dist/
 *.log
 .env*
 tools/worldgen/cache/
+test/visual/current/
+test/visual/diff/
+test/visual/report.json

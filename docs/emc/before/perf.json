@@ -1,0 +1,30 @@
+{
+ "generated": "2026-12-13T15:43:37.752Z",
+ "errors": [],
+ "perf": [
+  {
+   "view": "lucht-zuidoost",
+   "calls": 406,
+   "tris": 2962930,
+   "fps": 60
+  },
+  {
+   "view": "lucht-noordwest",
+   "calls": 818,
+   "tris": 5134896,
+   "fps": 60
+  },
+  {
+   "view": "straat-zuid",
+   "calls": 852,
+   "tris": 4334933,
+   "fps": 60
+  },
+  {
+   "view": "straat-oost",
+   "calls": 736,
+   "tris": 4797180,
+   "fps": 60
+  }
+ ]
+}

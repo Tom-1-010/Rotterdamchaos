@@ -1,0 +1,229 @@
+{
+ "version": 1,
+ "defaults": {
+  "width": 960,
+  "height": 540,
+  "seed": 1337,
+  "timeOfDay": 13,
+  "query": "autostart=1&ao=0&gfx=high&adaptive=0",
+  "settleMs": 800,
+  "fov": 58,
+  "world": "legacy",
+  "hud": false
+ },
+ "thresholds": {
+  "meanLumaMin": 0.1,
+  "meanLumaMax": 0.85,
+  "contrastMin": 0.07,
+  "clippedMax": 0.04,
+  "edgeDensityMin": 0.012,
+  "diffPercentMax": 1.5
+ },
+ "scenes": [
+  {
+   "name": "straatniveau",
+   "desc": "Winkelstraat op ooghoogte vanaf de spawn",
+   "camera": {
+    "position": [
+     32,
+     1.8,
+     62
+    ],
+    "target": [
+     32,
+     3,
+     40
+    ]
+   }
+  },
+  {
+   "name": "winkelstraat",
+   "desc": "Winkelpuien en gevels dicht bij",
+   "camera": {
+    "position": [
+     30,
+     2.4,
+     40
+    ],
+    "target": [
+     35,
+     3.5,
+     28
+    ]
+   }
+  },
+  {
+   "name": "erasmusbrug",
+   "desc": "Erasmusbrug vanaf de zuidoever",
+   "camera": {
+    "position": [
+     -150,
+     9,
+     222
+    ],
+    "target": [
+     -80,
+     36,
+     252
+    ]
+   },
+   "settleMs": 1500,
+   "fov": 60
+  },
+  {
+   "name": "skyline",
+   "desc": "Rotterdamse skyline vanaf Kop van Zuid-kade",
+   "camera": {
+    "position": [
+     -30,
+     14,
+     300
+    ],
+    "target": [
+     -40,
+     45,
+     120
+    ]
+   },
+   "fov": 62,
+   "settleMs": 1500
+  },
+  {
+   "name": "voertuig",
+   "desc": "Voertuig van dichtbij (kentekens, spiegels, lak)",
+   "focus": {
+    "type": "vehicle",
+    "index": 0,
+    "distance": 6.5,
+    "height": 1.7
+   }
+  },
+  {
+   "name": "personage",
+   "desc": "Voetganger (Rocketbox) van dichtbij (loopanimatie: hogere diff-tolerantie)",
+   "focus": {
+    "type": "ped",
+    "index": 0,
+    "distance": 3.2,
+    "height": 1.5,
+    "targetHeight": 1.2
+   },
+   "fov": 40,
+   "diffMax": 8
+  },
+  {
+   "name": "nacht",
+   "desc": "Nachtelijke straat",
+   "timeOfDay": 23,
+   "camera": {
+    "position": [
+     32,
+     2.6,
+     68
+    ],
+    "target": [
+     32,
+     3,
+     40
+    ]
+   }
+  },
+  {
+   "name": "water",
+   "desc": "Nieuwe Maas, laag over het water",
+   "camera": {
+    "position": [
+     -30,
+     3,
+     216
+    ],
+    "target": [
+     -120,
+     3,
+     232
+    ]
+   },
+   "settleMs": 1200
+  },
+  {
+   "name": "verkeer",
+   "desc": "Kruispunt met verkeer na 20 s simulatie",
+   "camera": {
+    "position": [
+     14,
+     7,
+     100
+    ],
+    "target": [
+     0,
+     1,
+     80
+    ]
+   },
+   "simulateMs": 20000
+  },
+  {
+   "name": "mobiel",
+   "desc": "Mobiele weergave (portret, touch-HUD)",
+   "viewport": {
+    "width": 390,
+    "height": 844
+   },
+   "mobile": true,
+   "camera": {
+    "position": [
+     32,
+     1.9,
+     62
+    ],
+    "target": [
+     32,
+     3,
+     40
+    ]
+   },
+   "fov": 70,
+   "hud": true
+  },
+  {
+   "name": "dev-overzicht",
+   "desc": "Ontwikkelwereld Erasmusbrug-gebied, luchtfoto (BGT/3D BAG-data)",
+   "world": "rotterdam-dev",
+   "camera": {
+    "position": [
+     0,
+     170,
+     140
+    ],
+    "target": [
+     0,
+     0,
+     -10
+    ]
+   },
+   "fov": 60,
+   "settleMs": 1500,
+   "query": "world=rotterdam-dev&autostart=1&ao=0&gfx=high&adaptive=0"
+  },
+  {
+   "name": "dev-straat",
+   "desc": "Ontwikkelwereld op straatniveau langs de brug",
+   "world": "rotterdam-dev",
+   "camera": {
+    "position": [
+     -60,
+     20,
+     170
+    ],
+    "target": [
+     0,
+     5,
+     0
+    ]
+   },
+   "fov": 62,
+   "settleMs": 1500,
+   "query": "world=rotterdam-dev&autostart=1&ao=0&gfx=high&adaptive=0"
+  }
+ ]
+}

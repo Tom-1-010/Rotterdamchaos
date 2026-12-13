@@ -1,8 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import * as THREE from 'three';
-import {RW, updateRealWorld} from '../src/world/realworld.js';
-import {glazing} from '../src/world/glazing.js';
+import {RW, updateRealWorld} from '../../src/world/realworld.js';
+import {glazing} from '../../src/world/glazing.js';
 import sharp from 'sharp';
 import fs from 'node:fs';
 
@@ -55,7 +55,7 @@ test('gevelshader deelt de avondfactor en sluit bruggen uit',()=>{
 });
 
 test('schaduwkaart volgt de BGT-assen en de noordwestelijke oorsprong',async()=>{
-  const dir=new URL('../public/world/',import.meta.url);
+  const dir=new URL('../../public/world/',import.meta.url);
   const read=name=>JSON.parse(fs.readFileSync(new URL(name,dir)));
   const {x0,z0,width,height,cell}=read('terrain.json');
   const {data,info}=await sharp(fs.readFileSync(new URL('contact.webp',dir))).greyscale().raw().toBuffer({resolveWithObject:true});

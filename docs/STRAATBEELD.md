@@ -1,6 +1,6 @@
 # Rotterdamchaos • straatbeeld en Nieuwe Maas
 
-De basis is Tom-1-010/Rotterdamchaos op main, 3e8481f. De upgrade draait in de bestaande Three.js 0.160.0-game. Er zijn geen nieuwe runtimepakketten. De huidige stad beslaat ongeveer 2,7 bij 2,75 km. De effecten gelden voor het geladen gebied. Extra handwerk concentreert zich op de Erasmusbrug en de noordkade.
+De opnamen en metingen dateren van de eerste implementatie op 3e8481f. Bij de integratie met main op 5a75321 zijn de nieuwe editor, NPC-simulatie, Erasmus MC en de centrale PerformanceController behouden. De cijfers hieronder gelden voor de eerdere codeversie. De upgrade draait in de bestaande Three.js 0.160.0-game. Er zijn geen nieuwe runtimepakketten. De huidige stad beslaat ongeveer 2,7 bij 2,75 km. De effecten gelden voor het geladen gebied. Extra handwerk concentreert zich op de Erasmusbrug en de noordkade.
 
 ## Beeldcontrole
 
@@ -21,13 +21,13 @@ De [Erasmusbrug met De Rotterdam](https://commons.wikimedia.org/wiki/File:Erasmu
 - src/main.js gebruikt de bestaande dagcyclus en audiomixer. Rond 07.30 en 17.00 uur is het vochtiger. Nevel, zon, lucht en de ruwheid van het wegdek reageren op dezelfde waarde. Het betreft een artistiek weerverloop met gesynthetiseerde omgevingsgeluiden, zonder live weer of regendruppels. De debugcamera accepteert wet van 0 tot 1. Met null hervat het dagverloop.
 - src/world/realworld.js laadt de bestaande geodata en stuurt de shaders. glazing.js gebruikt afmetingen in meters en schermderivaten voor ramen, geen extra raamgeometrie op afstand. De selectie op helderheid en hoogte is een benadering. Ook donkere steen kan als glas ogen. Sommige gebouwen en kademuren blijven vlak. De fallback voor ongetextureerde delen selecteert per mesh op maximale hoogte, niet per adres.
 - bridgedeck.js gebruikt de oorspronkelijke bruggeometrie als maatvoering. De indeling van de panelen en leidingen is fictief. storefronts.js hergebruikt de bestaande winkelbuffers en atlas. streetprops.js plaatst details via BGT en NWB. De extra objecten, draagdraden, woningverlichting en winkels zijn geen inventarisatie van de feitelijke situatie. De tramdraden volgen het spoor en de spelpantograaf. Mastconstructies en exacte ophanging zijn niet gereconstrueerd.
-- Kleine objecten worden per groep of per instantie gefilterd. De bronmatrices blijven bewaard. Bij het ontladen worden instantiebuffers vrijgegeven en gedeelde geometrieën behouden. Desktop- en mobiele pixelratio's boven 1 kunnen na 120 frames dalen en weer stijgen. Het 2048² schaduwbeeld is vooraf berekend en kost een extra textuursample op de betreffende grondmaterialen. Het benadert lokale verduistering op basis van BGT. Het is geen volledige schermruimte-AO.
+- Kleine objecten worden per groep of per instantie gefilterd. De bronmatrices blijven bewaard. Bij het ontladen worden instantiebuffers vrijgegeven en gedeelde geometrieën behouden. De adaptieve resolutie loopt via src/engine/performance.js. Het 2048² schaduwbeeld is vooraf berekend en kost een extra textuursample op de betreffende grondmaterialen. Het benadert lokale verduistering op basis van BGT. Het is geen volledige schermruimte-AO.
 - De importketen loopt vanaf main.js naar realworld.js, bridgedeck.js en streetprops.js. realworld.js importeert streetprops.js, storefronts.js en glazing.js. Geen tussenliggende barrel, gewijzigde dependencies, alternatieve editor, nieuwe colliders of aanpassingen aan saveformaat, missies, voertuigphysics, besturing, NPC-routes of inventaris. De nieuwe inrichting blijft decoratief en kan worden doorkruist. De bestaande winkel- en simulatievariatie blijft actief.
-- Op de gecontroleerde main waren geen World Editor, Asset Manager, AI-interface, editor-CLI of editor-E2E-tests vindbaar. Er is geen koppeling gefingeerd. De huidige ingangen voor onderhoud zijn de genoemde modules en tools/worldgen.
+- Op 3e8481f waren geen World Editor, Asset Manager, AI-interface, editor-CLI of editor-E2E-tests vindbaar. Sinds 5a75321 zijn die systemen beschikbaar. De extra details uit deze PR zijn onderdeel van de bestaande geografische renderer en niet afzonderlijk geregistreerd in de editor.
 
 ## Herhalen
 
-Voer npm ci uit, daarna node --test en npm run build. Start npm run dev -- --host 127.0.0.1. Gebruik in een tweede terminal onderstaande opdrachten vanuit de projectmap. Playwright moet voor Node beschikbaar zijn. Deze omgeving leverde Playwright 1.62.1 en Chromium 156. De variabele CHROME kan weg bij gebruik van de bij Playwright geleverde browser.
+Voer npm ci uit, daarna npm run test:unit en npm run build. Start npm run dev -- --host 127.0.0.1. Gebruik in een tweede terminal onderstaande opdrachten vanuit de projectmap. Playwright moet voor Node beschikbaar zijn. Deze omgeving leverde Playwright 1.62.1 en Chromium 156. De variabele CHROME kan weg bij gebruik van de bij Playwright geleverde browser.
 
 ```sh
 node tools/worldgen/contact.mjs
@@ -65,7 +65,7 @@ De eindmeting heeft kortere frame-intervallen op beide punten, maar ook meer dra
 
 ## Controle
 
-De productiebuild slaagt met de Vite-waarschuwing voor een JS-bundel groter dan 500 kB. Alle zes Node-tests slagen, inclusief drie bestaande inventaristests en drie nieuwe tests voor culling, shaderintegratie en kaartoriëntatie. De Playwright-controle doorloopt het laden, starten en instellen van camera's en leest de renderstatistiek. De oorspronkelijke browserrun gaf twee 404-meldingen. In een volgende run bleek het om favicon.ico te gaan. De HTML gebruikt nu een lege data-URL als favicon. Voor de aanvullende rooktest met hetzelfde Playwright-script:
+De productiebuild slaagt met de Vite-waarschuwing voor een JS-bundel groter dan 500 kB. Alle zes Node-tests slagen, inclusief drie bestaande inventaristests en drie nieuwe tests voor culling, shaderintegratie en kaartoriëntatie. De Playwright-controle doorloopt het laden, starten en instellen van camera's en leest de renderstatistiek. De oorspronkelijke browserrun gaf twee 404-meldingen. In een volgende run bleek het om favicon.ico te gaan. De HTML gebruikt nu het Rotterdamse SVG-favicon uit main. Voor de aanvullende rooktest met hetzelfde Playwright-script:
 
 ```sh
 QUICK=1 CHROME=/usr/bin/chromium VIEWS="$(cat tools/straat-views.json)" node tools/straat.mjs /tmp/extra

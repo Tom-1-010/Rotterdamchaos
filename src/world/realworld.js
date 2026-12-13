@@ -10,7 +10,8 @@ import {MeshoptDecoder} from 'three/examples/jsm/libs/meshopt_decoder.module.js'
 import {RGBELoader} from 'three/examples/jsm/loaders/RGBELoader.js';
 import {mergeGeometries} from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import {buildProps, updatePropsNight} from './streetprops.js';
-import {buildStorefronts, updateStorefrontsNight} from './storefronts.js';
+import {loadEmcData, EMC_URL, prepareZones, cullGeometry} from './emc-data.js';
+import {services, buildStorefronts, updateStorefrontsNight} from './storefronts.js';
 
 const BASE = (import.meta.env && import.meta.env.BASE_URL) || '/';
 const WURL = BASE + 'world/', TURL = BASE + 'textures/', MURL = BASE + 'models/props/';
@@ -19,7 +20,7 @@ export const SURF = {ASPHALT: 0, KLINKER: 1, TILES: 2, BIKE: 3, GRASS: 4, PLANT:
 export const RW = {
   wetness: {value:0},
   ready: false, area: null, waterLevel: 0, roads: null, parking: [], props: null, labels: [], mapImage: null,
-  chunks: new Map(), stats: {buildings: 0, ground: 0, hiTex: 0},
+  chunks: new Map(), stats: {buildings: 0, ground: 0, hiTex: 0, emcCulled: 0}, emcZones: null,
 };
 let T = null, ground, deck, water, roof, surf;
 let segs, segGrid, segGW, segGH, segStamp, stampId = 1;
@@ -457,6 +458,8 @@ export async function loadRealWorld(ctx, onProgress = () => {}) {
   await Promise.all(['utility_box', 'trash_can', 'shrub', 'bench', 'terrace_set', 'planter'].map(async id => {
     try { RW.models[id] = extractModel(await gltf.loadAsync(MURL + id + '.glb')); } catch (e) { console.warn('model', id, e); }
   }));
+  // Erasmus MC: uitsnijzones (voetafdrukken) vóór het laden van de gebouwchunks
+  { const emc = await loadEmcData(EMC_URL); RW.emcZones = emc?.zones ? prepareZones(emc.zones) : null; }
   // bruggen en gebouwen: alles laden (lage textuur) zodat de skyline altijd zichtbaar is
   const jobs = [...brIndex.chunks.map(c => ({kind: 'bridges', c})), ...bIndex.chunks.map(c => ({kind: 'buildings', c}))];
   const start = ctx.focus || {x: 0, z: 0};
@@ -589,13 +592,16 @@ function plainWallMat(tower) {
   return towerWall;
 }
 async function loadBuildingChunk(kind, info, ch) {
+  const emcZones = kind === 'buildings' ? RW.emcZones : null;
   const g = await gltf.loadAsync(`${WURL}${kind}/${info.key}.glb`);
   g.scene.updateMatrixWorld(true);
   const list = [];
   g.scene.traverse(o => { if (o.isMesh) list.push(o); });
   const root = new THREE.Group();
   for (const src of list) {
-    const o = new THREE.Mesh(bakeWorld(src.geometry, src.matrixWorld), src.material);
+    const baked = bakeWorld(src.geometry, src.matrixWorld);
+    if (emcZones?.length) RW.stats.emcCulled += cullGeometry(baked, emcZones);   // Erasmus MC: eigen replica i.p.v. fotomodel (emc.js)
+    const o = new THREE.Mesh(baked, src.material);
     o.matrixAutoUpdate = false;
     root.add(o);
     o.castShadow = true; o.receiveShadow = true;
@@ -771,6 +777,8 @@ async function loadGroundChunk(ch) {
   }
 }
 function unloadGroundChunk(ch) {
+  for(const site of ch.services||[])services.delete(site);
+  ch.services=null;
   if (ch.ground) {
     scene.remove(ch.ground);
     ch.ground.traverse(o => {

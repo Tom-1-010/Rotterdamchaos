@@ -1,0 +1,286 @@
+{
+ "version": 1,
+ "assets": [
+  {
+   "id": "ambientcg.bricks075a",
+   "category": "material",
+   "name": "Bricks075A",
+   "source": {
+    "provider": "ambientcg",
+    "url": "https://ambientcg.com/view?id=Bricks075A",
+    "retrieved": "2026-12-13"
+   },
+   "license": {
+    "id": "CC0",
+    "url": "https://docs.ambientcg.com/license/"
+   },
+   "files": {
+    "main": "assets/material/ambientcg/bricks075a/"
+   },
+   "tags": [
+    "material",
+    "75",
+    "beige",
+    "bricks",
+    "yellow"
+   ],
+   "cost": {
+    "triangles": 0,
+    "drawCalls": 1,
+    "textureBytes": 697462,
+    "fileBytes": 697462
+   },
+   "textures": [
+    {
+     "role": "AmbientOcclusion",
+     "file": "assets/material/ambientcg/bricks075a/bricks075a_ambientocclusion.webp"
+    },
+    {
+     "role": "Color",
+     "file": "assets/material/ambientcg/bricks075a/bricks075a_color.webp"
+    },
+    {
+     "role": "Displacement",
+     "file": "assets/material/ambientcg/bricks075a/bricks075a_displacement.webp"
+    },
+    {
+     "role": "NormalGL",
+     "file": "assets/material/ambientcg/bricks075a/bricks075a_normalgl.webp"
+    },
+    {
+     "role": "Roughness",
+     "file": "assets/material/ambientcg/bricks075a/bricks075a_roughness.webp"
+    }
+   ]
+  },
+  {
+   "id": "polyhaven.kloppenheim_06_puresky",
+   "category": "hdri",
+   "name": "Kloppenheim 06 (Pure Sky)",
+   "source": {
+    "provider": "polyhaven",
+    "url": "https://polyhaven.com/a/kloppenheim_06_puresky",
+    "retrieved": "2026-12-13",
+    "author": "Greg Zaal, Jarod Guest"
+   },
+   "license": {
+    "id": "CC0",
+    "url": "https://polyhaven.com/license"
+   },
+   "files": {
+    "main": "assets/hdri/polyhaven/kloppenheim_06_puresky/kloppenheim_06_puresky_1k.hdr"
+   },
+   "tags": [
+    "hdri",
+    "pure skies"
+   ],
+   "cost": {
+    "triangles": 0,
+    "drawCalls": 1,
+    "textureBytes": 0,
+    "fileBytes": 1173154
+   }
+  },
+  {
+   "id": "polyhaven.street_lamp_01",
+   "category": "furniture",
+   "name": "Street Lamp 01",
+   "source": {
+    "provider": "polyhaven",
+    "url": "https://polyhaven.com/a/street_lamp_01",
+    "retrieved": "2026-12-13",
+    "author": "Josh Dean"
+   },
+   "license": {
+    "id": "CC0",
+    "url": "https://polyhaven.com/license"
+   },
+   "files": {
+    "main": "assets/furniture/polyhaven/street_lamp_01/street_lamp_01.glb"
+   },
+   "tags": [
+    "model",
+    "street",
+    "road",
+    "light",
+    "lamppost",
+    "outdoor",
+    "pole",
+    "sidewalk",
+    "night"
+   ],
+   "cost": {
+    "triangles": 30610,
+    "drawCalls": 3,
+    "textureBytes": 152614,
+    "fileBytes": 469428
+   },
+   "dimensions": {
+    "width": 0.704,
+    "height": 3.871,
+    "depth": 0.387
+   },
+   "materials": [
+    "street_lamp_01",
+    "street_lamp_01_glass"
+   ],
+   "animations": []
+  },
+  {
+   "id": "rotterdamchaos.emc_bike_rack",
+   "category": "furniture",
+   "name": "Erasmus MC bike rack",
+   "source": {
+    "provider": "rotterdamchaos",
+    "url": "tools/emc/props.mjs",
+    "retrieved": "2026-12-13",
+    "author": "Rotterdamchaos (procedureel gegenereerd)"
+   },
+   "license": {
+    "id": "CC0",
+    "url": "https://creativecommons.org/publicdomain/zero/1.0/"
+   },
+   "files": {
+    "main": "assets/furniture/rotterdamchaos/emc_bike_rack.glb"
+   },
+   "tags": [
+    "erasmusmc",
+    "furniture",
+    "procedural"
+   ],
+   "cost": {
+    "triangles": 780,
+    "drawCalls": 1,
+    "textureBytes": 0,
+    "fileBytes": 8816
+   },
+   "dimensions": {
+    "width": 6.2,
+    "height": 0.9,
+    "depth": 0.9
+   },
+   "materials": [
+    "steel"
+   ],
+   "animations": []
+  },
+  {
+   "id": "rotterdamchaos.emc_entrance_canopy",
+   "category": "furniture",
+   "name": "Erasmus MC entrance canopy",
+   "source": {
+    "provider": "rotterdamchaos",
+    "url": "tools/emc/props.mjs",
+    "retrieved": "2026-12-13",
+    "author": "Rotterdamchaos (procedureel gegenereerd)"
+   },
+   "license": {
+    "id": "CC0",
+    "url": "https://creativecommons.org/publicdomain/zero/1.0/"
+   },
+   "files": {
+    "main": "assets/furniture/rotterdamchaos/emc_entrance_canopy.glb"
+   },
+   "tags": [
+    "erasmusmc",
+    "furniture",
+    "procedural"
+   ],
+   "cost": {
+    "triangles": 192,
+    "drawCalls": 2,
+    "textureBytes": 0,
+    "fileBytes": 4672
+   },
+   "dimensions": {
+    "width": 10,
+    "height": 4.325,
+    "depth": 5.025
+   },
+   "materials": [
+    "canopy",
+    "steel"
+   ],
+   "animations": []
+  },
+  {
+   "id": "rotterdamchaos.emc_wayfinding_pylon",
+   "category": "furniture",
+   "name": "Erasmus MC wayfinding pylon",
+   "source": {
+    "provider": "rotterdamchaos",
+    "url": "tools/emc/props.mjs",
+    "retrieved": "2026-12-13",
+    "author": "Rotterdamchaos (procedureel gegenereerd)"
+   },
+   "license": {
+    "id": "CC0",
+    "url": "https://creativecommons.org/publicdomain/zero/1.0/"
+   },
+   "files": {
+    "main": "assets/furniture/rotterdamchaos/emc_wayfinding_pylon.glb"
+   },
+   "tags": [
+    "erasmusmc",
+    "furniture",
+    "procedural"
+   ],
+   "cost": {
+    "triangles": 58,
+    "drawCalls": 3,
+    "textureBytes": 0,
+    "fileBytes": 18528
+   },
+   "dimensions": {
+    "width": 2.04,
+    "height": 3.37,
+    "depth": 0.136
+   },
+   "materials": [
+    "bord",
+    "steel",
+    "dark"
+   ],
+   "animations": []
+  },
+  {
+   "id": "rotterdamchaos.emc_bollards",
+   "category": "furniture",
+   "name": "Erasmus MC bollards",
+   "source": {
+    "provider": "rotterdamchaos",
+    "url": "tools/emc/props.mjs",
+    "retrieved": "2026-12-13",
+    "author": "Rotterdamchaos (procedureel gegenereerd)"
+   },
+   "license": {
+    "id": "CC0",
+    "url": "https://creativecommons.org/publicdomain/zero/1.0/"
+   },
+   "files": {
+    "main": "assets/furniture/rotterdamchaos/emc_bollards.glb"
+   },
+   "tags": [
+    "erasmusmc",
+    "furniture",
+    "procedural"
+   ],
+   "cost": {
+    "triangles": 324,
+    "drawCalls": 2,
+    "textureBytes": 0,
+    "fileBytes": 5900
+   },
+   "dimensions": {
+    "width": 8.14,
+    "height": 0.95,
+    "depth": 0.14
+   },
+   "materials": [
+    "steel",
+    "white"
+   ],
+   "animations": []
+  }
+ ]
+}

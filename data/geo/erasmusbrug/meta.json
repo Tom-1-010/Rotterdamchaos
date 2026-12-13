@@ -1,0 +1,31 @@
+{
+ "sources": {
+  "3dbag": {
+   "url": "https://api.3dbag.nl",
+   "license": "CC BY 4.0"
+  },
+  "bgt": {
+   "url": "https://api.pdok.nl/kadaster/bgt/ogc/v1",
+   "license": "CC0 1.0"
+  }
+ },
+ "bbox": [
+  92710,
+  435816,
+  93210,
+  436316
+ ],
+ "crs": "EPSG:28992",
+ "fetched": "2026-12-13",
+ "count3dbag": 25,
+ "count_wegdeel": 273,
+ "count_ondersteunendwegdeel": 10,
+ "count_waterdeel": 20,
+ "count_overbruggingsdeel": 27,
+ "count_begroeidterreindeel": 65,
+ "count_onbegroeidterreindeel": 85,
+ "count_vegetatieobject_punt": 53,
+ "count_straatmeubilair": 174,
+ "count_kunstwerkdeel_vlak": 5,
+ "count_pand": 96
+}

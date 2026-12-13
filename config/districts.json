@@ -1,0 +1,21 @@
+{
+  "version": 1,
+  "worlds": {
+    "legacy": {
+      "description": "Hoofdspel: echte Rotterdam-wereld (realworld.js, 3D Rotterdam + BGT + NWB). Het wereldbestand bevat alleen handmatig/via rc toegevoegde objecten.",
+      "projection": null,
+      "seed": 1,
+      "districts": {
+        "legacy-all": {"name":"Hoofdspel Rotterdam (echte wereld; handmatig geplaatste objecten)","bounds":{"x1":-1600,"z1":-1850,"x2":1100,"z2":900},"file":"config/worlds/legacy/legacy-all.json"}
+      }
+    },
+    "rotterdam-dev": {
+      "description": "Geografisch correcte ontwikkelwereld. Oorsprong (0,0) = RD 92960,436066 (Erasmusbrug). x=oost, z=zuid, meters.",
+      "projection": {"originRD":{"x":92960,"y":436066}},
+      "seed": 20261213,
+      "districts": {
+        "erasmusbrug": {"name":"Erasmusbrug / Kop van Zuid / Wilhelminapier","bounds":{"x1":-500,"z1":-500,"x2":500,"z2":500},"file":"config/worlds/rotterdam-dev/erasmusbrug.json","spawn":[20,-20,0]}
+      }
+    }
+  }
+}
