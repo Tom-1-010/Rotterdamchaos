@@ -1,5 +1,6 @@
 import {buildShoppingStreet,showAwnings,addShoppers,shopperDirection,start} from './world/shopping-street.js';
 import {resetFollow,followDistance} from './game/follow-camera.js';
+import {initRotterdam,buildRotterdam,updateRotterdam,ROTTERDAM_RESERVED,makeGlassTower} from './world/rotterdam.js';
 import {PEOPLE,loadPeople,makeRealPerson,updatePerson,playGesture} from './game/people.js';
 import * as THREE from 'three';
 import {mergeGeometries} from 'three/examples/jsm/utils/BufferGeometryUtils.js';
@@ -520,7 +521,10 @@ const KADE_Z=195, SOUTH_Z=280, SOUTH2_Z=320;
 const HARBOR={x1:-205,x2:-105,z1:95,z2:203};
 const RIVER={z1:203,z2:258};
 const BRIDGES=[-80,160];
-const WORLD={min:-335,max:335};
+const WORLD={min:-335,max:335,zMax:572};
+const SOUTH_ROWS=[400,480,550];      // Rotterdam-Zuid
+// kaartvenster (vierkant): x -460..460, z -340..580
+const MAPV={x0:-460,z0:-340,span:920};
 const colliders=[];           // {x1,x2,z1,z2}
 const nodes=new Map();        // "x,z" -> {x,z,neighbors:[key]}
 const nodeList=[];
@@ -563,7 +567,7 @@ function segmentClear(x1,z1,x2,z2){
   return true;
 }
 function buildGraph(){
-  const xs=[...ROADS_X],zs=[...ROADS_Z_LAND,KADE_Z,240,SOUTH_Z,SOUTH2_Z];
+  const xs=[...ROADS_X],zs=[...ROADS_Z_LAND,KADE_Z,240,SOUTH_Z,SOUTH2_Z,...SOUTH_ROWS];
   let list=[];
   for(const x of xs)for(const z of zs){
     if(z===240&&!BRIDGES.includes(x))continue;
@@ -572,7 +576,7 @@ function buildGraph(){
   }
   // buitenste lus rond de stad (zodat het verkeer nooit vastloopt aan de rand)
   for(const x of xs){list.push({x,z:-300});}
-  list.push({x:-300,z:-300},{x:300,z:-300},{x:-300,z:300},{x:300,z:300});
+  list.push({x:-300,z:-300},{x:300,z:-300},{x:-300,z:550},{x:300,z:550});
   for(const z of zs)if(!inWater(-300,z)&&!inWater(300,z)){}
   const seen=new Set();
   for(const n of list){
@@ -602,9 +606,8 @@ function buildGraph(){
   for(let i=0;i<xs.length-1;i++)link(nodes.get(nodeKey(xs[i],-300)),nodes.get(nodeKey(xs[i+1],-300)));
   link(nodes.get(nodeKey(-300,-300)),nodes.get(nodeKey(-240,-300)));
   link(nodes.get(nodeKey(240,-300)),nodes.get(nodeKey(300,-300)));
-  link(nodes.get(nodeKey(-300,300)),nodes.get(nodeKey(-240,300)));
-  for(let i=0;i<xs.length-1;i++)link(nodes.get(nodeKey(xs[i],300)),nodes.get(nodeKey(xs[i+1],300)));
-  link(nodes.get(nodeKey(240,300)),nodes.get(nodeKey(300,300)));
+  link(nodes.get(nodeKey(-300,550)),nodes.get(nodeKey(-240,550)));
+  link(nodes.get(nodeKey(240,550)),nodes.get(nodeKey(300,550)));
   for(const x of [-300,300]){
     for(let i=0;i<zs.length-1;i++)link(nodes.get(nodeKey(x,zs[i])),nodes.get(nodeKey(x,zs[i+1])));
     link(nodes.get(nodeKey(x,-240)),nodes.get(nodeKey(x,-300)));
@@ -664,22 +667,18 @@ function buildTerrain(){
   const g=new THREE.Group();scene.add(g);
   // basis
   const baseGrassTex=grassTex.clone();baseGrassTex.needsUpdate=true;baseGrassTex.repeat.set(150,150);
-  const base=new THREE.Mesh(new THREE.PlaneGeometry(760,760),new THREE.MeshStandardMaterial({map:baseGrassTex,bumpMap:baseGrassTex,bumpScale:.4,roughness:1,envMapIntensity:.1}));
-  base.rotation.x=-Math.PI/2;base.position.y=-.08;base.receiveShadow=true;g.add(base);
-  // Scheur (rivier)
-  const river=new THREE.Mesh(new THREE.PlaneGeometry(760,58),waterMat);
+  const base=new THREE.Mesh(new THREE.PlaneGeometry(1600,1700),new THREE.MeshStandardMaterial({map:baseGrassTex,bumpMap:baseGrassTex,bumpScale:.4,roughness:1,envMapIntensity:.1}));
+  base.rotation.x=-Math.PI/2;base.position.set(0,-.08,120);base.receiveShadow=true;g.add(base);
+  // Nieuwe Maas (rivier)
+  const river=new THREE.Mesh(new THREE.PlaneGeometry(1600,58),waterMat);
   river.rotation.x=-Math.PI/2;river.position.set(0,.02,230);g.add(river);
   // havenbak
   const harborW=new THREE.Mesh(new THREE.PlaneGeometry(HARBOR.x2-HARBOR.x1,HARBOR.z2-HARBOR.z1+9),harborWaterMat);
   harborW.rotation.x=-Math.PI/2;harborW.position.set((HARBOR.x1+HARBOR.x2)/2,.02,(HARBOR.z1+HARBOR.z2)/2+2);g.add(harborW);
-  // water achter de horizon (zuidelijke Maasvlakte-zee)
-  const sea=new THREE.Mesh(new THREE.PlaneGeometry(1600,300),seaWaterMat);
-  sea.rotation.x=-Math.PI/2;sea.position.set(0,-.02,430);g.add(sea);
-  // zuidelijke oever (Rozenburg-achtig)
-  const southBank=new THREE.Mesh(new THREE.BoxGeometry(760,1,86),new THREE.MeshStandardMaterial({map:grassTex,roughness:1}));
-  southBank.position.set(0,-.4,301);southBank.receiveShadow=true;g.add(southBank);
-  const farBank=new THREE.Mesh(new THREE.BoxGeometry(1600,1.2,190),new THREE.MeshStandardMaterial({color:0x5c6a78,roughness:1}));
-  farBank.position.set(0,-.3,360);g.add(farBank);
+  // Rotterdam-Zuid: stadsgrond ten zuiden van de Maas
+  const southBank=new THREE.Mesh(new THREE.BoxGeometry(700,1,320),new THREE.MeshStandardMaterial({map:pavementTex,roughness:.95,envMapIntensity:.15}));
+  southBank.material.map=pavementTex.clone();southBank.material.map.needsUpdate=true;southBank.material.map.repeat.set(70,32);
+  southBank.position.set(0,-.52,420);southBank.receiveShadow=true;g.add(southBank);
   // kades: betonnen muren langs Scheur (met brugopeningen) en haven
   const quayMat=concreteMat;
   const wall=(x,z,w,d,h=1.1)=>{
@@ -742,8 +741,9 @@ function zCrossesRiver(z1,z2){return Math.min(z1,z2)<258&&Math.max(z1,z2)>203;}
 function buildBridges(){
   const g=new THREE.Group();scene.add(g);
   const deckMat=new THREE.MeshStandardMaterial({map:asphaltTex,bumpMap:asphaltTex,bumpScale:.4,color:0x9aa0ad,roughness:.8,envMapIntensity:.2});
-  const steelMat=new THREE.MeshStandardMaterial({color:0x0e8fb5,roughness:.4,metalness:.6});
   for(const cx of BRIDGES){
+    // Erasmusbrug wit, Willemsbrug rood
+    const steelMat=new THREE.MeshStandardMaterial({color:cx===-80?0xf0f2f0:0xc8202a,roughness:.4,metalness:.4});
     const segs=8,z0=186,z1=284;
     for(let i=0;i<segs;i++){
       const za=lerp(z0,z1,i/segs),zb=lerp(z0,z1,(i+1)/segs),zm=(za+zb)/2;
@@ -759,8 +759,9 @@ function buildBridges(){
         rail.rotation.x=-Math.atan2(hb-ha,zb-za);g.add(rail);
       }
       if(i===2||i===5){
-        const pil=new THREE.Mesh(new THREE.CylinderGeometry(2.4,3,7,10),concreteMat);
-        pil.position.set(cx,1.6,zm);g.add(pil);
+        const top=Math.min(ha,hb)-.75,ph=top+4; // pijler eindigt onder het dek
+        const pil=new THREE.Mesh(new THREE.CylinderGeometry(2.4,3,ph,10),concreteMat);
+        pil.position.set(cx,top-ph/2,zm);g.add(pil);
       }
     }
     // zij-colliders tegen vallen
@@ -791,6 +792,7 @@ function reservedRects(){
     {x1:-20,x2:110,z1:-322,z2:-248,name:'station'},
     {x1:HARBOR.x1-30,x2:HARBOR.x2+34,z1:HARBOR.z1-16,z2:HARBOR.z2+4,name:'haven'},
     {x1:158,x2:322,z1:182,z2:202,name:'dijk'},
+    ...ROTTERDAM_RESERVED,
   ];
 }
 function box(w,h,d,mat,x,y,z,parent=scene,shadow=true){
@@ -892,7 +894,7 @@ function makeBuilding(x,z,w,d,h,matIdx,highStreet=false){
 function buildCityBlocks(){
   const reserves=reservedRects();
   const xBounds=[[-320,-240],[-240,-160],[-160,-80],[-80,0],[0,80],[80,160],[160,240],[240,320]];
-  const zBounds=[[-320,-240],[-240,-160],[-160,-80],[-80,0],[0,80],[80,160],[160,187]];
+  const zBounds=[[-320,-240],[-240,-160],[-160,-80],[-80,0],[0,80],[80,160],[160,187],[280,320],[320,400],[400,480],[480,550]];
   const pavCol=[0x9a958c,0xa8a29a,0x8f8b84,0xb0a89c];
   let matIdx=randInt(0,5);
   for(const [bx1,bx2] of xBounds)for(const [bz1,bz2] of zBounds){
@@ -900,8 +902,6 @@ function buildCityBlocks(){
     const inner={x1:bx1+9.5,x2:bx2-9.5,z1:bz1+9.5,z2:bz2-9.5};
     const cx=(inner.x1+inner.x2)/2,cz=(inner.z1+inner.z2)/2;
     if(reserves.some(r=>rectsOverlap(inner,r)))continue;
-    // zuidelijke strook alleen dichter bij de bruggen bebouwen
-    if(cz>258)continue;
     const roll=cx===40&&cz===40?1:Math.random();
     const bw=inner.x2-inner.x1,bd=inner.z2-inner.z1;
     if(roll<.13){
@@ -934,22 +934,25 @@ function buildCityBlocks(){
       if(Math.random()<.16){plantTree(lerp(inner.x1,inner.x2,(i+.5)/cols)+rand(-4,4),lerp(inner.z1,inner.z2,(j+.5)/rows)+rand(-4,4),rand(.8,1.2));continue;}
       const px=lerp(inner.x1,inner.x2,(i+.5)/cols),pz=lerp(inner.z1,inner.z2,(j+.5)/rows);
       const pw=(bw/cols)*rand(.62,.85),pd=(bd/rows)*rand(.62,.85);
-      const dc=dist2d(px,pz,10,-25);
-      let hgt=lerp(38,9,clamp(dc/260,0,1))+rand(-2,9);
-      if(px<-170||pz>115)hgt=rand(5.5,10); // havenloodsen laag
-      hgt=clamp(hgt,5,52);
       const b={x1:px-pw/2-.5,z1:pz-pd/2-.5,x2:px+pw/2+.5,z2:pz+pd/2+.5};
       if(rectsOverlap(b,{x1:HARBOR.x1-4,x2:HARBOR.x2+4,z1:HARBOR.z1-4,z2:HARBOR.z2+2}))continue;
+      // Rotterdamse skyline: hoogbouw rond Centraal/Coolsingel en op de Kop van Zuid
+      const kvz=pz>262&&pz<400&&px>-250&&px<90;
+      const cs=pz<-150&&pz>-250&&px>-100&&px<100;
+      const coolsingel=pz>-160&&pz<0&&px>-100&&px<0&&Math.random()<.45;
+      if(kvz||cs||coolsingel){
+        const th=kvz?rand(38,78):cs?rand(45,90):rand(30,55);
+        makeGlassTower(px,pz,Math.min(pw,26),Math.min(pd,26),th,matIdx++);
+        continue;
+      }
+      const dc=dist2d(px,pz,10,-25);
+      let hgt=lerp(38,9,clamp(dc/260,0,1))+rand(-2,9);
+      if(px<-170||(pz>115&&pz<260))hgt=rand(5.5,10); // havenloodsen laag
+      if(pz>262)hgt=pz>470?rand(9,16):rand(14,26); // Zuid: portiekflats en rijtjes
+      hgt=clamp(hgt,5,52);
       makeBuilding(px,pz,pw,pd,hgt,matIdx++);
       if(Math.random()<.3)plantTree(px+pw/2+2.4,pz+rand(-pd/2,pd/2),rand(.75,1.05));
     }
-  }
-  // zuidelijke oever: verspreide huizen + bomen
-  for(let x=-280;x<300;x+=rand(34,58)){
-    if(Math.abs(x+80)<16||Math.abs(x-160)<16)continue;
-    const z=rand(272,312);
-    makeBuilding(x,z,rand(10,16),rand(9,14),rand(4.5,8),matIdx++);
-    if(Math.random()<.7)plantTree(x+rand(9,15),z+rand(-3,4),rand(.8,1.3));
   }
 }
 /* ---- bomen & palmen ---- */
@@ -1074,7 +1077,7 @@ function placeBoulevardPalms(){
     if(BRIDGES.some(b=>Math.abs(x-b)<13))continue;
     if(Math.random()<.82)plantPalm(x+rand(-2,2),187.5,rand(-.4,.4));
   }
-  for(let x=-30;x<70;x+=16)plantPalm(x,-60,false); // Koningsplein
+  for(let x=-30;x<70;x+=16)plantPalm(x,-60,false); // Schouwburgplein
 }
 function streetSign(x,z,text,ry){
   const g=new THREE.Group();g.position.set(x,0,z);g.rotation.y=ry;
@@ -1154,7 +1157,7 @@ function buildChurch(){
   const sign=textPlane('GROTE OF SINT-MATTHEÜSKERK',17,1.7,{bg:'#2b2118',fg:'#ffd98a',w:1024,h:100});
   sign.position.set(8.15,10.1,0);sign.rotation.y=Math.PI/2;g.add(sign);
 }
-function buildKoningsplein(){
+function buildSchouwburgplein(){
   const g=new THREE.Group();g.position.set(40,0,-40);scene.add(g);
   const slab=new THREE.Mesh(new THREE.BoxGeometry(62,.18,62),pavementMat);
   slab.position.y=.05;slab.receiveShadow=true;g.add(slab);
@@ -1189,7 +1192,7 @@ function buildKoningsplein(){
       shrub.position.set(n*.55,.46,0);planter.add(shrub);
     }
   }
-  const sign=textPlane('KONINGSPLEIN',18,2.2,{bg:'#123a6d',sub:'MAASSLUIS • ANNO 1341',w:1024,h:140});
+  const sign=textPlane('SCHOUWBURGPLEIN',18,2.2,{bg:'#123a6d',sub:'ROTTERDAM • 010',w:1024,h:140});
   sign.position.set(0,5.2,31.4);g.add(sign);
   for(const px of [-7.5,7.5]){
     const post=new THREE.Mesh(new THREE.CylinderGeometry(.18,.22,5.4,8),metalMat);
@@ -1216,7 +1219,7 @@ function buildStadhuis(){
   const tower=box(9,24,9,brick,0,12,-6,g);
   const spire=new THREE.Mesh(new THREE.ConeGeometry(6.6,8,4),new THREE.MeshStandardMaterial({color:0x3f6b57,roughness:.6}));
   spire.position.set(0,28,-6);spire.rotation.y=Math.PI/4;spire.castShadow=true;g.add(spire);
-  const sign=textPlane('STADHUIS MAASSLUIS',20,2.4,{bg:'#3b1d12',fg:'#ffd98a',w:1024,h:120});
+  const sign=textPlane('STADHUIS ROTTERDAM',20,2.4,{bg:'#3b1d12',fg:'#ffd98a',w:1024,h:120});
   sign.position.set(0,11.5,10.3);g.add(sign);
   for(const fx of [-14,14]){
     const pole=new THREE.Mesh(new THREE.CylinderGeometry(.1,.14,9,7),metalMat);
@@ -1229,7 +1232,7 @@ function buildPoliceStation(){
   const g=new THREE.Group();g.position.set(-120,0,40);scene.add(g);
   const m=box(30,13,22,facadeMats[6],0,6.5,0,g);
   box(31,1.4,23,new THREE.MeshStandardMaterial({color:0x1d4e89,roughness:.6}),0,13.6,0,g);
-  const sign=textPlane('POLITIE',16,3,{bg:'#123a6d',fg:'#ffffff',sub:'MAASSLUIS',w:1024,h:200});
+  const sign=textPlane('POLITIE',16,3,{bg:'#123a6d',fg:'#ffffff',sub:'ROTTERDAM-RIJNMOND',w:1024,h:200});
   sign.position.set(0,11,11.3);g.add(sign);
   const cell=box(12,9,14,facadeMats[3],24,4.5,-2,g);
   // cellenblok-tekst?
@@ -1254,7 +1257,7 @@ function buildStation(){
   const glass=new THREE.MeshStandardMaterial({color:0x9be8ff,roughness:.1,metalness:.6,emissive:0x2a6a8a,emissiveIntensity:.35});
   box(80,5,18.4,glass,0,4.6,0,g);
   box(96,1.1,26,new THREE.MeshStandardMaterial({color:0x37474f,roughness:.6}),0,11.4,0,g);
-  const sign=textPlane('MAASSLUIS',34,4.6,{bg:'#123a6d',fg:'#ffffff',sub:'STATION • RIJNDAMSELIJN',w:1024,h:150});
+  const sign=textPlane('ROTTERDAM CENTRAAL',34,4.6,{bg:'#003082',fg:'#ffffff',sub:'NS • RET METRO • TRAM',w:1024,h:150});
   sign.position.set(0,9.2,9.5);g.add(sign);
   const s2=sign.clone();s2.rotation.y=Math.PI;s2.position.set(0,9.2,-9.5);g.add(s2);
   // perrons
@@ -1393,7 +1396,7 @@ function buildHarbor(){
     g.add(buoy);ships.push({group:buoy,type:'buoy',phase:rand(10)});
   }
   // havensignalen
-  const sign=textPlane('HAVEN MAASSLUIS',26,3.4,{bg:'#0b3d5c',sub:'DRECHTHAVEN • NR 3',w:1024,h:150});
+  const sign=textPlane('PARKHAVEN',26,3.4,{bg:'#0b3d5c',sub:'HAVENBEDRIJF ROTTERDAM',w:1024,h:150});
   sign.position.set((HARBOR.x1+HARBOR.x2)/2,7,HARBOR.z1-2);g.add(sign);
 }
 function shipHull(len,beam,matCol){
@@ -1457,16 +1460,9 @@ function buildSkyline(){
   for(let i=0;i<46;i++){
     const x=rand(-560,560),h=rand(18,95),w=rand(12,30);
     if(Math.abs(x)<240&&Math.random()<.5)continue;
-    const b=box(w,h,w,sil,x,h/2-1,rand(348,430),g,false);
+    const b=box(w,h,w,sil,x,h/2-1,Math.random()<.5?rand(640,720):rand(-470,-420),g,false);
     b.castShadow=false;
   }
-  // Euromast-silhouet
-  const mast=new THREE.Mesh(new THREE.CylinderGeometry(1.6,5,110,8),sil);
-  mast.position.set(215,55,378);g.add(mast);
-  const disc=new THREE.Mesh(new THREE.CylinderGeometry(13,10,6,12),sil);
-  disc.position.set(215,86,378);g.add(disc);
-  const cab=new THREE.Mesh(new THREE.CylinderGeometry(6,6,9,10),sil);
-  cab.position.set(215,108,378);g.add(cab);
 }
 function buildGarageAndShops(){
   // garage voor missies (bij station)
@@ -2362,7 +2358,7 @@ function updatePeds(dt){
       const dp=dist2d(pos.x,pos.z,pp.x,pp.z);
       if(dp<6&&ped.talkCool<=0){
         ped.talkCool=rand(14,30);
-        showSubtitle(choice(['Mooie dag aan de Scheur, hè?','Heb je de nieuwe havenkraan gezien?','De kerkklok loopt achter…','Verse vis bij Klaas vandaag!','Wat een zonsondergang!','Let op, er rijdt een gek rond…']),2000);
+        showSubtitle(choice(['Mooie dag aan de Maas, hè?','Heb je De Kuip vanavond gezien? Feyenoord won!','Even een broodje bij de Markthal halen.','Neem jij de tram of de watertaxi?','Wat een zonsondergang!','Let op, er rijdt een gek rond…']),2000);
       }
     }
     if(ped.pauseT>0){
@@ -2379,7 +2375,7 @@ function updatePeds(dt){
       ped.group.rotation.y=ped.yaw;
     }
     collideCircle(pos,.45);
-    pos.x=clamp(pos.x,-332,332);pos.z=clamp(pos.z,-332,332);
+    pos.x=clamp(pos.x,-332,332);pos.z=clamp(pos.z,-332,WORLD.zMax-3);
     pos.y=.116+groundHeight(pos.x,pos.z);
     // zachte botsing met speler (te voet)
     if(player.mode==='foot'){
@@ -2709,7 +2705,7 @@ function updatePlayerFoot(dt){
   // botsing
   const hitWall=collideCircle(pos,.55);
   if(hitWall&&player.speedNow>5.5&&G.elapsed-player.lastHurt>0.6){/* zacht */}
-  pos.x=clamp(pos.x,-333,333);pos.z=clamp(pos.z,-333,333);
+  pos.x=clamp(pos.x,-333,333);pos.z=clamp(pos.z,-333,WORLD.zMax-2);
   if(inWater(pos.x,pos.z)&&player.jumpY<1.2){
     pos.x=player.lastPos.x;pos.z=player.lastPos.z;
   }
@@ -3531,13 +3527,13 @@ function updateMarkerVisual(t){
 }
 const MAIN_MISSIONS=[
   {type:'delivery',name:'01 • DE HAVENKADE',reward:250,pickup:[10,-12],dropoff:[27,-27],dropoffName:'Ome Henk bij de fontein',
-   desc:'Haal het pakketje op bij het Koningsplein.',who:'SANNE',
+   desc:'Haal het pakketje op bij het Schouwburgplein.',who:'SANNE',
    intro:'Rico, haal het pakketje op. Ome Henk wacht bij de fontein.'},
   {type:'delivery',name:'02 • SPOEDKLUS',reward:450,pickup:[96,-236],dropoff:[103,-24],time:80,who:'BAAS VAN DER MEER',
    desc:'Stap in een auto en bezorg de medische zending bij het ziekenhuis. Voor de klok!',
    intro:'Garage Van der Meer naar ziekenhuis Maasland. Gas erop, maar vermijd de politie ermee.'},
   {type:'race',name:'03 • SCHEURBRUG SPRINT',reward:700,time:95,who:'RICO',
-   desc:'Volg de blauwe checkpoints: over de Scheurbrug, langs de zuidelijke oever en terug naar het plein!',
+   desc:'Volg de blauwe checkpoints: over de Erasmusbrug, langs de Kop van Zuid en terug naar het plein!',
    intro:'De bruggen roepen! Pak de checkpoints in volgorde. Eerst als de bliksem, boetes komen later.'},
   {type:'steal',name:'04 • DE PINK LADY',reward:1000,dropoff:[96,-226],who:'SANNE',
    desc:'Jat de opvallende roze sportwagen bij de westhaven en lever hem af bij Garage Van der Meer.',
@@ -3552,10 +3548,10 @@ const MAIN_MISSIONS=[
 const RACE1=[[80,160],[80,195],[160,195],[160,240],[160,280],[80,280],[0,280],[-80,280],[-80,240],[-80,195],[-80,80],[0,80]];
 const RACE2=[[0,80],[-80,80],[-160,80],[-240,80],[-240,160],[-240,195],[-240,160],[-240,80],[-160,80],[-80,80],[-80,160],[-80,195]];
 const DELIVERY_SPOTS=[
-  {n:'Café Haven • Koningsplein',p:[10,-12]},{n:'Garage Van der Meer',p:[96,-236]},
+  {n:'Café Haven • Schouwburgplein',p:[10,-12]},{n:'Garage Van der Meer',p:[96,-236]},
   {n:'Ziekenhuis Maasland',p:[103,-24]},{n:'Politiebureau',p:[-104,62]},
   {n:'Westhaven • Kraan 1',p:[-226,124]},{n:'Oosthaven • Kraan 2',p:[-84,158]},
-  {n:'Maasboulevard',p:[120,184]},{n:'Station Maassluis',p:[20,-252]},
+  {n:'Maasboulevard',p:[120,184]},{n:'Rotterdam Centraal',p:[20,-252]},
   {n:'Kerkplein',p:[-24,-8]},{n:'Stadhuis',p:[-24,66]},
 ];
 function randomDeliveryDef(idx){
@@ -3649,7 +3645,7 @@ function completeMission(){
   spawnBurst(p,0xffd23c,16,4,2,.8,-4,4);
   spawnBurst(p,0xff71ce,12,3,1.7,.7,-4,4);
   if(mission.vehicle){mission.vehicle.marked=false;mission.vehicle=null;}
-  showSubtitle(choice(['Mooi werk, Rico.','Zo rol je de centen binnen.','De haven van Maassluis is van jou.']),2400,'SANNE');
+  showSubtitle(choice(['Mooi werk, Rico.','Zo rol je de centen binnen.','Rotterdam is van jou, man.']),2400,'SANNE');
   mission.idx++;
   saveGame();
 }
@@ -3781,10 +3777,10 @@ function addCrime(points,label='',silent=false){
   G.saveDirty=true;
   if(after>before&&!silent){
     const lines=[
-      'We hebben een verdachte gezien in Maassluis. Eenheden, gaan jullie erheen?',
+      'We hebben een verdachte gezien in Rotterdam-Centrum. Eenheden, gaan jullie erheen?',
       'Meldingen over roekeloos rijgedrag. Politie rolt uit!',
       'De verdachte is bekend bij de haven. Zet de achtervolging in!',
-      'Meerdere eenheden nodig bij de Scheurbrug!',
+      'Meerdere eenheden nodig bij de Erasmusbrug!',
       'ALLE EENHEDEN: pak die crimineel!'
     ];
     showSubtitle(lines[clamp(after-1,0,4)],2600,'DISPATCH');
@@ -4004,18 +4000,19 @@ function fmtTime(s){
 
 /* ================= KAARTEN ================= */
 function drawMap(ctx,size,big,t){
-  const X=x=>(x+340)/680*size, Y=z=>(z+340)/680*size;
+  const X=x=>(x-MAPV.x0)/MAPV.span*size, Y=z=>(z-MAPV.z0)/MAPV.span*size;
   ctx.clearRect(0,0,size,size);
-  // water overal
-  ctx.fillStyle='#176f7d';ctx.fillRect(0,0,size,size);
-  // land noord + zuidelijke oever
-  ctx.fillStyle='#77875f';
-  ctx.fillRect(0,0,size,Y(203));
-  ctx.fillRect(0,Y(258),size,size-Y(258));
-  // stadsplattegrond
+  // polder rondom
+  ctx.fillStyle='#77875f';ctx.fillRect(0,0,size,size);
+  // stadsplattegrond noord (Centrum) en zuid (Kop van Zuid / Feijenoord)
   ctx.fillStyle='#d3cbbb';
   ctx.fillRect(X(-320),Y(-320),X(320)-X(-320),Y(203)-Y(-320));
-  ctx.fillRect(X(-320),Y(258),X(320)-X(-320),Y(340)-Y(258));
+  ctx.fillRect(X(-330),Y(258),X(330)-X(-330),Y(560)-Y(258));
+  // parken en De Kuip
+  ctx.fillStyle='#8fa874';
+  ctx.fillRect(X(-310),Y(10),X(-250)-X(-310),Y(150)-Y(10));
+  ctx.fillStyle='#b23a35';
+  ctx.beginPath();ctx.ellipse(X(280),Y(440),(X(310)-X(250))/2,(Y(465)-Y(415))/2,0,0,7);ctx.fill();
   ctx.fillStyle='#ada798';
   for(const b of colliders)if(b.x2-b.x1>4&&b.z2-b.z1>4)
     ctx.fillRect(X(b.x1),Y(b.z1),X(b.x2)-X(b.x1),Y(b.z2)-Y(b.z1));
@@ -4048,6 +4045,9 @@ function drawMap(ctx,size,big,t){
   ctx.beginPath();
   for(const bx of BRIDGES){ctx.moveTo(X(bx),Y(190));ctx.lineTo(X(bx),Y(280));}
   ctx.stroke();
+  // tramlijn 25
+  ctx.strokeStyle='#d4202a';ctx.lineWidth=size*(big?.006:.007);ctx.setLineDash([size*.01,size*.006]);
+  ctx.beginPath();ctx.moveTo(X(-80),Y(-238));ctx.lineTo(X(-80),Y(478));ctx.stroke();ctx.setLineDash([]);
   const label=(txt,x,z,col='#ffffff',fs=null)=>{
     if(!big&&fs===null&&txt.length>2)return;
     ctx.font=`700 ${fs||(big?size*.021:size*.03)}px Rajdhani, sans-serif`;
@@ -4064,25 +4064,37 @@ function drawMap(ctx,size,big,t){
     ctx.fillText(letter,X(x),Y(z)+1);
   };
   if(big){
-    label('DE  SCHEUR',-224,231,'#bdf3ff',size*.034);
-
-    label('Grote Kerk',-40,-40);
-    label('Koningsplein',40,-62);
+    label('NIEUWE  MAAS',-250,231,'#bdf3ff',size*.03);
+    label('Laurenskerk',-40,-40);
+    label('Schouwburgplein',40,-62);
     label('Stadhuis',-40,40);
-    label('Haven',-155,150,'#bdf3ff');
-    label('Westhavenweg',-240,20);
-    label('Maasboulevard',120,178);
-    label('Scheurbruggen',-42,238,'#bdf3ff');
-    label('Station',0,-278);
+    label('Parkhaven',-155,150,'#bdf3ff');
+    label('Euromast',-280,104);
+    label('Delfshaven',-280,58);
+    label('Markthal',120,104);
+    label('Kubuswoningen',200,96);
+    label('Witte Huis',280,104);
+    label('Boompjes',60,178);
+    label('Erasmusbrug',-42,232,'#ffffff');
+    label('Willemsbrug',200,232,'#ff9a9a');
+    label('Rotterdam Centraal',0,-300);
+    label('Coolsingel',-80,-120);
     label('Ziekenhuis',120,-40);
     label('Politie',-120,40);
-    label('Garage',96,-252);
-    label('Rotterdam →',120,313,'#9fb4cc',size*.026);
+    label('Kop van Zuid',-80,345,'#ffffff',size*.026);
+    label('Hotel New York',-200,286);
+    label('De Rotterdam',-40,286);
+    label('Feijenoord',100,440);
+    label('De Kuip',280,440,'#ffffff');
+    label('Afrikaanderwijk',-160,515);
   }else{
     icon('H',120,-40,'#45c8aa');
     icon('P',-120,40,'#2266dd');
-    icon('S',0,-278,'#e8a91c');
+    icon('CS',0,-278,'#e8a91c');
     icon('✚',-40,-40,'#c9a44a');
+    icon('E',-280,120,'#d23b3b');
+    icon('M',120,120,'#f39c12');
+    icon('⚽',280,440,'#c8102e');
   }
   if(big){
     // verkeer
@@ -4134,8 +4146,8 @@ function drawMap(ctx,size,big,t){
 function drawMinimap(){
   const c=$('minimap');if(!c)return;
   const ctx=c.getContext('2d'),p=player.group.position;
-  const zoom=3.6,k=392*zoom/680;
-  ctx.save();ctx.translate(196-(p.x+340)*k,196-(p.z+340)*k);
+  const zoom=3.6*MAPV.span/680,k=392*zoom/MAPV.span;
+  ctx.save();ctx.translate(196-(p.x-MAPV.x0)*k,196-(p.z-MAPV.z0)*k);
   drawMap(ctx,392*zoom,false,performance.now()/1000);
   ctx.restore();
   const target=mission.active&&missionTargetPos();
@@ -4168,7 +4180,7 @@ function saveGame(manual=false){
     }));
   }catch(e){}
   G.saveDirty=false;
-  if(manual)showToast('SPEL BEWAARD',manual?'Tot snel in Maassluis.':'',1300);
+  if(manual)showToast('SPEL BEWAARD',manual?'Tot snel in Rotterdam.':'',1300);
 }
 function applyLoadedSave(){
   if(!loadedSave)return;
@@ -4229,13 +4241,14 @@ document.addEventListener('visibilitychange',()=>{if(document.hidden&&G.started&
 /* ================= WERELD OPBOUWEN ================= */
 const scenery=[];
 function initWorld(){
+  initRotterdam(rdCtx());
   buildGraph();
   buildTerrain();
   buildRoads();
   buildBridges();
   buildCityBlocks();finishTrim();
   buildChurch();
-  buildKoningsplein();
+  buildSchouwburgplein();
   buildStadhuis();
   buildPoliceStation();
   buildHospital();
@@ -4244,6 +4257,7 @@ function initWorld(){
   buildShips();
   buildSkyline();
   buildGarageAndShops();
+  buildRotterdam(rdCtx());
   for(let x=-144;x<145;x+=18)if(Math.abs(x%80)>12)plantTree(x,170,1.24);
   plantStreetlights();
   placeStreetSigns();
@@ -4276,6 +4290,13 @@ function initWorld(){
   updateDayCycle(0);
 }
 
+function rdCtx(){
+  return {scene,addCollider,canvasTex,textPlane,plantTree,groundHeight,windowMats,facadeMats,
+    grassMat,pavementMat,asphaltMat,
+    playerPos:()=>player.mode==='foot'&&player.group?player.group.position:null,
+    onHit:sp=>{if(G.started&&G.elapsed-player.lastHurt>1){damagePlayer(Math.min(40,sp*3));showSubtitle('Ding ding! Kijk uit voor de tram!',1600,'TRAMBESTUURDER');}}};
+}
+let _rdCtx=null;
 /* ================= HOOFDLOOP ================= */
 let lastNow=performance.now();
 let mapDrawT=0; // kaart op ~8 fps tekenen i.p.v. elke frame (canvas2d + shadowBlur is traag)
@@ -4312,6 +4333,7 @@ function simulate(nowMs,step,render=true){
       maintainTraffic(dt);
     }
     updatePeds(dt);
+    updateRotterdam(dt,_rdCtx||(_rdCtx=rdCtx()));
     if(player.ch)updatePerson(player.ch,dt,camera.position);
     for(const ped of peds)if(ped.group.visible)updatePerson(ped.ch,dt,camera.position);
     updateProps(dt);
@@ -4363,7 +4385,7 @@ async function boot(){
   try{
     initWorld();
   }catch(err){
-    console.error('Fout bij opbouwen van Maassluis:',err);
+    console.error('Fout bij opbouwen van Rotterdam:',err);
     const sub=document.querySelector('.t-sub');
     if(sub)sub.style.display="block";
     if(sub)sub.textContent='⚠ Er ging iets mis bij het laden — zie console (F12)';
