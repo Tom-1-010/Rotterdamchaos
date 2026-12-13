@@ -24,6 +24,7 @@ import {nodeSpeedMS} from './world/osm-data.js';
 import {buildErasmusDeck,updateDeckNight} from './world/bridgedeck.js';
 import {buildTrams,updateTrams,tramCircles,setTramNight,placeTramNear,tramInfo,stopSignPose} from './world/trams.js';
 import {buildBoats,updateBoats,setBoatsNight,boatInfo} from './world/boats.js';
+import {buildStadhuisplein,setPleinNight,pleinUpdate,SKIHUT,pleinInfo} from './world/stadhuisplein.js';
 import {makeBicycle,poseCyclist,setBikeNight,BIKE} from './game/cyclists.js';
 const TRAMC=[];
 // duw een cirkel (pos, r) buiten de trams; true bij contact
@@ -2195,7 +2196,7 @@ function updateDayCycle(dt){
   nightFactor=clamp(lerp(a.night,b.night,t)*1.15,0,1);
   if(scene.userData.starMat)scene.userData.starMat.opacity=nightFactor*.9;
   updateDeckNight(nightFactor);
-  setTramNight(nightFactor);setBoatsNight(nightFactor);
+  setTramNight(nightFactor);setBoatsNight(nightFactor);setPleinNight(nightFactor);
   setBikeNight(nightFactor);
   setEmcNight(nightFactor);
   if(RW.setFacadeGlow)RW.setFacadeGlow(.1+.32*(1-nightFactor)*clamp(sunLight.intensity/2.6,.4,1));
@@ -2837,6 +2838,7 @@ function mapOsm(ctx,ppm,big,txt,dot){
   ctx.restore();
   if(big&&ppm>1.4)for(const [x,z,n,k] of O.pois){dot(x,z,2.6,POI_COL[k]||'#aaa',null);if(ppm>2.3)txt(n,x,z-7/ppm,9,'#e8e4da');}
   for(const [x,z] of O.piers)dot(x,z,big?5:4.5,'#2f7fd0','#fff',1.5);
+  if(pleinInfo.built){const [x,z]=SKIHUT.front;dot(x,z,big?6:5,'#8a5a2b','#fff',1.5);txt('⛷',x,z,big?9:8,'#fff');if(big&&ppm>.9)txt(SKIHUT.name,x,z-12/ppm,11,'#ffe2b8');}
   for(const [x,z,n] of OSM_MAP.trams){dot(x,z,big?4.5:4,'#d4202a','#fff',1.5);if(big&&ppm>1.0)txt(n,x,z-11/ppm,10,'#ffd9d9');}
   for(const [x,z,n] of O.metro){dot(x,z,big?7:6,'#e3001b','#fff',1.5);txt('M',x,z,big?9:8,'#fff');if(big&&ppm>.7)txt(n,x,z+13/ppm,11,'#ffb3b3');}
 }
@@ -3043,6 +3045,9 @@ function simulate(nowMs,step,render=true){
     });
     tramCircles(TRAMC);
     updateBoats(dt,camera.position);
+    {const pu=pleinUpdate(player.group.position,RW);
+      if(pu.ev==='enter')showToast(SKIHUT.name,SKIHUT.adres+' • Après-ski, het hele jaar',2600);
+      else if(pu.ev==='leave')showToastSmall('Stadhuisplein');}
     maintainCyclists(dt);
     updateCyclists(dt);
     updatePeds(dt);
@@ -3087,6 +3092,10 @@ window.__debugView=v=>{
   if(v.drive)G.debugDrive=v.drive;
   if(v.tramAt)console.log('tram geplaatst',placeTramNear(v.tramAt[0],v.tramAt[1]));
   if(v.atBoat!==undefined){const b=boatInfo()[v.atBoat];if(b){const w=RW.waterLevel,d=v.dist||22;G.debugCam={cam:[b.x+d*.7,w+(v.h||7),b.z+d*.7],look:[b.x,w+1.5,b.z],fov:55};}}
+  if(v.skihut){const S=SKIHUT,c=Math.cos(S.yaw),s=Math.sin(S.yaw),W=(u,f)=>[S.front[0]+u*c+f*s,S.front[1]-u*s+f*c];
+    if(v.skihut==='outside'){const a=W(1.5,-7.5),b=W(0,1);G.debugCam={cam:[a[0],S.floor+1.7,a[1]],look:[b[0],S.floor+2.8,b[1]],fov:60};}
+    else if(v.skihut==='player'){const a=W(S.door.u,-3);teleportPlayer(a[0],a[1],S.yaw);resetFollow(CAM,player.yaw);}
+    else{const a=W(-1.9,1.2),b=W(1.4,8.5);G.debugCam={cam:[a[0],S.floor+1.65,a[1]],look:[b[0],S.floor+1.2,b[1]],fov:62};}}
   if(v.atStop){const s=stopSignPose(v.atStop);if(s){const fx=Math.sin(s.yaw),fz=Math.cos(s.yaw),d=v.dist||6;G.debugCam={cam:[s.x+fx*d+fz*2,s.y+1.7,s.z+fz*d-fx*2],look:[s.x,s.y+2.2,s.z],fov:55};}}
   if(v.cyclists)for(let i=0;i<v.cyclists;i++)spawnCyclist(6);
   if(v.atCyclist!==undefined&&cyclists.length){const c=cyclists[v.atCyclist%cyclists.length],p=c.group.position,ry=c.group.rotation.y+(v.side||0);
@@ -3094,7 +3103,7 @@ window.__debugView=v=>{
 };
 window.__stopPose=name=>stopSignPose(name);
 window.__stats=()=>({calls:renderer.info.render.calls,tris:renderer.info.render.triangles,geos:renderer.info.memory.geometries,texs:renderer.info.memory.textures,
-  rw:RW.stats,trams:tramInfo(),boats:boatInfo(),vehicles:vehicles.length,peds:peds.length,cyclists:cyclists.length,player:player.group.position.toArray().map(v=>+v.toFixed(1))});
+  rw:RW.stats,trams:tramInfo(),boats:boatInfo(),plein:pleinInfo,interior:(RW.interiorAt&&RW.interiorAt(player.group.position.x,player.group.position.z)?.name)||null,vehicles:vehicles.length,peds:peds.length,cyclists:cyclists.length,player:player.group.position.toArray().map(v=>+v.toFixed(1))});
 // testhaak: wat ligt er onder schermpunt (nx, ny in -1..1)?
 window.__pick=(nx,ny)=>{
   const rc=new THREE.Raycaster();rc.setFromCamera(new THREE.Vector2(nx,ny),camera);
@@ -3176,6 +3185,7 @@ async function boot(){
     try{buildErasmusDeck(scene,RW);}catch(err){console.warn('Erasmusbrug-dek',err);}
     try{const tr=buildTrams(scene,RW,10);console.log('trams',tr);}catch(err){console.warn('trams',err);}
     try{const bt=buildBoats(scene,RW);console.log('boten',bt);}catch(err){console.warn('boten',err);}
+    try{console.log('stadhuisplein',buildStadhuisplein(scene,RW));}catch(err){console.warn('stadhuisplein',err);}
     }
     prewarmVehicles();
     // 2) mensen

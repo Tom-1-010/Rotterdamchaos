@@ -27,6 +27,14 @@ await step('kaart opent en sluit (M)',async()=>{
   await page.keyboard.press('m');await advance(page,200);assert.equal((await state(page)).mode,'foot');});
 await step('inventaris/slow-motion wiel (Tab)',async()=>{
   const s0=await state(page);assert.ok(s0.inventory);});
+await step('De Après Skihut is begaanbaar (Stadhuisplein)',async()=>{
+  const st=await page.evaluate(()=>window.__stats());
+  if(!st.plein?.built)return; // ontwikkelwereld/zonder echte stad
+  await page.evaluate(()=>window.__debugView({skihut:'player'}));await advance(page,600);
+  assert.equal((await page.evaluate(()=>window.__stats())).interior,null,'start buiten');
+  await page.keyboard.down('w');await advance(page,2600);await page.keyboard.up('w');await advance(page,300);
+  const b=await page.evaluate(()=>window.__stats());
+  assert.equal(b.interior,'De Après Skihut','speler staat op '+JSON.stringify(b.player));});
 await step('geen console-errors',async()=>{assert.deepEqual(g.errors,[]);});
 await step('draw calls onder budget',async()=>{
   const dc=await page.evaluate(()=>window.rc?.performance?.getStats?.().drawCalls??0);

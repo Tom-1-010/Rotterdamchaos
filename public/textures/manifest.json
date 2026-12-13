@@ -99,6 +99,16 @@
    "size": 1.9,
    "normal": true,
    "source": "PavingStones135 — ambientCG (Lennart Demes), CC0, https://ambientcg.com/a/PavingStones135"
+  },
+  "wood_planks": {
+   "size": 2,
+   "normal": true,
+   "source": "Wood Planks — Poly Haven (Amal Kumar), CC0, https://polyhaven.com/a/wood_planks"
+  },
+  "wood_floor": {
+   "size": 2,
+   "normal": true,
+   "source": "Wood Floor Deck — Poly Haven (Dimitrios Savva), CC0, https://polyhaven.com/a/wood_floor_deck"
   }
  },
  "hdri": {
