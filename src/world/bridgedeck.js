@@ -136,6 +136,7 @@ export function buildErasmusDeck(scene, RW) {
   const mats = deckMaterials(RW);
   const group = new THREE.Group();
   group.name = 'erasmus-deck';
+  northAbutment(group, RW);
   for (const [k, d] of Object.entries(P)) {
     const geo = new THREE.BufferGeometry();
     geo.setAttribute('position', new THREE.Float32BufferAttribute(d.pos, 3));
@@ -243,3 +244,47 @@ function railings(st, at, mats) {
 }
 let bridgeLampMat = null;
 export function updateDeckNight(f) { if (bridgeLampMat) bridgeLampMat.emissiveIntensity = f * 3; }
+
+// Noordelijk landhoofd. Hoekpunten uit 3D Rotterdam, bridges/6_7.glb.
+// De atlas projecteert de wand bijna verticaal van boven en smeert sterk uit.
+function northAbutment(group, RW) {
+  const face = new THREE.Group();
+  face.name = 'Erasmusbrug • noordwand';
+  face.position.set(-140,4.17,-148.87);
+  face.rotation.y = Math.atan2(-19.85,-13.94);
+  group.add(face);
+  const width = Math.hypot(13.94,19.85);
+  const panels = [], metal = [];
+  function panel(parts,x,y,z,w,h,d) {
+    const geo = new THREE.BoxGeometry(w,h,d);
+    geo.translate(x,y,z);
+    const {position:p,uv} = geo.attributes;
+    for(let i=0;i<p.count;i++) {
+      uv.setXY(i,p.getX(i)/3,p.getY(i)/3);
+      // De bovenkant van het vlak ligt 36 cm terug.
+      p.setZ(i,p.getZ(i)-.043*p.getY(i));
+    }
+    geo.computeVertexNormals();
+    parts.push(geo);
+  }
+  panel(metal,width/2,4.18,.026,width,8.36,.045);
+  for(let i=0;i<10;i++)for(let j=0;j<4;j++){
+    panel(panels,width*(i+.5)/10,2.08*(j+.5),.09,width/10-.037,2.04,.105);
+  }
+  panel(metal,width/2,8.31,.16,width,.14,.38);
+  panel(metal,width/2,.22,.11,width,.43,.23);
+  for(const x of [1.1,width-1.1]){
+    panel(metal,x,4.1,.23,.14,8.2,.15);
+    for(const y of [.6,3.8,7.6]) panel(metal,x,y,.23,.25,.07,.22);
+  }
+  const concrete = RW.pbr('concrete',{color:0xffffff,size:3,normal:.7});
+  concrete.color.setRGB(1.65,1.8,2.1);
+  for(const [parts,mat] of [
+    [panels,concrete],
+    [metal,new THREE.MeshStandardMaterial({color:0x46525b,roughness:.48,metalness:.48})]
+  ]){
+    const mesh = new THREE.Mesh(mergeGeometries(parts),mat);
+    mesh.receiveShadow = true;
+    face.add(mesh);
+  }
+}
