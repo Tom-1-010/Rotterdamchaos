@@ -9,8 +9,8 @@ import {MeshoptDecoder} from 'three/examples/jsm/libs/meshopt_decoder.module.js'
 import {RGBELoader} from 'three/examples/jsm/loaders/RGBELoader.js';
 import {mergeGeometries} from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import {buildProps, updatePropsNight} from './streetprops.js';
-import {buildStorefronts, updateStorefrontsNight} from './storefronts.js';
 import {loadEmcData, EMC_URL, prepareZones, cullGeometry} from './emc-data.js';
+import {services, buildStorefronts, updateStorefrontsNight} from './storefronts.js';
 
 const BASE = (import.meta.env && import.meta.env.BASE_URL) || '/';
 const WURL = BASE + 'world/', TURL = BASE + 'textures/', MURL = BASE + 'models/props/';
@@ -704,6 +704,8 @@ async function loadGroundChunk(ch) {
   }
 }
 function unloadGroundChunk(ch) {
+  for(const site of ch.services||[])services.delete(site);
+  ch.services=null;
   if (ch.ground) {
     scene.remove(ch.ground);
     ch.ground.traverse(o => {

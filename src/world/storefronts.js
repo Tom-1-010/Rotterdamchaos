@@ -194,6 +194,7 @@ function boxLocal(B, F, u0, u1, v0, v1, d0, d1, uvScale = 1, uvRect = null) {
   });
 }
 
+export const services = new Set();
 export function buildStorefronts(ch, RW) {
   if (!RW.segmentsIn) return null;
   if (!mats) makeMats(RW);
@@ -245,6 +246,12 @@ export function buildStorefronts(ch, RW) {
         const dw = Math.min(1.2, (g1u - g0u) * .45);
         const ds = hash(id + k) < .5 ? g0u : g1u - dw;
         // deur: glas tot de grond, kozijn eromheen, duwstang
+        if ([0,1,3,7,9,12].includes(shop)) {
+          const [x,y,z]=F(ds+dw/2,0,1.35);
+          const site={x,y,z,name:SHOPS[shop][0],medical:shop===3,food:shop!==1,drink:shop!==0};
+          services.add(site);
+          (ch.services??=[]).push(site);
+        }
         panes.push([ds, ds + dw, .02, 2.45, 1]);
         boxLocal(B.frame, F, ds - .06, ds, 0, H, -.02, .12); boxLocal(B.frame, F, ds + dw, ds + dw + .06, 0, H, -.02, .12);
         boxLocal(B.frame, F, ds, ds + dw, 2.45, H, -.02, .11);

@@ -47,6 +47,7 @@ export function createEditor(ctx){
     const t=S.shell.toolbar;t.replaceChildren(
       el('b',{},'Rotterdamchaos Editor'),
       el('button',{class:S.enabled?'on':'',onclick:()=>disable()},'▶ Speelmodus (F2)'),
+      el('button',{onclick:ctx.toggleNpcEditor},'NPC (F8)'),
       ...['translate','rotate','scale'].map(m=>el('button',{class:S.tool===m?'on':'',onclick:()=>setTool(m)},{translate:'Verplaats (T)',rotate:'Draai (Y)',scale:'Schaal (U)'}[m])),
       el('label',{},'Snap ',el('select',{onchange:e=>{S.snap=+e.target.value;S.gizmo.setTranslationSnap(S.snap||null);S.gizmo.setRotationSnap(S.snap?rad(15):null);}},...[0,.5,1,5].map(v=>el('option',{value:v,selected:v===S.snap},v?v+' m':'uit')))),
       el('span',{class:'spacer'}),
