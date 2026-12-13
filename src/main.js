@@ -1,3 +1,5 @@
+import {createInventory} from './game/inventory.js';
+import {mountWheel} from './game/wheel.js';
 import {buildShoppingStreet,showAwnings,addShoppers,shopperDirection,start} from './world/shopping-street.js';
 import {resetFollow,followDistance} from './game/follow-camera.js';
 import {initRotterdam,buildRotterdam,updateRotterdam,ROTTERDAM_RESERVED,makeGlassTower} from './world/rotterdam.js';
@@ -2364,7 +2366,7 @@ function explodeAt(pos,radius=9){
   for(const prop of dynamicProps){
     if(prop.active&&prop.type==='explosive'&&dist2d(pos.x,pos.z,prop.mesh.position.x,prop.mesh.position.z)<7.5&&dist2d(pos.x,pos.z,prop.mesh.position.x,prop.mesh.position.z)>0.5){
       prop.active=false;prop.flying=false;prop.mesh.visible=false;prop.respawn=G.elapsed+22;
-      setTimeout(()=>explodeAt(prop.mesh.position.clone(),radius),180);
+      pendingEffects.push({at:worldTime+.18,position:prop.mesh.position.clone(),radius});
     }
   }
 }
@@ -2708,6 +2710,25 @@ function updateProps(dt){
 const keys={};
 const joy={x:0,y:0,active:false};
 let touchJumpQueued=false;
+let camDrag=null;
+const inventory=createInventory({
+  map:()=>toggleBigMap(true),
+  radio:cycleRadioStation,
+  objective:()=>showSubtitle($('mDesc').textContent,4200,$('mName').textContent),
+  eat:item=>{
+    if(player.health>=100)return showToastSmall('Gezondheid is al maximaal.');
+    healPlayer(25);
+    item.quantity--;
+    G.saveDirty=true;
+    showToastSmall('Broodje gegeten');
+  }
+});
+const wheel=mountWheel(inventory,()=>G.started&&!G.dead&&!G.paused&&!G.mapOpen,()=>{
+  camDrag=null;
+  player.jumpQueued=touchJumpQueued=false;
+  joy.active=false;
+  for(const key in keys)keys[key]=false;
+});
 addEventListener('keydown',e=>{
   if(['ArrowUp','ArrowDown','ArrowLeft','ArrowRight','Space'].includes(e.code))e.preventDefault();
   keys[e.code]=true;
@@ -2734,7 +2755,6 @@ function inputAxis(){
   const L=Math.hypot(x,y);if(L>1){x/=L;y/=L;}
   return {x,y,mag:Math.min(1,Math.hypot(x,y))};
 }
-let camDrag=null;
 renderer.domElement.addEventListener('pointerdown',e=>{
   camDrag={x:e.clientX,y:e.clientY,moved:0,t:performance.now(),id:e.pointerId};
   renderer.domElement.setPointerCapture(e.pointerId);
@@ -4021,6 +4041,7 @@ function teleportPlayer(x,z,yaw){
   CAM.yaw=yaw+Math.PI;CAM.init=false;
 }
 function endRun(type){
+  wheel.cancel();
   if(G.dead)return;
   G.dead=true;
   const stars=wantedStars();
@@ -4083,6 +4104,7 @@ function cycleRadioStation(){
 }
 function setPaused(p){
   if(!G.started||G.dead)return;
+  if(p)wheel.cancel();
   G.paused=p;
   $('pauseModal').classList.toggle('on',p);
   if(AudioSys.ctx){
@@ -4094,7 +4116,7 @@ function toggleBigMap(force){
   if(!G.started)return;
   G.mapOpen=force!==undefined?force:!G.mapOpen;
   $('bigMapModal').classList.toggle('on',G.mapOpen);
-  if(G.mapOpen)drawBigMap();
+  if(G.mapOpen){wheel.cancel();drawBigMap();}
 }
 
 /* ================= STAD-INTERACTIE ================= */
@@ -4407,7 +4429,7 @@ function saveGame(manual=false){
   if(!player.group)return;
   try{
     localStorage.setItem(SAVE_KEY,JSON.stringify({
-      money:player.money,missionIdx:mission.idx,health:Math.round(player.health),armor:Math.round(player.armor)
+      inventory:inventory.snapshot(),money:player.money,missionIdx:mission.idx,health:Math.round(player.health),armor:Math.round(player.armor)
     }));
   }catch(e){}
   G.saveDirty=false;
@@ -4415,6 +4437,7 @@ function saveGame(manual=false){
 }
 function applyLoadedSave(){
   if(!loadedSave)return;
+  inventory.restore(loadedSave.inventory);
   player.money=clamp(loadedSave.money||250,0,99999999);
   if(player.money<250&&loadedSave.money===undefined)player.money=250;
   mission.idx=clamp(parseInt(loadedSave.missionIdx||0),0,999);
@@ -4422,6 +4445,9 @@ function applyLoadedSave(){
   player.armor=clamp(loadedSave.armor||0,0,100);
 }
 function resetGame(){
+  wheel.cancel();
+  inventory.restore();
+  pendingEffects.length=0;
   try{localStorage.removeItem(SAVE_KEY);}catch(e){}
   loadedSave=null;
   const cb=$('continueBtn');if(cb)cb.style.display='none';
@@ -4533,6 +4559,8 @@ function rdCtx(){
 }
 let _rdCtx=null;
 /* ================= HOOFDLOOP ================= */
+let worldTime=0;
+const pendingEffects=[];
 let lastNow=performance.now();
 let mapDrawT=0; // kaart op ~8 fps tekenen i.p.v. elke frame (canvas2d + shadowBlur is traag)
 function animate(nowMs){
@@ -4540,10 +4568,12 @@ function animate(nowMs){
   simulate(nowMs);
 }
 function simulate(nowMs,step,render=true){
-  const t=nowMs/1000;
+
   const dtRaw=step??(nowMs-lastNow)/1000;
   lastNow=nowMs;
-  const dt=clamp(dtRaw,0,.05);
+  const dt=wheel.state.step(clamp(dtRaw,0,.05));
+  if(!G.paused&&!G.mapOpen)worldTime+=dt;
+  const t=worldTime;
   dtSafe=dt;
   if(!player.group){renderer.render(scene,camera);return;}
   if(!G.paused&&!G.mapOpen){
@@ -4571,6 +4601,11 @@ function simulate(nowMs,step,render=true){
     updateRotterdam(dt,_rdCtx||(_rdCtx=rdCtx()));
     if(player.ch)updatePerson(player.ch,dt,camera.position);
     for(const ped of peds)if(ped.group.visible)updatePerson(ped.ch,dt,camera.position);
+    for(let i=pendingEffects.length-1;i>=0;i--){
+      if(pendingEffects[i].at>t)continue;
+      const [effect]=pendingEffects.splice(i,1);
+      explodeAt(effect.position,effect.radius);
+    }
     updateProps(dt);
     updatePickups(dt,t);
     updateEffects(dt);
@@ -4600,6 +4635,7 @@ window.advanceTime=ms=>{
 };
 window.render_game_to_text=()=>JSON.stringify({
   mode:!player.group?'loading':!G.started?'title':G.paused?'paused':G.mapOpen?'map':player.mode,
+  inventory:{active:wheel.state.active,slot:wheel.state.slot,scale:wheel.state.scale,stock:inventory.snapshot()},worldTime,
   coordinates:'metres, +x east, +z south',position:player.group?player.group.position:null,
   health:player.health,money:player.money,wanted:wantedStars(),mission:mission.stage,
   target:G.started?missionTargetPos():null,enter:!!player.enterCandidate

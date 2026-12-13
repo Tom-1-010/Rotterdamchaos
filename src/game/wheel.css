@@ -1,0 +1,30 @@
+.inventory {
+  position:fixed; inset:0; z-index:55; display:grid; place-items:center;
+  background:rgba(7,10,13,.29); backdrop-filter:blur(3px) saturate(.52);
+  color:#fafafa; font-family:Arial,sans-serif; user-select:none;
+  visibility:hidden; opacity:0; pointer-events:none;
+  transition:opacity .18s,visibility 0s .18s;
+}
+.inventory.visible {visibility:visible; opacity:1; pointer-events:auto; transition-delay:0s}
+.inventory .dial {
+  position:relative; width:min(73vmin,640px); aspect-ratio:1; container-type:inline-size;
+  transform:scale(.92); transition:transform .2s ease-out;
+}
+.inventory.visible .dial {transform:scale(1)}
+.dial>svg {width:100%; display:block; filter:drop-shadow(0 6px 16px #0005)}
+.dial .sector {fill:#181b1ed9; stroke:#ffffff50; stroke-width:.6; transition:fill .1s}
+.dial .chosen .sector {fill:#d7d9dbea; stroke:white}
+.dial .chosen {color:#181b1e}
+.dial .symbol,.dial .detail svg {fill:none; stroke:currentColor; stroke-width:1.45; stroke-linecap:round; stroke-linejoin:round}
+.dial text {font-size:9px; fill:currentColor}
+.dial .detail {
+  position:absolute; inset:21%; border-radius:50%; background:#111417df;
+  display:flex; flex-direction:column; justify-content:center; align-items:center;
+  gap:2cqw; text-align:center;
+}
+.dial small {font-size:2cqw; text-transform:uppercase; letter-spacing:.19em; color:#ccd0d3}
+.dial .detail svg {width:11cqw; height:11cqw; stroke-width:1.1}
+.dial strong {font-size:4.7cqw; letter-spacing:-.03em}
+.dial p {width:72%; font-size:2.7cqw; line-height:1.4; color:#dadcde}
+.dial footer {position:absolute; top:106%; width:100%; text-align:center; font-size:2.5cqw; text-shadow:0 1px 4px black}
+.dial b {border:1px solid #ffffff85; border-radius:3px; padding:.25em .5em; margin-right:.4em; font-size:.85em; background:#141719aa}
