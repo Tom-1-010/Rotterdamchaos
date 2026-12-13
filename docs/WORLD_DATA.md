@@ -15,9 +15,10 @@ Rotterdam in deze game is opgebouwd uit echte geodata in één lokaal coördinat
 | 3D Rotterdam: 3D BGT-topografie | Maaiveld (NAP), wegen, stoepen, fietspaden, groen, water, stoepranden | idem (afgeleid van de BGT, CC0) |
 | PDOK BGT (OGC API) | Bomen, lantaarnpalen, banken, afvalbakken, ondergrondse containers, abri's, kasten, paaltjes, vlaggenmasten, tramrails, straatnamen, parkeervakken, pandcontouren (botsing) | CC0 1.0, Kadaster |
 | PDOK NWB-wegen (Rijkswaterstaat) | Gericht wegennet met rijrichtingen voor verkeer, voetgangers en missieroutes | CC0, Rijkswaterstaat |
+| Overture Maps (OpenStreetMap-afgeleid, S3 `overturemaps-us-west-2`) | `public/world/osm.json`: RET-tramhaltes met namen (en lijnnummers waar OSM ze kent), metrostations, 509 echte verkeerslichten, zebrapaden, maximumsnelheid per NWB-knoop, veerdienst/waterbus-routes, watertaxi-steigers, ±1900 zaken (horeca, hotels, winkels, musea), S-routes | ODbL (© OpenStreetMap-bijdragers); places CDLA-Permissive-2.0. Bronvermelding staat op de grote kaart |
 | Poly Haven / ambientCG | PBR-materialen (diffuse, normal, AO/roughness/metal), HDRI-lucht en straatmeubilair | CC0. Zie `public/textures/CREDITS.md` en `public/models/props/CREDITS.md` |
 
-Overpass/OSM was vanuit de bouwomgeving niet bereikbaar (TLS-reset). Daarom zijn de officiële Nederlandse bronnen BGT en NWB gebruikt.
+Overpass/OSM was vanuit de bouwomgeving niet bereikbaar (TLS-reset). Daarom zijn de officiële Nederlandse bronnen BGT en NWB gebruikt, aangevuld met OSM-informatie uit **Overture Maps** (GeoParquet op S3; `tools/worldgen/overture.mjs` leest via HTTP-range-requests alleen de row groups die het speelgebied raken).
 
 De AHN-WCS (dtm_05m) is wel bereikbaar, maar wordt niet direct gebruikt. De 3D BGT bevat al NAP-hoogtes per vlak, die op dezelfde AHN-metingen gebaseerd zijn.
 
@@ -31,6 +32,7 @@ node tools/worldgen/pdok-build.mjs              # BGT-punten + NWB → props.jso
 node tools/worldgen/roofs.mjs                   # dakhoogteraster (camera/zichtlijnen)
 node tools/worldgen/textures.mjs                # CC0-PBR-materialen + HDRI (WebP, 1–2K)
 node tools/worldgen/models.mjs                  # CC0-straatmeubilair (GLB)
+npm run world:osm                               # Overture/OSM → osm.json (haltes, verkeerslichten, maxsnelheid, veren, zaken)
 ```
 
 Netwerkaanroepen lopen via `fetch.mjs` met een lokale cache (`tools/worldgen/cache/`, niet in git). Achter een proxy start je met `NODE_USE_ENV_PROXY=1`.
@@ -51,6 +53,10 @@ Netwerkaanroepen lopen via `fetch.mjs` met een lokale cache (`tools/worldgen/cac
   - BGT-bomen (3 soorten), lantaarns, abri's, kasten, bakken en containers
   - verkeerslichten bij NWB-kruisingen, met twee fasen per as die het AI-verkeer respecteert
   - geparkeerde fietsen, middenstrepen en tramrails
+- `osm-data.js` (puur, getest) koppelt `osm.json` aan de game: verkeerslichten alleen op NWB-kruispunten met een echt OSM-verkeerslicht (137 i.p.v. 438 geschatte), kruissnelheid van AI-verkeer uit OSM `maxspeed` (30/50 km/h), haltes langs de tramroutes.
+- `trams.js`: trams stoppen bij de echte haltes, tonen lijnnummer + eindhalte op een eigen bestemmingsbord en er staan haltepalen met de haltenaam. Lijnnummers komen uit OSM `route_ref`; waar OSM ze niet kent, wordt een nummer uit dezelfde stad gekozen (dus niet altijd de echte lijn).
+- `boats.js`: de veerdienst Centrum–Kop van Zuid/Hotel New York, Waterbus 20 en de WaterShuttle varen hun echte OSM-route; drie watertaxi's varen tussen de echte opstapplaatsen (alleen rechte vaarlijnen over water). Modellen zijn procedureel en generiek.
+- Kaart: tramhaltes, metro (M), steigers en veerroutes; bij inzoomen zaken met naam. Bezorgklussen gebruiken naast landmarks ook ±30 echte zaken als adres.
 - `geo.js` zet WGS84 om naar lokale coördinaten. Missies en locaties zijn daarmee op echte plekken gedefinieerd: Markthal, Witte Huis, Erasmus MC, Euromast, Centraal en Hotel New York.
 
 ## Visuele controle

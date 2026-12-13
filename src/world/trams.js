@@ -2,8 +2,10 @@
 // Losse BGT-stukken worden aan elkaar geknoopt tot doorgaande routes; daarover rijden
 // gelede lagevloertrams van drie bakken (±30 m) die stoppen bij abri's naast het spoor.
 // Het model is procedureel (loft-doorsnede met neus, ramen- en deurenatlas, draaistellen,
-// pantograaf); de huisstijl is fictief.
+// pantograaf); de huisstijl is fictief. Haltes, haltenamen en (waar OSM ze kent) lijnnummers zijn echt:
+// OpenStreetMap-stop_positions via Overture (public/world/osm.json).
 import * as THREE from 'three';
+import {stopsAlongPath, linesOnRoute, terminus} from './osm-data.js';
 
 const TRAM_W = 2.4, FLOOR = .32, ROOF = 3.32;
 const SECTIONS = [{len: 10.6, nose: 1}, {len: 8.6, nose: 0}, {len: 10.6, nose: -1}]; // nose: 1 voor, -1 achter
@@ -153,14 +155,11 @@ function makeLivery() {
       // voorruit + bestemmingsbord in de neus (eerste 1.8 m)
       glass(X(0), X(1.75), Y(2.85), Y(1.15));
       g.fillStyle = '#0d0d0d'; g.fillRect(X(0), Y(3.05), X(1.75) - X(0), Y(2.82) - Y(3.05));
-      const [no, dest] = LINES[0];
-      g.fillStyle = '#ffae2a'; g.font = 'bold 15px sans-serif'; g.textBaseline = 'middle';
-      g.fillText(no + ' ' + dest, X(.05), (Y(3.05) + Y(2.82)) / 2);
-      ge.fillStyle = '#ffae2a'; ge.font = g.font; ge.textBaseline = 'middle'; ge.fillText(no + ' ' + dest, X(.05), (Y(3.05) + Y(2.82)) / 2);
+      // (lijnnummer + bestemming staan op een eigen bord per tram, zie makeDestSign)
       // koplampen (in de neusband) en logo
       ge.fillStyle = '#ffffff'; ge.fillRect(X(.1), Y(.86), X(.5) - X(.1), Y(.62) - Y(.86));
       g.fillStyle = '#f4f4f0'; g.fillRect(X(.1), Y(.86), X(.5) - X(.1), Y(.62) - Y(.86));
-      g.fillStyle = '#ffffff'; g.font = 'bold 22px sans-serif'; g.fillText('RSM', X(4.2), Y(.73));
+      g.fillStyle = '#ffffff'; g.font = 'bold 22px sans-serif'; g.textBaseline = 'middle'; g.fillText('RSM', X(4.2), Y(.73));
     }
     // bovenlicht/airco-roosters op het dak
     g.fillStyle = '#b8bec3'; for (let m = 1; m < len - 1; m += 2.5) g.fillRect(X(m), 4, X(m + 1.6) - X(m), Y(3.14) - 4);
@@ -248,12 +247,45 @@ function initLib() {
   lib = {body, dark, steel, bellows, geos, bogie, panto, roofBox, bellowGeo: new THREE.BoxGeometry(2.1, 2.7, GAP + .2)};
   return lib;
 }
-function buildTram() {
+// LED-bestemmingsbord (eigen textuur per tram): lijnnummer + eindhalte
+const SIGN_W = 1.5, SIGN_H = .2;
+function makeDestSign() {
+  const c = document.createElement('canvas'); c.width = 256; c.height = 32;
+  const tex = new THREE.CanvasTexture(c); tex.colorSpace = THREE.SRGBColorSpace;
+  const mat = new THREE.MeshBasicMaterial({map: tex, toneMapped: false});
+  return {c, tex, mat, text: ''};
+}
+function drawDestSign(sign, line, dest) {
+  const text = line + '|' + dest;
+  if (sign.text === text) return;
+  sign.text = text;
+  const g = sign.c.getContext('2d');
+  g.fillStyle = '#0b0b0b'; g.fillRect(0, 0, 256, 32);
+  g.fillStyle = '#ffae2a'; g.textBaseline = 'middle';
+  g.font = 'bold 24px sans-serif'; g.fillText(line, 6, 17);
+  const lw = g.measureText(line).width + 16;
+  g.font = 'bold 19px sans-serif';
+  let d = dest, w = 256 - lw - 4;
+  while (g.measureText(d).width > w && d.length > 3) d = d.slice(0, -1);
+  g.fillText(d, lw, 17);
+  sign.tex.needsUpdate = true;
+}
+let signGeo = null;
+function attachSign(mesh, len, sign) {
+  if (!signGeo) signGeo = new THREE.PlaneGeometry(SIGN_W, SIGN_H);
+  const m = new THREE.Mesh(signGeo, sign.mat);
+  // neus loopt boven terug (schuine voorruit): bord net voor het glas, kijkt naar voren (-z)
+  m.position.set(0, 2.94, -len / 2 + .84);
+  m.rotation.set(-.32, Math.PI, 0);
+  mesh.add(m);
+}
+function buildTram(sign) {
   const L = initLib();
   const secs = SECTIONS.map((s, k) => {
     const g = new THREE.Group();
     const m = new THREE.Mesh(L.geos[k], L.body); m.castShadow = true; m.receiveShadow = true;
     if (k === 2) m.rotation.y = Math.PI; // achterbak = gespiegelde voorbak
+    if (sign && s.nose) attachSign(m, s.len, sign);
     g.add(m);
     // draaistellen
     for (const z of s.nose ? [-s.len / 2 + 2.4, s.len / 2 - 1.6] : [0]) {
@@ -276,18 +308,27 @@ export function buildTrams(scene, RW, maxTrams = 10) {
   if (!RW.props || !RW.props.rails) return;
   const raw = buildRoutes(RW.props.rails);
   routes = raw.map(r => resample(RW, r));
-  // halteplaatsen: abri's (BGT/OSM) binnen 7 m van het spoor
-  const shel = RW.props.shelter || [];
-  stops = routes.map(path => {
-    const s = [];
-    for (let i = 0; i < path.n; i += 2) {
-      const x = path.p[i * 3], z = path.p[i * 3 + 2];
-      for (const [sx, sz] of shel) if (Math.abs(sx - x) < 7 && Math.abs(sz - z) < 7 && Math.hypot(sx - x, sz - z) < 7) {
-        if (!s.length || i - s[s.length - 1] > 60) s.push(i);
+  const osmStops = RW.osm && RW.osm.tramStops && RW.osm.tramStops.length ? RW.osm.tramStops : null;
+  if (osmStops) {
+    // echte RET-haltes (OpenStreetMap) op het spoor
+    stops = routes.map(path => stopsAlongPath(path, osmStops));
+  } else {
+    // terugval: abri's (BGT) binnen 7 m van het spoor
+    const shel = RW.props.shelter || [];
+    stops = routes.map(path => {
+      const s = [];
+      for (let i = 0; i < path.n; i += 2) {
+        const x = path.p[i * 3], z = path.p[i * 3 + 2];
+        for (const [sx, sz] of shel) if (Math.abs(sx - x) < 7 && Math.abs(sz - z) < 7 && Math.hypot(sx - x, sz - z) < 7) {
+          if (!s.length || i - s[s.length - 1].i > 60) s.push({i, name: null, lines: []});
+        }
       }
-    }
-    return s;
-  });
+      return s;
+    });
+  }
+  // lijnnummers: wat OSM langs de route kent, anders de nummers die in het speelgebied voorkomen
+  const cityLines = [...new Set((osmStops || []).flatMap(s => s[3] ? s[3].split(';') : []))].sort((a, b) => a.localeCompare(b, 'nl', {numeric: true}));
+  const fallback = cityLines.length ? cityLines : LINES.map(l => l[0]);
   group = new THREE.Group(); group.name = 'trams';
   scene.add(group);
   const total = routes.reduce((t, r) => t + r.n, 0);
@@ -295,11 +336,17 @@ export function buildTrams(scene, RW, maxTrams = 10) {
   routes.forEach((path, ri) => {
     const cnt = Math.min(3, Math.max(1, Math.round(path.n / 650)));
     for (let c = 0; c < cnt && made < maxTrams; c++, made++) {
-      const secs = buildTram();
+      const own = linesOnRoute(stops[ri]);
+      const line = own.length ? own[c % own.length] : fallback[(ri * 3 + c) % fallback.length];
+      const sign = makeDestSign();
+      const secs = buildTram(sign);
       for (const s of secs) group.add(s);
-      trams.push({route: ri, path, s: 40 + (path.n - 80) * (c + .5) / cnt, dir: (c + ri) % 2 ? 1 : -1, v: 0, dwell: 0, secs, lastStop: -1, bell: 0});
+      const tr = {route: ri, path, s: 40 + (path.n - 80) * (c + .5) / cnt, dir: (c + ri) % 2 ? 1 : -1, v: 0, dwell: 0, secs, lastStop: -1, bell: 0, line, sign, stopName: null};
+      updateSign(tr);
+      trams.push(tr);
     }
   });
+  if (osmStops) buildStopSigns(RW, osmStops);
   RW.stats && (RW.stats.trams = trams.length);
   return {routes: routes.length, trams: trams.length, meters: total};
 }
@@ -312,7 +359,7 @@ export function updateTrams(dt, camPos, isBlocked) {
     const head = tr.s + tr.dir * TOTAL / 2;
     if (head < 3 || head > P.n - 4) {
       if (tr.v > .5) tr.v = Math.max(0, tr.v - 3 * dt);
-      else { tr.dir = -tr.dir; tr.dwell = 12; tr.v = 0; }
+      else { tr.dir = -tr.dir; tr.dwell = 12; tr.v = 0; updateSign(tr); }
     }
     if (tr.dwell > 0) { tr.dwell -= dt; tr.v = 0; }
     else {
@@ -320,9 +367,9 @@ export function updateTrams(dt, camPos, isBlocked) {
       let vT = 13;
       const k = curvature(P, head + tr.dir * 10);
       vT = Math.min(vT, Math.sqrt(1.1 / Math.max(k, 1e-3)) * .55);
-      for (const si of stops[tr.route]) {
-        const d = (si - head) * tr.dir;
-        if (d > 0 && d < 70 && si !== tr.lastStop) { vT = Math.min(vT, Math.max(1.2, Math.sqrt(2 * 1.1 * d))); if (d < 1.5) { tr.dwell = 14; tr.lastStop = si; vT = 0; } }
+      for (const st of stops[tr.route]) {
+        const si = st.i, d = (si - head) * tr.dir;
+        if (d > 0 && d < 70 && si !== tr.lastStop) { vT = Math.min(vT, Math.max(1.2, Math.sqrt(2 * 1.1 * d))); if (d < 1.5) { tr.dwell = 14; tr.lastStop = si; tr.stopName = st.name; vT = 0; } }
       }
       if (isBlocked) for (let d = 3; d < 22; d += 3.5) {
         sampleAt(P, head + tr.dir * d, _a);
@@ -351,6 +398,95 @@ export function updateTrams(dt, camPos, isBlocked) {
     }
     if (tr.bell > 0) tr.bell -= dt;
   }
+  if (stopSigns && camPos) for (const sg of stopSigns.children) sg.visible = Math.abs(sg.position.x - camPos.x) < 160 && Math.abs(sg.position.z - camPos.z) < 160;
+}
+function updateSign(tr) {
+  const dest = terminus(stops[tr.route], tr.dir) || 'Niet instappen';
+  drawDestSign(tr.sign, tr.line, dest);
+  tr.dest = dest;
+}
+// testhaak/HUD: lijn, bestemming en laatst bediende halte per tram
+export function tramInfo() {
+  return trams.map(tr => ({line: tr.line, dest: tr.dest, stop: tr.stopName, x: Math.round(tr.secs[0].position.x), z: Math.round(tr.secs[0].position.z)}));
+}
+// testhaak: positie + kijkrichting van een haltepaal
+export function stopSignPose(name) {
+  const g = stopSigns && stopSigns.children.find(c => c.userData.stop === name);
+  return g ? {x: g.position.x, y: g.position.y, z: g.position.z, yaw: g.rotation.y} : null;
+}
+export function tramStopsOnRoutes() { return stops.map(s => s.map(h => h.name)); }
+
+/* ---------------- haltepalen met haltenaam ---------------- */
+let stopSigns = null;
+function stopBoard(name, lines) {
+  const c = document.createElement('canvas'); c.width = 256; c.height = 160;
+  const g = c.getContext('2d');
+  g.fillStyle = '#f4f4f2'; g.fillRect(0, 0, 256, 160);
+  g.fillStyle = '#d4202a'; g.fillRect(0, 0, 256, 44);
+  // tramsymbool
+  g.fillStyle = '#fff'; g.font = 'bold 30px sans-serif'; g.textBaseline = 'middle'; g.textAlign = 'left';
+  g.fillText('TRAM', 12, 23);
+  g.fillStyle = '#1b1b1b'; g.font = 'bold 34px sans-serif';
+  let n = name;
+  while (g.measureText(n).width > 236 && n.length > 4) n = n.slice(0, -1);
+  g.fillText(n, 10, 76);
+  if (lines.length) {
+    let x = 10;
+    g.font = 'bold 22px sans-serif';
+    for (const l of lines.slice(0, 6)) {
+      const w = g.measureText(l).width + 14;
+      g.fillStyle = '#1b1b1b'; g.fillRect(x, 102, w, 34);
+      g.fillStyle = '#fff'; g.fillText(l, x + 7, 120);
+      x += w + 6;
+    }
+  }
+  const tex = new THREE.CanvasTexture(c); tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = 4;
+  return tex;
+}
+function buildStopSigns(RW, osmStops) {
+  stopSigns = new THREE.Group(); stopSigns.name = 'tramhaltes';
+  const pole = new THREE.CylinderGeometry(.045, .045, 3.0, 8); pole.translate(0, 1.5, 0);
+  const board = new THREE.PlaneGeometry(.8, .5);
+  const poleMat = new THREE.MeshStandardMaterial({color: 0x6f7378, roughness: .5, metalness: .6});
+  const mats = new Map();
+  const placed = [];
+  // dichtstbijzijnde spoorrichting voor het wegzetten naast het spoor
+  const near = (x, z) => {
+    let best = null, bd = 1e9;
+    for (const P of routes) for (let i = 0; i < P.n; i += 3) {
+      const d = (P.p[i * 3] - x) ** 2 + (P.p[i * 3 + 2] - z) ** 2;
+      if (d < bd) { bd = d; best = [P, i]; }
+    }
+    return best && bd < 15 * 15 ? best : null;
+  };
+  const railDist = (x, z) => {
+    let bd = 1e9;
+    for (const P of routes) for (let i = 0; i < P.n; i += 2) { const d = (P.p[i * 3] - x) ** 2 + (P.p[i * 3 + 2] - z) ** 2; if (d < bd) bd = d; }
+    return Math.sqrt(bd);
+  };
+  for (const [x, z, name, refs] of osmStops) {
+    if (placed.some(([px, pz, pn]) => pn === name && Math.hypot(px - x, pz - z) < 8)) continue;
+    const hit = near(x, z);
+    if (!hit) continue;
+    const [P, i] = hit, j = Math.min(P.n - 1, i + 2), i0 = Math.max(0, i - 2);
+    const dx = P.p[j * 3] - P.p[i0 * 3], dz = P.p[j * 3 + 2] - P.p[i0 * 3 + 2], L = Math.hypot(dx, dz) || 1;
+    const nx = -dz / L, nz = dx / L;
+    // kant zonder tweede spoor, 2,6 m uit de hartlijn
+    const ax = P.p[i * 3] + nx * 2.6, az = P.p[i * 3 + 2] + nz * 2.6, bx = P.p[i * 3] - nx * 2.6, bz = P.p[i * 3 + 2] - nz * 2.6;
+    const [sx, sz] = railDist(ax, az) >= railDist(bx, bz) ? [ax, az] : [bx, bz];
+    placed.push([x, z, name]);
+    const key = name + '|' + refs;
+    if (!mats.has(key)) mats.set(key, new THREE.MeshStandardMaterial({map: stopBoard(name, refs ? refs.split(';') : []), roughness: .6, side: THREE.DoubleSide}));
+    const g = new THREE.Group();
+    const y = RW.height ? RW.height(sx, sz, P.p[i * 3 + 1] + 1) : P.p[i * 3 + 1];
+    g.position.set(sx, y, sz);
+    g.rotation.y = Math.atan2(dx, dz) + Math.PI / 2; // bord dwars op het spoor, leesbaar vanaf het perron
+    const pm = new THREE.Mesh(pole, poleMat); pm.castShadow = true; g.add(pm);
+    const bm = new THREE.Mesh(board, mats.get(key)); bm.position.set(0, 2.55, .06); g.add(bm);
+    g.userData.stop = name;
+    stopSigns.add(g);
+  }
+  group.add(stopSigns);
 }
 // cirkels langs alle trams voor botsingen (x, z, r)
 export function tramCircles(out = []) {

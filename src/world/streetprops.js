@@ -1,6 +1,7 @@
 // Straatmeubilair, bomen, verkeerslichten, fietsen, wegmarkeringen en tramrails per wereldchunk.
 // Posities komen uit de BGT (PDOK) en de wegengraaf (NWB); alles wordt geïnstancieerd.
 import * as THREE from 'three';
+import {signalNodes} from './osm-data.js';
 import {mergeGeometries} from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 
 const SURF = {ASPHALT: 0, KLINKER: 1, TILES: 2, BIKE: 3, GRASS: 4, PLANT: 5, PAVING: 6, WATER: 8, BUILDING: 11};
@@ -275,7 +276,7 @@ function prepare(RW) {
       add(k, 'edge', [i, j, twoWay]);
     }
     // verkeerslichten op kruispunten van doorgaande wegen
-    if (undirected[i].size >= 3 && n[3] < 1.5 && hash(i * 7) < .75) add(k, 'junction', i);
+    if (signalJunctions(RW).has(i)) add(k, 'junction', i);
     if (hash(i * 13) < .22) add(k, 'bikes', i);
   });
   RW.undirected = undirected;
@@ -582,6 +583,8 @@ let sigSet = null;
 // knopen (indices in RW.roads) met verkeerslichten — zelfde selectie als de geplaatste palen
 export function signalJunctions(RW) {
   if (sigSet) return sigSet;
+  // echte verkeerslichten uit OpenStreetMap (osm.json); zonder die laag de oude schatting
+  if (RW.osm && RW.osm.signals && RW.osm.roadsCount === RW.roads.length) return (sigSet = signalNodes(RW.roads, RW.osm.signals));
   const N = RW.roads, und = N.map(() => new Set());
   N.forEach((n, i) => n[4].forEach(j => { und[i].add(j); und[j].add(i); }));
   sigSet = new Set();

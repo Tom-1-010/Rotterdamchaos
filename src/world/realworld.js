@@ -17,7 +17,7 @@ const WURL = BASE + 'world/', TURL = BASE + 'textures/', MURL = BASE + 'models/p
 export const SURF = {ASPHALT: 0, KLINKER: 1, TILES: 2, BIKE: 3, GRASS: 4, PLANT: 5, PAVING: 6, RAIL: 7, WATER: 8, WALL: 9, SAND: 10, BUILDING: 11, CURB: 13};
 
 export const RW = {
-  ready: false, area: null, waterLevel: 0, roads: null, parking: [], props: null, labels: [], mapImage: null,
+  ready: false, area: null, waterLevel: 0, roads: null, osm: null, parking: [], props: null, labels: [], mapImage: null,
   chunks: new Map(), stats: {buildings: 0, ground: 0, hiTex: 0, emcCulled: 0}, emcZones: null,
 };
 let T = null, ground, deck, water, roof, surf;
@@ -399,6 +399,8 @@ export async function loadRealWorld(ctx, onProgress = () => {}) {
     fetch(WURL + 'colliders.bin').then(r => r.arrayBuffer()), getJSON(WURL + 'roads.json'), getJSON(WURL + 'props.json'), getJSON(WURL + 'parking.json'),
     getJSON(WURL + 'buildings/index.json'), getJSON(WURL + 'bridges/index.json'), getJSON(WURL + 'ground/index.json'), getJSON(TURL + 'manifest.json'),
   ]);
+  // OSM-laag (Overture): haltes, verkeerslichten, maxsnelheden, veren, POI's — optioneel
+  RW.osm = await getJSON(WURL + 'osm.json').catch(() => null);
   const n = T.width * T.height;
   ground = new Float32Array(n); deck = new Float32Array(n); water = new Uint8Array(n); roof = new Float32Array(n); surf = new Uint8Array(n);
   decodeHeights(h, false, ground, water);
