@@ -1,5 +1,6 @@
 export function resetFollow(cam,yaw){
-  Object.assign(cam,{yaw:yaw+Math.PI,pitch:.27,dist:8.1,targetDist:8.1,init:false,shake:0,clearance:8.1});
+  // GTA V-achtig: ~4 m achter het personage, net boven schouderhoogte, licht naar rechts verschoven
+  Object.assign(cam,{yaw:yaw+Math.PI,pitch:.13,dist:4.2,targetDist:4.2,init:false,shake:0,clearance:4.2});
 }
 
 // Clip the full orbit segment against inflated building footprints. Low street

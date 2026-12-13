@@ -19,4 +19,7 @@ Alle bestanden zijn CC0 (publiek domein) en automatisch gedownload met tools/wor
 - **brick**: Brick Wall 02 — Poly Haven (Dimitrios Savva), CC0, https://polyhaven.com/a/brick_wall_02
 - **metal**: Metal032 — ambientCG (Lennart Demes), CC0, https://ambientcg.com/a/Metal032
 - **bark**: Bark Brown 02 — Poly Haven (Rob Tuytel), CC0, https://polyhaven.com/a/bark_brown_02
+- **road**: Asphalt020L — ambientCG (Lennart Demes), CC0, https://ambientcg.com/a/Asphalt020L
+- **stoep**: PavingStones136 — ambientCG (Lennart Demes), CC0, https://ambientcg.com/a/PavingStones136
+- **klinker_rood**: PavingStones135 — ambientCG (Lennart Demes), CC0, https://ambientcg.com/a/PavingStones135
 - **hemel/HDRI**: Kloofendal 48d Partly Cloudy (Pure Sky) — Poly Haven (Greg Zaal, Jarod Guest), CC0, https://polyhaven.com/a/kloofendal_48d_partly_cloudy_puresky

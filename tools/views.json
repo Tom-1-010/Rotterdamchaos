@@ -1,0 +1,9 @@
+[
+ {"name":"10-brugdek","cam":[-172,13.5,-168],"look":[-40,13,-76]},
+ {"name":"11-lucht-zuid","cam":[-380,120,-380],"look":[60,10,120]},
+ {"name":"12-boompjes","cam":[-110,4.2,-505],"look":[60,3,-690]},
+ {"name":"13-wilhelminaplein","cam":[385,4.5,215],"look":[250,10,110]},
+ {"name":"14-leuvehaven","cam":[-232,5,-470],"look":[-160,2,-760]},
+ {"name":"15-pyloon","cam":[150,14,40],"look":[60,40,0]},
+ {"name":"16-auto-start","player":[-213,-122,0],"car":"sedan","wait":1500}
+]

@@ -2,7 +2,22 @@ import {resetFollow,followDistance} from './game/follow-camera.js';
 import {RW,loadRealWorld,updateRealWorld,preloadAround} from './world/realworld.js';
 import {signalJunctions,signalState} from './world/streetprops.js';
 import {ll} from './world/geo.js';
+import {buildErasmusDeck,updateDeckNight} from './world/bridgedeck.js';
+import {buildTrams,updateTrams,tramCircles,setTramNight,placeTramNear} from './world/trams.js';
+import {makeBicycle,poseCyclist,setBikeNight,BIKE} from './game/cyclists.js';
+const TRAMC=[];
+// duw een cirkel (pos, r) buiten de trams; true bij contact
+function pushFromTrams(pos,r){
+  let hit=false;
+  for(const c of TRAMC){
+    if(Math.abs((pos.y??c.y)-c.y)>3)continue;
+    const dx=pos.x-c.x,dz=pos.z-c.z,rr=r+c.r,d2=dx*dx+dz*dz;
+    if(d2<rr*rr&&d2>1e-6){const d=Math.sqrt(d2);pos.x=c.x+dx/d*rr;pos.z=c.z+dz/d*rr;hit=true;}
+  }
+  return hit;
+}
 import {PEOPLE,loadPeople,makeRealPerson,updatePerson,playGesture} from './game/people.js';
+import {makeVehicleModel,SPECS as VSPECS,TYPE_NAMES,randomTrafficType,randomParkedType,randomPaint,prewarmVehicles} from './game/vehicles.js';
 import * as THREE from 'three';
 import {mergeGeometries} from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 
@@ -669,226 +684,16 @@ function poseReset(ch){
 }
 
 /* ================= VOERTUIGEN ================= */
-const carColors=[0x8c3328,0x42627b,0xc7994e,0xb0562c,0x405a51,0x647078,0xe5e2dc,0x222831,0x9b2824,0x22483c,0xc1b4a1,0xaaa79b];
-const glassMat=new THREE.MeshStandardMaterial({color:0x22384f,roughness:.06,metalness:.85,transparent:true,opacity:.78,envMapIntensity:1.5});
-const tireGeo=new THREE.CylinderGeometry(.36,.36,.28,20);tireGeo.rotateZ(Math.PI/2);
-const hubGeo=new THREE.CylinderGeometry(.21,.21,.3,14);hubGeo.rotateZ(Math.PI/2);
-const tireMat=new THREE.MeshStandardMaterial({color:0x15161a,roughness:.95,envMapIntensity:.25});
-const hubMat=new THREE.MeshStandardMaterial({color:0xbdc4d2,roughness:.25,metalness:.9,envMapIntensity:1.1});
-const headLampGeo=new THREE.CylinderGeometry(.11,.13,.07,12);headLampGeo.rotateX(Math.PI/2);
-const tailLampGeo=new THREE.BoxGeometry(.48,.14,.07);
-const cargoTex=canvasTex(256,256,(x,w,h)=>{
-  x.fillStyle='#e8ecf2';x.fillRect(0,0,w,h);
-  for(let xx=0;xx<w;xx+=18){x.fillStyle='rgba(90,100,120,.35)';x.fillRect(xx,0,3,h);x.fillStyle='rgba(255,255,255,.25)';x.fillRect(xx+3,0,2,h);}
-  x.fillStyle='rgba(20,32,54,.85)';x.fillRect(0,0,w,10);x.fillRect(0,h-10,w,10);
-  speckle(x,w,h,300,['rgba(80,70,50,.5)','rgba(0,0,0,.4)'],2);
-},3,1);
-const cargoMat=new THREE.MeshStandardMaterial({map:cargoTex,bumpMap:cargoTex,bumpScale:.4,roughness:.5,metalness:.3,envMapIntensity:.5});
-function makeWheel(parent,x,y,z,front){
-  const pivot=new THREE.Group();pivot.position.set(x,y,z);parent.add(pivot);
-  const spin=new THREE.Group();spin.scale.setScalar(Math.max(.6,y/.36));pivot.add(spin);
-  const tire=new THREE.Mesh(tireGeo,tireMat);tire.castShadow=true;spin.add(tire);
-  const hub=new THREE.Mesh(hubGeo,hubMat);spin.add(hub);
-  return {pivot,spin,front};
-}
-function extrudedProfile(pts,width,mat,bev=.055){
-  const shape=new THREE.Shape();
-  shape.moveTo(pts[0][0],pts[0][1]);
-  for(let i=1;i<pts.length;i++)shape.lineTo(pts[i][0],pts[i][1]);
-  shape.closePath();
-  const geo=new THREE.ExtrudeGeometry(shape,{depth:Math.max(.4,width-bev*2),bevelEnabled:true,bevelThickness:bev,bevelSize:bev,bevelSegments:2,steps:1});
-  geo.rotateY(-Math.PI/2); // vorm-X (voorwaarts) -> +Z; extrude-diepte -> breedte over X
-  geo.computeBoundingBox();
-  const bb=geo.boundingBox;
-  geo.translate(-(bb.min.x+bb.max.x)/2,0,-(bb.min.z+bb.max.z)/2);
-  const m=new THREE.Mesh(geo,mat);m.castShadow=true;m.receiveShadow=true;return m;
-}
-function bodyProfile(len,belt,noseY,rearY,bot=.2){
-  const h=len/2;
-  return [[-h+.06,bot],[-h,rearY-.18],[-h+.04,rearY],[-h*.42,belt],[h*.30,belt*.97],[h-.28,noseY],[h,noseY-.28],[h-.04,bot]];
-}
-function cabinProfile(frontZ,rearZ,bot,top,slopeF,slopeR){
-  return [[rearZ,bot],[rearZ+slopeR*.35,top],[frontZ-slopeF,top],[frontZ,bot+.02]];
-}
-// Nederlandse kentekenplaten (geel, blauwe EU-strook); 16 varianten gedeeld
-const plateTexs=[];
-function plateTexture(){
-  if(plateTexs.length<16){
-    const L='BDFGHJKLNPRSTVXZ',r=n=>Array.from({length:n},()=>L[randInt(0,L.length-1)]).join(''),d=n=>Array.from({length:n},()=>randInt(0,9)).join('');
-    const fmt=[()=>`${r(2)}-${d(3)}-${r(1)}`,()=>`${d(1)}-${r(3)}-${d(2)}`,()=>`${r(1)}-${d(3)}-${r(2)}`,()=>`${r(3)}-${d(2)}-${r(1)}`][randInt(0,3)];
-    const t=canvasTex(256,56,(x,w,h)=>{
-      x.fillStyle='#f2c300';x.fillRect(0,0,w,h);
-      x.fillStyle='#163f9c';x.fillRect(0,0,30,h);
-      x.fillStyle='#f2c300';x.font='bold 15px Arial';x.textAlign='center';x.fillText('NL',15,h-8);
-      x.strokeStyle='#ffd400';x.lineWidth=1.5;x.beginPath();x.arc(15,17,8,0,7);x.stroke();
-      x.fillStyle='#111';x.font='bold 40px "Arial Narrow", Arial, sans-serif';x.textBaseline='middle';x.fillText(fmt(),w/2+15,h/2+2);
-      x.strokeStyle='#111';x.lineWidth=3;x.strokeRect(1.5,1.5,w-3,h-3);
-    });
-    t.wrapS=t.wrapT=THREE.ClampToEdgeWrapping;
-    plateTexs.push(new THREE.MeshStandardMaterial({map:t,roughness:.35,metalness:.1,envMapIntensity:.6}));
-  }
-  return choice(plateTexs);
-}
-const plateGeo=new THREE.PlaneGeometry(.52,.115);
 function makeVehicleMesh(type,colorHex,isPolice){
-  const g=new THREE.Group();
-  const bodyMat=new THREE.MeshStandardMaterial({color:isPolice?0xf4f6f8:colorHex,roughness:.3,metalness:.55,envMapIntensity:.95});
-  const accentMat=new THREE.MeshStandardMaterial({color:isPolice?0x14418c:colorHex,roughness:.38,metalness:.5,envMapIntensity:.8});
-  let len=4.5,wid=1.95,cabZ=0,cabLen=2.2,wheelR=.36;
-  if(type==='hatch'){len=3.9;cabLen=2.5;}
-  if(type==='sports'){len=4.3;wid=2.0;cabLen=1.9;}
-  if(type==='convertible'){len=4.3;wid=2.0;cabLen=1.8;}
-  if(type==='pickup'){len=5.3;cabZ=1.2;cabLen=1.9;}
-  if(type==='taxi'){len=4.6;}
-  if(type==='truck'){len=8.2;wid=2.3;wheelR=.46;}
-  const isTruck=type==='truck',isSports=type==='sports'||type==='convertible',isPickup=type==='pickup';
-  const beltY=isSports?.72:.94;
-  let cabTopY=1.5;
-  if(!isTruck){
-    g.add(extrudedProfile(bodyProfile(len,beltY,isSports?.56:.78,isSports?.66:.86,isSports?.19:.21),wid,bodyMat,isSports?.06:.05));
-  }
-  // cabine (glasprofiel + dakplaat in carrosseriekleur)
-  function addCabin(front,rear,bot,top,slopeF,slopeR,cabWid){
-    g.add(extrudedProfile(cabinProfile(front,rear,bot,top,slopeF,slopeR),cabWid,glassMat,.05));
-    const rF=front-slopeF,rR=rear+slopeR*.35;
-    const roof=new THREE.Mesh(new THREE.BoxGeometry(cabWid*.92,.07,Math.max(.4,rF-rR)),bodyMat);
-    roof.position.set(0,top+.045,(rF+rR)/2);roof.castShadow=true;g.add(roof);
-    cabTopY=top+.1;
-  }
-  if(type==='sedan'||type==='taxi')addCabin(cabZ+cabLen/2,cabZ-cabLen/2,.86,1.46,.95,.75,wid*.84);
-  if(type==='hatch')addCabin(cabZ+cabLen/2,cabZ-cabLen/2,.86,1.48,.75,.3,wid*.84);
-  if(type==='sports')addCabin(cabZ+cabLen/2,cabZ-cabLen/2,.66,1.16,1.0,.7,wid*.82);
-  if(isPickup)addCabin(cabZ+cabLen/2,cabZ-cabLen/2,.9,1.52,.85,.45,wid*.84);
-  if(type==='convertible'){
-    const tub=new THREE.Mesh(new THREE.BoxGeometry(wid*.8,.22,cabLen),new THREE.MeshStandardMaterial({color:0x2a2d36,roughness:.85,envMapIntensity:.3}));
-    tub.position.set(0,.8,cabZ);g.add(tub);
-    const seatMat=new THREE.MeshStandardMaterial({color:0x5a1f28,roughness:.8,envMapIntensity:.3});
-    for(const sd of [-1,1]){
-      const base=new THREE.Mesh(new THREE.BoxGeometry(.56,.14,.55),seatMat);
-      base.position.set(sd*.44,.86,cabZ-.22);g.add(base);
-      const back=new THREE.Mesh(new THREE.BoxGeometry(.56,.62,.13),seatMat);
-      back.position.set(sd*.44,1.12,cabZ-.5);back.rotation.x=-.16;g.add(back);
-    }
-    const wheel=new THREE.Mesh(new THREE.TorusGeometry(.14,.028,6,16),darkMat);
-    wheel.position.set(-.44,1.14,cabZ+cabLen/2-.38);wheel.rotation.x=-.85;g.add(wheel);
-    const shield=new THREE.Mesh(new THREE.BoxGeometry(wid*.78,.62,.06),glassMat);
-    shield.position.set(0,1.1,cabZ+cabLen/2+.02);shield.rotation.x=-.32;g.add(shield);
-    cabTopY=1.05;
-  }
-  if(isPickup){
-    const bedZ=-1.32,bedLen=2.62;
-    const floor=new THREE.Mesh(new THREE.BoxGeometry(wid*.86,.1,bedLen),darkMat);
-    floor.position.set(0,.97,bedZ);g.add(floor);
-    for(const sd of [-1,1]){
-      const wall=new THREE.Mesh(new THREE.BoxGeometry(.09,.52,bedLen),bodyMat);
-      wall.position.set(sd*(wid/2-.13),1.22,bedZ);wall.castShadow=true;g.add(wall);
-    }
-    const frontW=new THREE.Mesh(new THREE.BoxGeometry(wid*.86,.52,.09),bodyMat);
-    frontW.position.set(0,1.22,bedZ+bedLen/2);g.add(frontW);
-    const tail=new THREE.Mesh(new THREE.BoxGeometry(wid*.86,.52,.09),bodyMat);
-    tail.position.set(0,1.22,bedZ-bedLen/2);g.add(tail);
-  }
-  if(isTruck){
-    const cabPts=[[len/2-2.35,.22],[len/2-2.3,2.02],[len/2-1.55,2.12],[len/2-.7,1.02],[len/2,.82],[len/2-.03,.22]];
-    g.add(extrudedProfile(cabPts,wid*.96,accentMat,.06));
-    const shield=new THREE.Mesh(new THREE.BoxGeometry(wid*.8,.85,.08),glassMat);
-    shield.position.set(0,1.57,len/2-1.08);shield.rotation.x=-.66;g.add(shield);
-    const cargoLen=len-2.85;
-    const cargo=new THREE.Mesh(new THREE.BoxGeometry(wid,2.55,cargoLen),cargoMat);
-    cargo.position.set(0,1.98,-len/2+cargoLen/2+.12);cargo.castShadow=true;cargo.receiveShadow=true;g.add(cargo);
-    const cargoZ=-len/2+cargoLen/2+.12;
-    const brand=textPlane(choice(['MAASLINE','HAVEN EXPRESS','DELTA','SCHIE']),5.6,1,{bg:'#14418c',fg:'#fff',w:512,h:96});
-    brand.position.set(wid/2+.03,2.2,cargoZ);brand.rotation.y=Math.PI/2;g.add(brand);
-    const brand2=brand.clone();brand2.position.set(-wid/2-.03,2.2,cargoZ);brand2.rotation.y=-Math.PI/2;g.add(brand2);
-    cabTopY=2.18;
-  }
-  if(type==='sports'||type==='convertible'){
-    const spoiler=new THREE.Mesh(new THREE.BoxGeometry(wid*.92,.07,.5),accentMat);
-    spoiler.position.set(0,beltY+.22,-len/2+.32);spoiler.castShadow=true;g.add(spoiler);
-    for(const sd of [-1,1]){
-      const strut=new THREE.Mesh(new THREE.BoxGeometry(.07,.24,.07),darkMat);
-      strut.position.set(sd*(wid/4),beltY+.08,-len/2+.32);g.add(strut);
-    }
-  }
-  if(isPolice){
-    const stripeMat=new THREE.MeshStandardMaterial({color:0x14418c,roughness:.4,metalness:.4,envMapIntensity:.7});
-    for(const sd of [-1,1]){
-      const stripe=new THREE.Mesh(new THREE.BoxGeometry(.05,.44,len*.76),stripeMat);
-      stripe.position.set(sd*(wid/2+.015),beltY-.28,0);g.add(stripe);
-      // oranje/gele accentstreep (Nederlandse politiestriping)
-      const acc=new THREE.Mesh(new THREE.BoxGeometry(.05,.1,len*.76),new THREE.MeshStandardMaterial({color:0xf08a00,roughness:.45,emissive:0x3a1800,emissiveIntensity:.3}));
-      acc.position.set(sd*(wid/2+.02),beltY-.56,0);g.add(acc);
-    }
-    const txtT=signTexture('POLITIE',{bg:'#f4f6f8',fg:'#14418c',w:256,h:64});
-    for(const sd of [-1,1]){
-      const tp=new THREE.Mesh(new THREE.PlaneGeometry(2.6,.62),new THREE.MeshBasicMaterial({map:txtT}));
-      tp.position.set(sd*(wid/2+.06),beltY-.28,0);tp.rotation.y=sd*Math.PI/2;g.add(tp);
-    }
-  }
-  if(type==='taxi'){
-    const signT=textPlane('TAXI',1.1,.42,{bg:'#15161a',fg:'#ffd23c',w:256,h:96});
-    signT.position.set(0,cabTopY+.28,cabZ);g.add(signT);
-    const signB=textPlane('TAXI',1.1,.42,{bg:'#15161a',fg:'#ffd23c',w:256,h:96});
-    signB.position.set(0,cabTopY+.28,cabZ+.05);signB.rotation.y=Math.PI;g.add(signB);
-  }
-  // grille + bumpers
-  const grille=new THREE.Mesh(new THREE.BoxGeometry(wid*.52,.15,.06),darkMat);
-  grille.position.set(0,isTruck?.95:(isSports?.46:.6),len/2+.045);g.add(grille);
-  for(const sd of [1,-1]){
-    const bump=new THREE.Mesh(new THREE.BoxGeometry(wid*.98,.2,.16),darkMat);
-    bump.position.set(0,sd>0?.4:.42,sd*(len/2+.02));g.add(bump);
-  }
-  // kentekens
-  {const pm=plateTexture();
-   const pf=new THREE.Mesh(plateGeo,pm);pf.position.set(0,.4,len/2+.105);g.add(pf);
-   const pr=new THREE.Mesh(plateGeo,pm);pr.position.set(0,.5,-len/2-.105);pr.rotation.y=Math.PI;g.add(pr);}
-  // verlichting
-  const headMat=new THREE.MeshStandardMaterial({color:0xfff6d8,emissive:0xffedb5,emissiveIntensity:.25,envMapIntensity:.6});
-  const tailMat=new THREE.MeshStandardMaterial({color:0x8a0f18,emissive:0xff1020,emissiveIntensity:.35,envMapIntensity:.5});
-  const headY=isTruck?.95:(isSports?.5:.62);
-  for(const sd of [-1,1]){
-    const hl=new THREE.Mesh(headLampGeo,headMat);
-    hl.position.set(sd*(wid/2-.34),headY,len/2+.03);g.add(hl);
-    const tl=new THREE.Mesh(tailLampGeo,tailMat);
-    tl.position.set(sd*(wid/2-.34),headY+.05,-len/2-.03);g.add(tl);
-  }
-  // wielen
-  const wheels=[];
-  const wzF=len/2-(isTruck?1.1:.95),wzB=isTruck?-2.6:-len/2+.95;
-  for(const [wx,wz,front] of [[-wid/2+.1,wzF,true],[wid/2-.1,wzF,true],[-wid/2+.1,wzB,false],[wid/2-.1,wzB,false]]){
-    const w=makeWheel(g,wx,wheelR,wz,front);wheels.push(w);
-  }
-  // politielichtbalk
-  let lightbar=null;
-  if(isPolice){
-    lightbar=new THREE.Group();lightbar.position.set(0,cabTopY+.14,0);g.add(lightbar);
-    const barBox=new THREE.Mesh(new THREE.BoxGeometry(1.5,.22,.5),darkMat);lightbar.add(barBox);
-    const redM=new THREE.MeshStandardMaterial({color:0xff1020,emissive:0xff1020,emissiveIntensity:2.4});
-    const blueM=new THREE.MeshStandardMaterial({color:0x2266ff,emissive:0x2266ff,emissiveIntensity:2.4});
-    const rl=new THREE.Mesh(new THREE.BoxGeometry(.68,.3,.44),redM);rl.position.x=-.38;lightbar.add(rl);
-    const bl=new THREE.Mesh(new THREE.BoxGeometry(.68,.3,.44),blueM);bl.position.x=.38;lightbar.add(bl);
-    const glowR=glowSprite('rgba(255,30,50,.8)');glowR.scale.set(4.5,4.5,1);glowR.position.set(-.4,.15,0);lightbar.add(glowR);
-    const glowB=glowSprite('rgba(60,120,255,.8)');glowB.scale.set(4.5,4.5,1);glowB.position.set(.4,.15,0);lightbar.add(glowB);
-    lightbar.userData={redM,blueM,glowR,glowB};
-  }
-  // koplamp: emissive-materialen volstaan; de echte bundel is de gedeelde headSpot (zie boven)
-  g.userData.parts={wheels,headMat,tailMat,lightbar,cabZ};
-  return g;
+  // gedetailleerde modellen (src/game/vehicles.js)
+  return makeVehicleModel(isPolice?'estate':type,isPolice?0xf4f6f8:colorHex,{police:isPolice});
 }
 function spawnVehicle(type,x,z,yaw,driver,colorHex,isPolice=false,y){
-  const isTruck=type==='truck';
   const mesh=makeVehicleMesh(type,colorHex,isPolice);
   mesh.position.set(x,groundHeight(x,z,y),z);mesh.rotation.y=yaw;
   scene.add(mesh);
-  const spec={
-    hatch:{max:25,acc:11,len:3.9,wid:1.9},
-    sports:{max:44,acc:19,len:4.3,wid:2.0},
-    convertible:{max:42,acc:18,len:4.3,wid:2.0},
-    pickup:{max:31,acc:12,len:5.3,wid:2.0},
-    taxi:{max:30,acc:12,len:4.6,wid:2.0},
-    truck:{max:20,acc:7,len:8.2,wid:2.3},
-    sedan:{max:32,acc:13,len:4.5,wid:1.95},
-  }[type]||{max:32,acc:13,len:4.5,wid:1.95};
+  const vs=VSPECS[isPolice?'estate':type]||VSPECS.hatch;
+  const spec={max:isPolice?34:vs.max,acc:isPolice?15:vs.acc,len:vs.L,wid:vs.W};
   const v={
     group:mesh,type,yaw,speed:0,steer:0,health:100,
     maxSpeed:spec.max*(isPolice?1.18:rand(.92,1.05)),accel:spec.acc,len:spec.len,wid:spec.wid,
@@ -929,8 +734,8 @@ function spawnTrafficCar(nearPlayer=true){
     let clash=false;
     for(const o of vehicles)if(dist2d(p.x,p.z,o.group.position.x,o.group.position.z)<9){clash=true;break;}
     if(clash)continue;
-    const type=choice(['sedan','sedan','hatch','hatch','hatch','taxi','pickup','sports','convertible','truck']);
-    const col=type==='taxi'?0x1a1a1a:choice(carColors);
+    const type=randomTrafficType();
+    const col=type==='taxi'?0x16181b:randomPaint();
     const v=spawnVehicle(type,p.x,p.z,yaw,'traffic',col,false,n.y);
     v.node=nodeKey(n.x,n.z);v.prevNode=null;v.targetNode=nbKey;
     return v;
@@ -969,8 +774,8 @@ function maintainParked(dt,force=false){
     let clash=false;
     for(const v of vehicles)if(dist2d(x,z,v.group.position.x,v.group.position.z)<4.2){clash=true;break;}
     if(clash||RW.solidAt(x,z))continue;
-    const type=choice(['sedan','hatch','hatch','hatch','sedan','pickup','sports','convertible','taxi']);
-    const col=type==='taxi'?0x1a1a1a:choice(carColors);
+    const type=randomParkedType();
+    const col=randomPaint();
     const v=spawnVehicle(type,x,z,yaw+(Math.random()<.5?0:Math.PI),'parked',col,false,y);
     v.slot=si;parkedUsed.add(si);count++;added++;
   }
@@ -1003,7 +808,7 @@ const G={
   radioName:'',saveDirty:false,saveT:0,
   crimeCool:{},ambientTalkT:8,
 };
-const CAM={yaw:2.6,pitch:.34,dist:9.5,targetDist:9.5,shake:0,autoT:0,targetPos:new THREE.Vector3(),init:false};
+const CAM={yaw:2.6,pitch:.13,dist:4.2,targetDist:4.2,shake:0,autoT:0,targetPos:new THREE.Vector3(),init:false};
 const player={
   group:null,ch:null,yaw:Math.PI,mode:'foot',vehicle:null,
   health:100,armor:0,money:250,walkPhase:0,
@@ -1403,6 +1208,123 @@ function scatterPickups(){
     addPickup('cash',x,z,randInt(10,50),12);
   }
 }
+
+/* ================= FIETSERS ================= */
+// Fietsers rijden over de rode BGT-fietspaden naast de wegas (rechts houden); waar geen
+// fietspad ligt, langs de rand van de rijbaan. Ze remmen voor auto's, de speler en trams.
+const cyclists=[];
+const SURF_BIKE=3;
+function bikeLaneOffset(x,z,rx,rz){
+  for(let o=1;o<=12;o+=.5){
+    if(RW.surf(x+rx*o,z+rz*o)!==SURF_BIKE)continue;
+    let e=o;while(e<o+4&&RW.surf(x+rx*(e+.5),z+rz*(e+.5))===SURF_BIKE)e+=.5;
+    return (o+e)/2;
+  }
+  return null;
+}
+function cyclistSegment(c){
+  const cur=nodes.get(c.nodeKey),nxt=nodes.get(c.targetKey);
+  if(!cur||!nxt)return false;
+  const hx=nxt.x-cur.x,hz=nxt.z-cur.z,L=Math.hypot(hx,hz)||1,fx=hx/L,fz=hz/L,rx=-fz,rz=fx;
+  let off=bikeLaneOffset((cur.x+nxt.x)/2,(cur.z+nxt.z)/2,rx,rz);
+  c.onLane=off!==null;
+  if(off===null)off=(nxt.lane||1.6)+1.1;
+  c.toX=nxt.x+rx*off;c.toZ=nxt.z+rz*off;
+  return true;
+}
+function spawnCyclist(minD=45){
+  const pp=player.group.position;
+  for(let t=0;t<40;t++){
+    const n=nodeNear(pp.x,pp.z,200);if(!n||!n.neighbors.length)continue;
+    const d=dist2d(n.x,n.z,pp.x,pp.z);if(d<minD||d>210)continue;
+    const nb=nodes.get(choice(n.neighbors));if(!nb)continue;
+    const hx=nb.x-n.x,hz=nb.z-n.z,L=Math.hypot(hx,hz)||1,rx=-hz/L,rz=hx/L;
+    const off=bikeLaneOffset((n.x+nb.x)/2,(n.z+nb.z)/2,rx,rz);
+    if(off===null)continue;
+    const x=n.x+rx*off,z=n.z+rz*off;
+    const bike=makeBicycle();
+    const ch=makeCharacter({});
+    if(!ch.real){scene.remove(ch.group);return;}
+    ch.actions.idle.stop();ch.actions.sit.play();ch.current=ch.actions.sit;ch.want='sit';
+    ch.group.position.set(0,BIKE.SEAT_Y,BIKE.SEAT_Z);
+    bike.add(ch.group);
+    bike.position.set(x,groundHeight(x,z,n.y+.5),z);
+    bike.rotation.y=Math.atan2(hx,hz);
+    scene.add(bike);
+    const c={group:bike,ch,nodeKey:nodeKey(n.x,n.z),targetKey:nodeKey(nb.x,nb.z),prevKey:null,v:0,vMax:rand(4.4,6.3),phase:rand(6),toX:x,toZ:z,down:0};
+    cyclistSegment(c);
+    cyclists.push(c);
+    return c;
+  }
+  return null;
+}
+function removeCyclist(i){const c=cyclists[i];scene.remove(c.group);cyclists.splice(i,1);}
+function maintainCyclists(dt){
+  if(!RW.ready||!PEOPLE.ready||!nodeList.length)return;
+  const pp=player.group.position;
+  for(let i=cyclists.length-1;i>=0;i--)if(dist2d(cyclists[i].group.position.x,cyclists[i].group.position.z,pp.x,pp.z)>280)removeCyclist(i);
+  if(cyclists.length<14&&Math.random()<dt*2)spawnCyclist();
+}
+function updateCyclists(dt){
+  const pv=player.vehicle;
+  for(let i=cyclists.length-1;i>=0;i--){
+    const c=cyclists[i],pos=c.group.position;
+    if(c.down>0){c.down-=dt;if(c.down<=0)removeCyclist(i);continue;}
+    const dx=c.toX-pos.x,dz=c.toZ-pos.z,d=Math.hypot(dx,dz);
+    if(d<2.5){
+      const n=nodes.get(c.targetKey);
+      if(!n||!n.neighbors.length){removeCyclist(i);continue;}
+      const opts=n.neighbors.filter(k=>k!==c.nodeKey);
+      // liefst rechtdoor blijven op een fietspad
+      let best=null,bs=-9;
+      const hx=n.x-(nodes.get(c.nodeKey)?.x??pos.x),hz=n.z-(nodes.get(c.nodeKey)?.z??pos.z),hl=Math.hypot(hx,hz)||1;
+      for(const k of (opts.length?opts:n.neighbors)){
+        const m=nodes.get(k);if(!m)continue;
+        const ml=Math.hypot(m.x-n.x,m.z-n.z)||1;
+        const sc=((m.x-n.x)*hx+(m.z-n.z)*hz)/(ml*hl)+Math.random()*.8;
+        if(sc>bs){bs=sc;best=k;}
+      }
+      c.prevKey=c.nodeKey;c.nodeKey=c.targetKey;c.targetKey=best||c.prevKey;
+      cyclistSegment(c);
+    }
+    // obstakels vooruit: auto's, speler, trams
+    const fx=Math.sin(c.group.rotation.y),fz=Math.cos(c.group.rotation.y);
+    let vT=c.vMax;
+    const ahead=(x,z,r)=>{const ax=x-pos.x,az=z-pos.z,f=ax*fx+az*fz,l=Math.abs(-ax*fz+az*fx);return f>0&&f<7&&l<r?f:99;};
+    for(const v of vehicles){const f=ahead(v.group.position.x,v.group.position.z,v.wid/2+.7);if(f<99)vT=Math.min(vT,Math.max(0,(f-v.len/2-1)*1.2));}
+    {const f=ahead(player.group.position.x,player.group.position.z,1);if(f<99)vT=Math.min(vT,Math.max(0,(f-1.5)*1.2));}
+    for(const t of TRAMC){const f=ahead(t.x,t.z,1.6);if(f<99)vT=Math.min(vT,Math.max(0,(f-2)*1.2));}
+    for(let j=0;j<cyclists.length;j++){if(j===i)continue;const o=cyclists[j].group.position;const f=ahead(o.x,o.z,.8);if(f<99)vT=Math.min(vT,Math.max(0,(f-2.2)*1.5));}
+    c.v+=clamp(vT-c.v,-4*dt,1.4*dt);
+    const ty=Math.atan2(dx,dz);
+    c.group.rotation.y=angleLerp(c.group.rotation.y,ty,clamp(dt*3.2,0,1));
+    const lean=clamp(angleDiff(c.group.rotation.y,ty)*c.v*.08,-.3,.3);
+    c.group.rotation.z=lerp(c.group.rotation.z,-lean,clamp(dt*4,0,1));
+    pos.x+=fx*c.v*dt;pos.z+=fz*c.v*dt;
+    pos.y=lerp(pos.y,groundHeight(pos.x,pos.z,pos.y+.6),clamp(dt*10,0,1));
+    // wielen en trappers
+    const w=c.v*dt/BIKE.WHEEL_R;
+    for(const wh of c.group.userData.bike.wheels)wh.rotation.x+=w;
+    c.phase+=w*.55;
+    c.group.userData.bike.crank.rotation.x=c.phase;
+    // aangereden door de speler
+    if(pv&&Math.abs(pv.speed)>4){
+      const vx=pos.x-pv.group.position.x,vz=pos.z-pv.group.position.z;
+      const f=vehicleForward(pv),a=vx*f.x+vz*f.z,l=Math.abs(-vx*f.z+vz*f.x);
+      if(Math.abs(a)<pv.len/2+.4&&l<pv.wid/2+.45){
+        c.down=8;c.v=0;c.group.rotation.z=1.45;pos.y+=.15;
+        c.ch.mixer.update(.016);
+        AudioSys.crash(.5);addCrime(0,'fietser aangereden',true);
+        if(Math.random()<.5)showSubtitle(choice(['Hé! Kijk uit, gek!','Mijn fiets!','Ik zat op het fietspad!']),1800);
+        continue;
+      }
+    }
+    // animatie alleen dichtbij
+    const near=pos.distanceToSquared(camera.position)<75*75;
+    c.group.visible=pos.distanceToSquared(camera.position)<200*200;
+    if(near){c.ch.mixer.update(dt);poseCyclist(c.ch,c.phase);}
+  }
+}
 function updatePickups(dt,t){
   const pp=player.group.position;
   const inCar=player.mode==='car';
@@ -1534,7 +1456,7 @@ renderer.domElement.addEventListener('pointermove',e=>{
   camDrag.x=e.clientX;camDrag.y=e.clientY;
   camDrag.moved+=Math.abs(dx)+Math.abs(dy);
   CAM.yaw-=dx*.0052;
-  CAM.pitch=clamp(CAM.pitch+dy*.004,.06,1.25);
+  CAM.pitch=clamp(CAM.pitch+dy*.004,-.35,1.2);
   CAM.autoT=2.2;
 });
 renderer.domElement.addEventListener('pointerup',e=>{
@@ -1545,7 +1467,7 @@ renderer.domElement.addEventListener('pointerup',e=>{
 });
 renderer.domElement.addEventListener('pointercancel',()=>{camDrag=null;});
 renderer.domElement.addEventListener('wheel',e=>{
-  CAM.targetDist=clamp(CAM.targetDist+Math.sign(e.deltaY)*1.4,4.5,26);
+  CAM.targetDist=clamp(CAM.targetDist+Math.sign(e.deltaY)*.8,2.6,14);
 },{passive:true});
 addEventListener('resize',()=>{
   camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();
@@ -1599,17 +1521,24 @@ function updateCamera(dt,t){
     const desired=player.vehicle.yaw+Math.PI;
     CAM.yaw=angleLerp(CAM.yaw,desired,clamp(dt*2.4,0,1));
   }
-  let wantDist=player.mode==='car'?8.5+Math.abs(player.vehicle.speed)*.16:CAM.targetDist;
+  // afstand: te voet dichtbij (GTA V), in de auto afhankelijk van de lengte en snelheid
+  const vlen=player.mode==='car'?player.vehicle.len:0;
+  let wantDist=player.mode==='car'?vlen*1.05+1.6+Math.abs(player.vehicle.speed)*.07:CAM.targetDist;
   if(player.mode==='car')CAM.dist=lerp(CAM.dist,wantDist,clamp(dt*3,0,1));
-  else CAM.dist=lerp(CAM.dist,CAM.targetDist,clamp(dt*8,0,1));
+  else CAM.dist=lerp(CAM.dist,CAM.targetDist,clamp(dt*6,0,1));
   const focus=player.group.position.clone();
-  focus.y+=player.mode==='car'?2.1:Math.min(2.48,1.35+.14*CAM.dist);
+  focus.y+=player.mode==='car'?1.25+vlen*.08:1.52+Math.max(0,CAM.dist-4)*.06;
   if(player.mode==='car'){
     const v=player.vehicle,f=vehicleForward(v);
-    focus.addScaledVector(f,clamp(v.speed*.22,0,5));
+    focus.addScaledVector(f,clamp(v.speed*.12,0,3));
+  }else{
+    // schouder-offset: personage iets links van het beeldmidden
+    const sh=.42*clamp(CAM.dist/4.2,.4,1.3);
+    focus.x+=Math.cos(CAM.yaw)*sh;focus.z-=Math.sin(CAM.yaw)*sh;
   }
   if(!CAM.init){CAM.targetPos.copy(focus);CAM.init=true;}
-  CAM.targetPos.lerp(focus,clamp(dt*9,0,1));
+  // kritisch gedempte volgbeweging (framerate-onafhankelijk)
+  CAM.targetPos.lerp(focus,1-Math.exp(-dt*(player.mode==='car'?11:14)));
   const cp=Math.cos(CAM.pitch),sp=Math.sin(CAM.pitch);
   let dist=CAM.dist;
   const off=new THREE.Vector3(Math.sin(CAM.yaw)*cp,sp,Math.cos(CAM.yaw)*cp);
@@ -1621,10 +1550,10 @@ function updateCamera(dt,t){
     const old=CAM.clearance??limit;
     const desired=limit<dist?limit*.92:limit;
     CAM.clearance=Math.min(limit,old+(desired-old)*(1-Math.exp(-dt*(old>desired?18:3.5))));
-    dist=Math.max(player.mode==='car'?2.2:1.2,CAM.clearance);
+    dist=Math.max(player.mode==='car'?1.8:.9,CAM.clearance);
     camPos.copy(CAM.targetPos).addScaledVector(off,dist);
   }
-  const minY=groundHeight(camPos.x,camPos.z,camPos.y)+.55;
+  const minY=groundHeight(camPos.x,camPos.z,camPos.y)+.35;
   if(camPos.y<minY)camPos.y=minY;
   if(player.mode==='foot')camPos.y+=Math.max(0,3-dist)*.42;
   camera.position.copy(camPos);
@@ -1636,7 +1565,7 @@ function updateCamera(dt,t){
   }
   const ahead=player.mode==='foot'?Math.max(0,2.4-dist)*.22:0;
   camera.lookAt(CAM.targetPos.x-off.x*ahead,CAM.targetPos.y+.25-ahead*.55,CAM.targetPos.z-off.z*ahead);
-  const targetFov=player.mode==='car'&&player.vehicle?62+clamp(Math.abs(player.vehicle.speed)/player.vehicle.maxSpeed,0,1)*11:60;
+  const targetFov=player.mode==='car'&&player.vehicle?58+clamp(Math.abs(player.vehicle.speed)/player.vehicle.maxSpeed,0,1)*12:55;
   if(Math.abs(camera.fov-targetFov)>.05){camera.fov=lerp(camera.fov,targetFov,clamp(dt*3,0,1));camera.updateProjectionMatrix();}
   skyDome.position.copy(camera.position);
 }
@@ -1681,6 +1610,11 @@ function updatePlayerFoot(dt){
    if(gNew-player.baseY>1+player.jumpY){pos.x=player.lastPos.x;pos.z=player.lastPos.z;}
    else player.baseY=gNew>player.baseY?lerp(player.baseY,gNew,clamp(dt*18,0,1)):Math.max(gNew,player.baseY-dt*9);}
   collideVehiclesWithPoint(pos,.6,true);
+  if(pushFromTrams(pos,.45)){
+    // door een rijdende tram geraakt
+    const near=TRAMC.find(c=>Math.hypot(c.x-pos.x,c.z-pos.z)<c.r+.7);
+    if(near&&near.tram.v>4&&G.elapsed-player.lastHurt>.6){damagePlayer(8+near.tram.v*1.2);AudioSys.crash(.7);}
+  }
   // springen
   if(player.jumpQueued&&player.onGround){
     player.vy=7.6;player.onGround=false;player.jumpQueued=false;
@@ -1896,7 +1830,8 @@ function updateVehiclePhysics(v,dt,controls,isPlayerDriven=false){
   const r=vehicleRight(v);
   for(const s of [1,-1]){
     const cx=pos.x+f.x*s*(v.len/2-.9),cz=pos.z+f.z*s*(v.len/2-.9);
-    const tmp={x:cx,z:cz};
+    const tmp={x:cx,z:cz,y:pos.y};
+    if(pushFromTrams(tmp,v.wid/2+.1)){hitWall=true;pos.x+=tmp.x-cx;pos.z+=tmp.z-cz;tmp.x=pos.x+f.x*s*(v.len/2-.9);tmp.z=pos.z+f.z*s*(v.len/2-.9);}
     if(collideCircle(tmp,v.wid/2+.12)){
       hitWall=true;
       pos.x+=tmp.x-cx;pos.z+=tmp.z-cz;
@@ -1931,7 +1866,7 @@ function updateVehiclePhysics(v,dt,controls,isPlayerDriven=false){
   g.rotation.x=lerp(g.rotation.x,-slope*.9,clamp(dt*8,0,1));
   // wielen
   const parts=v.group.userData.parts;
-  const wheelR=v.type==='truck'?.46:.36;
+  const wheelR=parts.wheelR||.33;
   for(const w of parts.wheels){
     w.spin.rotation.x+=v.speed/wheelR*dt;
     if(w.front)w.pivot.rotation.y=v.steerVis*.42;
@@ -2000,7 +1935,7 @@ function updateTraffic(v,dt){
   const tp=laneOffsetPoint(nxt,hv);
   const st=steerTowards(v,tp.x,tp.z,dt);
   if(st.dist<4)chooseNextNode(v);
-  const look=v.type==='truck'?14:11;
+  const look=v.type==='truck'||v.type==='bus'?14:11;
   const blocker=obstacleAhead(v,look);
   // stadsverkeer: 50 km/h binnen de bebouwde kom, bruggen/hoofdwegen iets harder
   const cruise=Math.min(v.maxSpeed,(cur.lane<1.5?11.5:13.5)*(v.cruiseK||(v.cruiseK=rand(.88,1.08))));
@@ -2389,6 +2324,9 @@ function updateDayCycle(dt){
   }
   nightFactor=clamp(lerp(a.night,b.night,t)*1.15,0,1);
   if(scene.userData.starMat)scene.userData.starMat.opacity=nightFactor*.9;
+  updateDeckNight(nightFactor);
+  setTramNight(nightFactor);
+  setBikeNight(nightFactor);
   if(RW.setFacadeGlow)RW.setFacadeGlow(.1+.32*(1-nightFactor)*clamp(sunLight.intensity/2.6,.4,1));
   for(const v of vehicles){
     const parts=v.group.userData.parts;
@@ -2875,7 +2813,7 @@ const hudCache={};
 function vehicleDutchName(v){
   if(!v)return'';
   if(v.isPolice)return'politieauto';
-  return {sedan:'sedan',hatch:'hatchback',sports:'sportwagen',convertible:'cabrio',pickup:'pickup',taxi:'taxi',truck:'vrachtwagen'}[v.type]||'wagen';
+  return TYPE_NAMES[v.type]||'wagen';
 }
 function updateHUD(){
   const moneyTxt='$'+player.money.toLocaleString('nl-NL');
@@ -3187,6 +3125,13 @@ function simulate(nowMs,step,render=true){
       updateVehicles(dt);
       maintainTraffic(dt);
     }
+    updateTrams(dt,camera.position,(x,z)=>{
+      for(const v of vehicles){const dx=v.group.position.x-x,dz=v.group.position.z-z;if(dx*dx+dz*dz<2.6*2.6)return true;}
+      const pp=player.group.position;return (pp.x-x)**2+(pp.z-z)**2<2.2*2.2;
+    });
+    tramCircles(TRAMC);
+    maintainCyclists(dt);
+    updateCyclists(dt);
     updatePeds(dt);
     maintainParked(dt);
     if(player.ch)updatePerson(player.ch,dt,camera.position);
@@ -3223,9 +3168,13 @@ window.__debugView=v=>{
     const hv={x:nb.x-n.x,z:nb.z-n.z},p=laneOffsetPoint(n,hv);
     const car=spawnVehicle(v.car,p.x,p.z,Math.atan2(hv.x,hv.z),'parked',0x2b3a4a,false,n.y);enterVehicle(car);resetFollow(CAM,car.yaw);}
   if(v.drive)G.debugDrive=v.drive;
+  if(v.tramAt)console.log('tram geplaatst',placeTramNear(v.tramAt[0],v.tramAt[1]));
+  if(v.cyclists)for(let i=0;i<v.cyclists;i++)spawnCyclist(6);
+  if(v.atCyclist!==undefined&&cyclists.length){const c=cyclists[v.atCyclist%cyclists.length],p=c.group.position,ry=c.group.rotation.y+(v.side||0);
+    const fx=Math.sin(ry),fz=Math.cos(ry);G.debugCam={cam:[p.x-fx*4.5+fz*1.5,p.y+1.9,p.z-fz*4.5-fx*1.5],look:[p.x+fx*2,p.y+.9,p.z+fz*2],fov:50};}
 };
 window.__stats=()=>({calls:renderer.info.render.calls,tris:renderer.info.render.triangles,geos:renderer.info.memory.geometries,texs:renderer.info.memory.textures,
-  rw:RW.stats,vehicles:vehicles.length,peds:peds.length,player:player.group.position.toArray().map(v=>+v.toFixed(1))});
+  rw:RW.stats,vehicles:vehicles.length,peds:peds.length,cyclists:cyclists.length,player:player.group.position.toArray().map(v=>+v.toFixed(1))});
 window.advanceTime=ms=>{
   const n=Math.max(1,Math.ceil(ms/50));
   for(let i=0;i<n;i++)simulate(performance.now(),ms/n/1000,i===n-1);
@@ -3246,6 +3195,9 @@ async function boot(){
     // 1) echte stad: hoogtes, wegen, gebouwen (3D Rotterdam), bruggen
     const focus={x:-150,z:-230};
     await loadRealWorld({scene,renderer,focus},(f,label)=>say(`Rotterdam laden… ${Math.round(f*100)}%  (${label})`));
+    try{buildErasmusDeck(scene,RW);}catch(err){console.warn('Erasmusbrug-dek',err);}
+    try{const tr=buildTrams(scene,RW,10);console.log('trams',tr);}catch(err){console.warn('trams',err);}
+    prewarmVehicles();
     // 2) mensen
     say('Mensen laden…');
     try{await loadPeople(f=>say(`Mensen laden… ${Math.round(f*100)}%`));}

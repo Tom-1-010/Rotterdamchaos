@@ -1,22 +1,22 @@
 {
  "materials": {
   "asphalt": {
-   "size": 4,
+   "size": 3,
    "normal": true,
    "source": "Asphalt 02 — Poly Haven (Rob Tuytel), CC0, https://polyhaven.com/a/asphalt_02"
   },
   "asphalt_clean": {
-   "size": 5,
+   "size": 2.1,
    "normal": true,
    "source": "Clean Asphalt — Poly Haven (Dimitrios Savva), CC0, https://polyhaven.com/a/clean_asphalt"
   },
   "klinker": {
-   "size": 2.4,
+   "size": 2,
    "normal": true,
    "source": "Herringbone Pavement — Poly Haven (Charlotte Baglioni), CC0, https://polyhaven.com/a/herringbone_pavement"
   },
   "tiles": {
-   "size": 2.4,
+   "size": 1.8,
    "normal": true,
    "source": "Square Concrete Pavers — Poly Haven (Amal Kumar), CC0, https://polyhaven.com/a/square_concrete_pavers"
   },
@@ -84,6 +84,21 @@
    "size": 1.5,
    "normal": true,
    "source": "Bark Brown 02 — Poly Haven (Rob Tuytel), CC0, https://polyhaven.com/a/bark_brown_02"
+  },
+  "road": {
+   "size": 4.6,
+   "normal": true,
+   "source": "Asphalt020L — ambientCG (Lennart Demes), CC0, https://ambientcg.com/a/Asphalt020L"
+  },
+  "stoep": {
+   "size": 1.2,
+   "normal": true,
+   "source": "PavingStones136 — ambientCG (Lennart Demes), CC0, https://ambientcg.com/a/PavingStones136"
+  },
+  "klinker_rood": {
+   "size": 1.9,
+   "normal": true,
+   "source": "PavingStones135 — ambientCG (Lennart Demes), CC0, https://ambientcg.com/a/PavingStones135"
   }
  },
  "hdri": {

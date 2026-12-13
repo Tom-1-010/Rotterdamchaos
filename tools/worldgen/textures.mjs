@@ -12,10 +12,15 @@ import {ROOT, CACHE, ensureDir} from './geo.mjs';
 const OUTT = ensureDir(path.join(ROOT, 'public', 'textures'));
 // id: game-materiaal, size: tegelgrootte in meters, res: uitvoerresolutie
 const MATS = [
-  {id: 'asphalt', src: 'polyhaven', asset: 'asphalt_02', size: 4, res: 1024},
-  {id: 'asphalt_clean', src: 'polyhaven', asset: 'clean_asphalt', size: 5, res: 1024},
-  {id: 'klinker', src: 'polyhaven', asset: 'herringbone_pavement', size: 2.4, res: 1024},
-  {id: 'tiles', src: 'polyhaven', asset: 'square_concrete_pavers', size: 2.4, res: 1024},
+  // tegelgroottes = werkelijke afmetingen van de gescande oppervlakken (Poly Haven 'dimensions')
+  {id: 'asphalt', src: 'polyhaven', asset: 'asphalt_02', size: 3, res: 1024},
+  {id: 'asphalt_clean', src: 'polyhaven', asset: 'clean_asphalt', size: 2.1, res: 1024},
+  {id: 'klinker', src: 'polyhaven', asset: 'herringbone_pavement', size: 2, res: 1024},
+  {id: 'tiles', src: 'polyhaven', asset: 'square_concrete_pavers', size: 1.8, res: 1024},
+  // Nederlandse straatbeeld-materialen (ambientCG, CC0)
+  {id: 'road', src: 'ambientcg', asset: 'Asphalt020L', size: 4.6, res: 1024},
+  {id: 'stoep', src: 'ambientcg', asset: 'PavingStones136', size: 1.2, res: 1024},
+  {id: 'klinker_rood', src: 'ambientcg', asset: 'PavingStones135', size: 1.9, res: 1024},
   {id: 'paving', src: 'polyhaven', asset: 'concrete_pavers', size: 2, res: 1024},
   {id: 'plaza', src: 'polyhaven', asset: 'rectangular_paving', size: 3, res: 1024},
   {id: 'grass', src: 'ambientcg', asset: 'Grass004', size: 3, res: 1024},
@@ -54,9 +59,12 @@ async function ambientcg(asset) {
 }
 
 async function main() {
-  const manifest = {materials: {}, hdri: null};
+  // ONLY=id1,id2: alleen deze materialen (bij)werken, rest van het manifest behouden
+  const only = process.env.ONLY ? process.env.ONLY.split(',') : null;
+  const manifest = only ? JSON.parse(fs.readFileSync(path.join(OUTT, 'manifest.json'), 'utf8')) : {materials: {}, hdri: null};
   const credits = [];
   for (const m of MATS) {
+    if (only && !only.includes(m.id)) { if (manifest.materials[m.id]) manifest.materials[m.id].size = m.size; continue; }
     const t = m.src === 'polyhaven' ? await polyhaven(m.asset) : await ambientcg(m.asset);
     if (!t.diff) { console.warn('geen diffuse voor', m.asset); continue; }
     const R = m.res;
@@ -78,6 +86,13 @@ async function main() {
     manifest.materials[m.id] = {size: m.size, normal: !!t.nor, source: t.credit};
     credits.push(`- **${m.id}**: ${t.credit}`);
     console.log('[tex]', m.id, '<-', m.asset);
+  }
+  if (only) {
+    fs.writeFileSync(path.join(OUTT, 'manifest.json'), JSON.stringify(manifest, null, 1));
+    const lines = Object.entries(manifest.materials).map(([k, v]) => `- **${k}**: ${v.source}`);
+    lines.push(`- **hemel/HDRI**: ${manifest.hdri.source}`);
+    fs.writeFileSync(path.join(OUTT, 'CREDITS.md'), `# Texturen en HDRI\n\nAlle bestanden zijn CC0 (publiek domein) en automatisch gedownload met tools/worldgen/textures.mjs.\n\n${lines.join('\n')}\n`);
+    return;
   }
   // HDRI: 1k .hdr voor beeldgebaseerde belichting, 4k LDR (JPEG) als zichtbare lucht
   const files = JSON.parse((await fetchCached(`https://api.polyhaven.com/files/${HDRI}`, {sub: 'ph'})).toString());

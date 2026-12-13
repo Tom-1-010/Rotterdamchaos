@@ -9,6 +9,7 @@ import {MeshoptDecoder} from 'three/examples/jsm/libs/meshopt_decoder.module.js'
 import {RGBELoader} from 'three/examples/jsm/loaders/RGBELoader.js';
 import {mergeGeometries} from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import {buildProps, updatePropsNight} from './streetprops.js';
+import {buildStorefronts, updateStorefrontsNight} from './storefronts.js';
 
 const BASE = (import.meta.env && import.meta.env.BASE_URL) || '/';
 const WURL = BASE + 'world/', TURL = BASE + 'textures/', MURL = BASE + 'models/props/';
@@ -165,6 +166,20 @@ RW.collideCircle = (pos, r) => {
   }
   return hit;
 };
+// pandcontour-segmenten binnen een rechthoek (voor winkelpuien e.d.)
+RW.segmentsIn = (x0, z0, x1, z1) => {
+  const out = [], seen = new Set();
+  if (!segGrid) return out;
+  const i0 = Math.max(0, Math.floor((x0 - T.x0) / SEG_CELL)), i1 = Math.min(segGW - 1, Math.floor((x1 - T.x0) / SEG_CELL));
+  const j0 = Math.max(0, Math.floor((z0 - T.z0) / SEG_CELL)), j1 = Math.min(segGH - 1, Math.floor((z1 - T.z0) / SEG_CELL));
+  for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) for (const sIdx of segGrid[j * segGW + i]) {
+    if (seen.has(sIdx)) continue; seen.add(sIdx);
+    const ax = segs[sIdx * 4], az = segs[sIdx * 4 + 1], bx = segs[sIdx * 4 + 2], bz = segs[sIdx * 4 + 3];
+    const mx = (ax + bx) / 2, mz = (az + bz) / 2;
+    if (mx >= x0 && mx < x1 && mz >= z0 && mz < z1) out.push([ax, az, bx, bz, sIdx]);
+  }
+  return out;
+};
 // camera-/zichtlijn: afstand tot het eerste gebouw langs een straal (gebruikt het dakraster)
 RW.clipRay = (o, dir, maxDist, pad = .35) => {
   for (let t = .4; t < maxDist; t += .35) {
@@ -213,11 +228,36 @@ function pbr(id, opts = {}) {
     m.aoMapIntensity = .8;
   }
   m.userData.tileSize = opts.size ?? info?.size ?? 2;
+  if (opts.anti) antiTile(m, opts.anti === 'rot');
   if (opts.polygonOffset) { m.polygonOffset = true; m.polygonOffsetFactor = opts.polygonOffset; m.polygonOffsetUnits = opts.polygonOffset; }
   matCache[key] = m;
   return m;
 }
 RW.pbr = pbr;
+// Anti-tiling: grootschalige toon-/vuilvariatie (waardenruis in wereldruimte via de wereld-UV) en,
+// voor isotrope oppervlakken (asfalt, gras, grind), een tweede gedraaide textuurlaag die met ruis
+// wordt bijgemengd. Zo verdwijnt het zichtbare herhalingsraster op afstand.
+const NOISE_GLSL = `
+float rwHash(vec2 p){ p = fract(p * vec2(123.34, 456.21)); p += dot(p, p + 45.32); return fract(p.x * p.y); }
+float rwNoise(vec2 p){ vec2 i = floor(p), f = fract(p); vec2 u = f * f * (3. - 2. * f);
+  return mix(mix(rwHash(i), rwHash(i + vec2(1, 0)), u.x), mix(rwHash(i + vec2(0, 1)), rwHash(i + vec2(1, 1)), u.x), u.y); }
+float rwN1, rwN2;`;
+function antiTile(m, rotate) {
+  m.onBeforeCompile = sh => {
+    sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\n' + NOISE_GLSL)
+      .replace('#include <map_fragment>', `#ifdef USE_MAP
+        rwN1 = rwNoise(vMapUv * .11) * .6 + rwNoise(vMapUv * .37 + 7.) * .4;
+        rwN2 = rwNoise(vMapUv * 1.7 + 3.);
+        vec4 tA = texture2D(map, vMapUv);
+        ${rotate ? `vec4 tB = texture2D(map, mat2(.8, -.6, .6, .8) * vMapUv + vec2(.37, .11));
+        tA = mix(tA, tB, smoothstep(.3, .7, rwNoise(vMapUv * .23 + 11.)));` : ''}
+        tA.rgb *= mix(.84, 1.1, rwN1) * mix(.95, 1.04, rwN2);
+        diffuseColor *= tA;
+      #endif`)
+      .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nroughnessFactor = clamp(roughnessFactor * mix(.82, 1.08, rwN1), .05, 1.);');
+  };
+  m.customProgramCacheKey = () => 'anti' + (rotate ? 'R' : 'T');
+}
 let waterMat = null, waterNormals = [];
 function makeWaterNormal(seed) {
   // naadloos golfpatroon (som van sinussen met gehele frequenties) als normalmap
@@ -246,29 +286,50 @@ function makeWaterNormal(seed) {
 }
 function makeWaterMaterial() {
   const n1 = makeWaterNormal(7), n2 = makeWaterNormal(91);
-  n1.repeat.set(1 / 18, 1 / 18); n2.repeat.set(1 / 7, 1 / 7);
-  waterNormals = [n1, n2];
-  const m = new THREE.MeshPhysicalMaterial({color: 0x2c3a3a, roughness: .08, metalness: 0, normalMap: n1, normalScale: new THREE.Vector2(.32, .32),
-    envMapIntensity: .9, clearcoat: .5, clearcoatRoughness: .16, clearcoatNormalMap: n2, clearcoatNormalScale: new THREE.Vector2(.2, .2), reflectivity: .5});
-  m.roughness = .14;
-  m.userData.water = true;
+  waterNormals = [];
+  // rivierwater: troebel groengrijs, glad met Fresnel-reflectie van de lucht (PMREM) en zonneglinstering
+  const m = new THREE.MeshPhysicalMaterial({color: 0x253331, roughness: .06, metalness: 0, normalMap: n1, normalScale: new THREE.Vector2(.55, .55),
+    envMapIntensity: 1.0, clearcoat: .35, clearcoatRoughness: .1, ior: 1.333, reflectivity: .5});
+  const u = {wTime: {value: 0}, wDetail: {value: n2}};
+  m.userData.water = true; m.userData.u = u;
+  m.onBeforeCompile = sh => {
+    Object.assign(sh.uniforms, u);
+    sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vWaterW;')
+      .replace('#include <worldpos_vertex>', '#include <worldpos_vertex>\nvWaterW = (modelMatrix * vec4(transformed, 1.0)).xyz;');
+    sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vWaterW;\nuniform float wTime;\nuniform sampler2D wDetail;')
+      // drie golfschalen (deining 42 m, golfjes 12 m, rimpels 3 m), kleinste schalen vervagen op afstand (anti-aliasing)
+      .replace('vec3 mapN = texture2D( normalMap, vNormalMapUv ).xyz * 2.0 - 1.0;', `
+        vec2 wp = vWaterW.xz;
+        float wd = distance(cameraPosition, vWaterW);
+        vec2 a = texture2D(normalMap, wp / 42. + wTime * vec2(.0042, .0031)).xy * 2. - 1.;
+        vec2 b = texture2D(wDetail, mat2(.8, -.6, .6, .8) * wp / 12. + wTime * vec2(-.011, .0068)).xy * 2. - 1.;
+        vec2 c = texture2D(normalMap, wp / 3.1 + wTime * vec2(.021, -.027)).xy * 2. - 1.;
+        float f2 = 1. - smoothstep(140., 650., wd), f3 = 1. - smoothstep(18., 70., wd);
+        vec3 mapN = normalize(vec3(a * .85 + b * .7 * f2 + c * .5 * f3, 1.));`)
+      // iets diepere kleur recht naar beneden kijkend, lichter/grijzer aan de horizon (strooiing)
+      .replace('#include <color_fragment>', `#include <color_fragment>
+        float wv = clamp(normalize(cameraPosition - vWaterW).y, 0., 1.);
+        diffuseColor.rgb = mix(diffuseColor.rgb * 1.25 + vec3(.02, .03, .03), diffuseColor.rgb * .8, wv);`);
+  };
+  m.customProgramCacheKey = () => 'rw-water';
   return m;
 }
 function surfaceMaterial(cls) {
+  // kleurtinten neutraliseren de scan-belichting; tegelgrootte = werkelijke maat van het materiaal
   switch (cls) {
-    case SURF.ASPHALT: return pbr('asphalt_clean', {color: 0xb8b8b8, size: 5, normal: .8});
-    case SURF.KLINKER: return pbr('klinker', {color: 0xd6cfc8, size: 2.4});
-    case SURF.TILES: return pbr('tiles', {color: 0xd8d6d2, size: 2.4});
-    case SURF.BIKE: return pbr('asphalt_clean', {color: 0xb55a4c, size: 5, normal: .8});
-    case SURF.GRASS: return pbr('grass', {color: 0xd8e0c8, size: 3});
-    case SURF.PLANT: return pbr('soil', {color: 0xc8c0b0, size: 3});
-    case SURF.PAVING: return pbr('paving', {color: 0xd8d4cc, size: 2});
-    case SURF.RAIL: return pbr('gravel', {color: 0xbcb4a8, size: 2});
-    case SURF.WALL: return pbr('concrete', {color: 0xc8c4bc, size: 3});
-    case SURF.SAND: return pbr('sand', {size: 3});
-    case SURF.CURB: return pbr('concrete', {color: 0xe6e2da, size: 1.2});
+    case SURF.ASPHALT: return pbr('road', {color: 0x8a8a8a, size: 4.6, normal: 1, anti: 'rot'});
+    case SURF.KLINKER: return pbr('klinker_rood', {color: 0xcdbab2, size: 1.9, anti: 'tone'});
+    case SURF.TILES: return pbr('stoep', {color: 0xa6a5a2, size: 1.2, anti: 'tone'});
+    case SURF.BIKE: return pbr('road', {color: 0xc7604f, size: 4.6, normal: .9, anti: 'rot'});
+    case SURF.GRASS: return pbr('grass', {color: 0xd0dcc0, size: 3, anti: 'rot'});
+    case SURF.PLANT: return pbr('soil', {color: 0xc8c0b0, size: 3, anti: 'rot'});
+    case SURF.PAVING: return pbr('paving', {color: 0xb4b0a8, size: 1.92, anti: 'tone'});
+    case SURF.RAIL: return pbr('gravel', {color: 0xbcb4a8, size: 2, anti: 'rot'});
+    case SURF.WALL: return pbr('granite', {color: 0x8a8782, size: 1.6, anti: 'tone'}); // kademuren: natuursteen
+    case SURF.SAND: return pbr('sand', {size: 3, anti: 'rot'});
+    case SURF.CURB: return pbr('granite', {color: 0xaaa7a2, size: 1.2});
     case SURF.WATER: return waterMat;
-    default: return pbr('paving', {size: 2});
+    default: return pbr('paving', {size: 1.92, anti: 'tone'});
   }
 }
 // wereld-UV: horizontaal (x,z)/tegel; verticaal langs de wand en y
@@ -365,7 +426,7 @@ export async function loadRealWorld(ctx, onProgress = () => {}) {
   // modellen voor straatmeubilair
   step(.12, 'straatmeubilair');
   RW.models = {};
-  await Promise.all(['utility_box', 'trash_can', 'shrub', 'bench'].map(async id => {
+  await Promise.all(['utility_box', 'trash_can', 'shrub', 'bench', 'terrace_set', 'planter'].map(async id => {
     try { RW.models[id] = extractModel(await gltf.loadAsync(MURL + id + '.glb')); } catch (e) { console.warn('model', id, e); }
   }));
   // bruggen en gebouwen: alles laden (lage textuur) zodat de skyline altijd zichtbaar is
@@ -437,10 +498,33 @@ function bakeWorld(geo, matrix) {
 // fotogrammetrie-gevels hebben belichting ingebakken: een deel van de textuur als 'eigen licht'
 const facadeMats = [];
 RW.setFacadeGlow = k => { for (const m of facadeMats) m.emissiveIntensity = k; };
+// Fotogevel-materiaal. De luchtfoto-texturen van glazen torens (De Rotterdam, Maastoren, ...) zijn
+// bijna zwart: het glas weerspiegelde de lucht boven de camera. Donkere texels op steile wanden
+// worden daarom als glas behandeld: lage ruwheid, hoge spiegelreflectie (vliesgevelcoating ~25%)
+// en geen ingebakken 'eigen licht'. Lichte texels houden hun fotokleur. Daken blijven mat.
+function facadeMaterial(map, kind) {
+  const mat = new THREE.MeshStandardMaterial({map, emissiveMap: map, emissive: 0xffffff, emissiveIntensity: .42, color: 0xf2f2f2, roughness: kind === 'bridges' ? .55 : .86, metalness: 0, envMapIntensity: .55});
+  mat.onBeforeCompile = sh => {
+    sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying float vWallY;')
+      .replace('#include <beginnormal_vertex>', '#include <beginnormal_vertex>\nvWallY = normalize(mat3(modelMatrix) * objectNormal).y;');
+    sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying float vWallY;\nfloat glassK;')
+      .replace('#include <map_fragment>', `#include <map_fragment>
+        float lumF = dot(diffuseColor.rgb, vec3(.299, .587, .114));
+        glassK = smoothstep(.17, .05, lumF) * (1. - smoothstep(.45, .75, abs(vWallY)));
+        // licht optillen van de donkerste fotodelen (ingebakken schaduw) zodat ze niet zwart 'gaten'
+        diffuseColor.rgb = mix(diffuseColor.rgb, diffuseColor.rgb * .7 + vec3(.035, .045, .055), glassK);`)
+      .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nroughnessFactor = mix(roughnessFactor, .06, glassK);')
+      .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\ntotalEmissiveRadiance *= 1. - glassK * .85;')
+      .replace('#include <lights_physical_fragment>', '#include <lights_physical_fragment>\nmaterial.specularColor = mix(material.specularColor, vec3(.15, .18, .2), glassK);\nmaterial.specularF90 = 1.;')
+      .replace('#include <lights_fragment_end>', '#include <lights_fragment_end>\nreflectedLight.indirectSpecular *= 1. + glassK * 1.1;');
+  };
+  mat.customProgramCacheKey = () => 'facade-glass';
+  return mat;
+}
 
 /* ---------------- gebouw- en brugchunks ---------------- */
 const roofMatFlat = () => pbr('roof_flat', {color: 0x9a968e, size: 4});
-const plainWallMat = () => pbr('concrete', {color: 0xe2ded6, size: 3});
+const plainWallMat = () => pbr('concrete', {color: 0xa5a29b, size: 3, anti: 'tone'});
 async function loadBuildingChunk(kind, info, ch) {
   const g = await gltf.loadAsync(`${WURL}${kind}/${info.key}.glb`);
   g.scene.updateMatrixWorld(true);
@@ -455,7 +539,7 @@ async function loadBuildingChunk(kind, info, ch) {
     const m = o.material;
     if (m.map) {
       m.map.anisotropy = aniso;
-      const mat = new THREE.MeshStandardMaterial({map: m.map, emissiveMap: m.map, emissive: 0xffffff, emissiveIntensity: .42, color: 0xf2f2f2, roughness: kind === 'bridges' ? .55 : .86, metalness: 0, envMapIntensity: .5});
+      const mat = facadeMaterial(m.map, kind);
       facadeMats.push(mat);
       o.material = mat;
       if (info.hi) { ch.bld.push({mesh: o, mat, lo: m.map, hiUrl: `${WURL}${kind}/${info.hi}`, hi: null}); }
@@ -463,14 +547,66 @@ async function loadBuildingChunk(kind, info, ch) {
       // effen delen: daken (naar boven) krijgen dakbedekking, wanden beton
       const geo = o.geometry;
       if (geo.attributes.color) geo.deleteAttribute('color');
-      splitByNormal(geo);
-      worldUV(geo, 3);
-      o.material = kind === 'bridges' ? [pbr('concrete', {color: 0xf2f2f0, size: 3, env: .8}), pbr('concrete', {color: 0xeeeeec, size: 3, env: .8})] : [roofMatFlat(), plainWallMat()];
+      if (kind === 'bridges') {
+        // brugdekken: bovenvlakken per BGT-oppervlakteklasse (asfalt, stoep, fietspad), zijkanten beton/staal
+        splitBridge(geo);
+        worldUV(geo, 3);
+        o.material = bridgeMaterials();
+      } else {
+        splitByNormal(geo);
+        worldUV(geo, 3);
+        o.material = [roofMatFlat(), plainWallMat()];
+      }
     }
   }
   scene.add(root);
   root.updateMatrixWorld(true);
   RW.stats.buildings++;
+}
+// Erasmusbrug: pyloon, tuien en dekranden in het lichtblauw van de brug; overige kunstwerken in beton
+const ERASMUS = {cx: -64, cz: -93, ax: .8106, az: .5856, len: 330, half: 26};
+RW.erasmus = ERASMUS;
+function nearErasmus(x, z) {
+  const dx = x - ERASMUS.cx, dz = z - ERASMUS.cz, t = dx * ERASMUS.ax + dz * ERASMUS.az, o = -dx * ERASMUS.az + dz * ERASMUS.ax;
+  return t > -300 && t < ERASMUS.len + 80 && Math.abs(o) < 40;
+}
+let bridgeMats = null;
+function bridgeMaterials() {
+  if (bridgeMats) return bridgeMats;
+  bridgeMats = [
+    pbr('asphalt', {color: 0x6f6f6f, size: 6, normal: 1}),                 // 0 rijbaan
+    pbr('stoep', {color: 0xa2a2a0, size: 1.2, anti: 'tone'}),             // 1 stoep/plein
+    pbr('asphalt_clean', {color: 0x9a4436, size: 5, normal: .8}),          // 2 fietspad (rood)
+    pbr('concrete', {color: 0x86847e, size: 3, env: .5, anti: 'tone'}),     // 3 beton (zijkanten, landhoofden)
+    new THREE.MeshStandardMaterial({color: 0xa9c3d3, roughness: .38, metalness: .35, envMapIntensity: .9}), // 4 Erasmus-lichtblauw staal
+    pbr('concrete', {color: 0x8e8c86, size: 3, env: .5}),                  // 5 beton boven (water/overig)
+  ];
+  return bridgeMats;
+}
+function splitBridge(geo) {
+  const idx = geo.index ? geo.index.array : null, n = geo.attributes.normal, p = geo.attributes.position;
+  const tri = idx ? idx.length / 3 : p.count / 3;
+  const lists = [[], [], [], [], [], []];
+  for (let t = 0; t < tri; t++) {
+    const a = idx ? idx[t * 3] : t * 3, b = idx ? idx[t * 3 + 1] : t * 3 + 1, c = idx ? idx[t * 3 + 2] : t * 3 + 2;
+    const ny = (n.getY(a) + n.getY(b) + n.getY(c)) / 3;
+    const cx = (p.getX(a) + p.getX(b) + p.getX(c)) / 3, cz = (p.getZ(a) + p.getZ(b) + p.getZ(c)) / 3, cy = (p.getY(a) + p.getY(b) + p.getY(c)) / 3;
+    const er = nearErasmus(cx, cz);
+    let k;
+    if (ny > .7) {
+      const sc = RW.surf(cx, cz);
+      k = sc === SURF.ASPHALT ? 0 : sc === SURF.BIKE ? 2 : (sc === SURF.TILES || sc === SURF.PAVING || sc === SURF.KLINKER) ? 1 : 5;
+      // hoge vlakken (pyloon-top, tuien) horen niet bij het dek
+      if (er && cy > RW.deckAt(cx, cz) + 2.5) k = 4;
+    } else k = er && cy > RW.deckAt(cx, cz) + .8 ? 4 : 3;
+    lists[k].push(a, b, c);
+  }
+  const total = lists.reduce((s, l) => s + l.length, 0);
+  const all = new (p.count > 65535 ? Uint32Array : Uint16Array)(total);
+  geo.clearGroups();
+  let off = 0;
+  lists.forEach((l, k) => { all.set(l, off); if (l.length) geo.addGroup(off, l.length, k); off += l.length; });
+  geo.setIndex(new THREE.BufferAttribute(all, 1));
 }
 function splitByNormal(geo) {
   const idx = geo.index ? geo.index.array : null, n = geo.attributes.normal, p = geo.attributes.position;
@@ -549,6 +685,8 @@ async function loadGroundChunk(ch) {
     // straatmeubilair voor dit vak
     const props = buildProps(ch, RW);
     if (props) group.add(props);
+    // winkelpuien op straatniveau
+    try { const sf = buildStorefronts(ch, RW); if (sf) group.add(sf); } catch (e) { console.warn('winkelpuien', ch.key, e); }
     scene.add(group);
     ch.ground = group; ch.gState = 2;
     if (ch.far) ch.far.visible = false;
@@ -580,7 +718,8 @@ const GROUND_IN = 430, GROUND_OUT = 560, HI_IN = 360, HI_OUT = 480;
 export function updateRealWorld(camera, dt, t, night = 0) {
   if (!RW.ready) return;
   updatePropsNight(night, dt);
-  for (const [i, n] of waterNormals.entries()) n.offset.set(t * (i ? -.011 : .007), t * (i ? .006 : .009));
+  updateStorefrontsNight(night);
+  if (waterMat) waterMat.userData.u.wTime.value = t;
   checkT -= dt;
   if (checkT > 0) return;
   checkT = .25;

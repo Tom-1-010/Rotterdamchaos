@@ -226,6 +226,9 @@ function buildLib(RW) {
     flag: merge([part(cyl(.04, .07, 8, 8), 0xf0f0f0, 0, 4, 0)]),
     adcol: {body: part(cyl(.6, .6, 2.5, 18), 0xffffff, 0, 1.45, 0), cap: merge([part(cyl(.68, .62, .25, 18), 0x24433a, 0, 2.8, 0), part(new THREE.SphereGeometry(.3, 10, 6, 0, 6.28, 0, 1.6), 0x24433a, 0, 2.9, 0), part(cyl(.65, .65, .2, 18), 0x24433a, 0, .1, 0)])},
     bike: makeBike(),
+    // fietsnietje (omgekeerde U van verzinkt staal, 0,75 m hoog)
+    rack: merge([part(new THREE.TorusGeometry(.3, .026, 6, 14, Math.PI), 0xa9aeb2, 0, .45, 0, 0, Math.PI / 2, 0),
+      part(cyl(.026, .026, .45, 6), 0xa9aeb2, 0, .225, -.3), part(cyl(.026, .026, .45, 6), 0xa9aeb2, 0, .225, .3)]),
     bikeMat: new THREE.MeshStandardMaterial({vertexColors: true, roughness: .45, metalness: .4, envMapIntensity: .7}),
   };
 }
@@ -410,7 +413,7 @@ export function buildProps(ch, RW) {
     }
     // geparkeerde fietsen in rijtjes op de stoep
     if (b.bikes) {
-      const items = [], cols = [];
+      const items = [], cols = [], racks = [];
       const palette = [0x1c1c1c, 0x1c1c1c, 0x2a3d5c, 0x5a1d1d, 0x2c4a33, 0xd8d4c8, 0x6a6a66, 0x3a2a20];
       for (const i of b.bikes) {
         const n = RW.roads[i], o = RW.roads[n[4][0] ?? [...RW.undirected[i]][0]];
@@ -426,10 +429,12 @@ export function buildProps(ch, RW) {
           const s = RW.surf(px, pz);
           if (s !== SURF.TILES && s !== SURF.PAVING) continue;
           items.push([px, y(px, pz), pz, Math.atan2(rx, rz) + (hash(i + k) - .5) * .25, 1, (hash(i * 9 + k) - .5) * .12]);
+          if (k % 2 === 0) racks.push([px + dx * .37, y(px, pz), pz + dz * .37, Math.atan2(rx, rz), 1, 0]);
           cols.push(new THREE.Color(palette[Math.floor(hash(i * 11 + k) * palette.length)]));
         }
       }
       add(inst(lib.bike, lib.bikeMat, items, {colors: cols}));
+      add(inst(lib.rack, lib.metal, racks));
     }
     // wegmarkeringen: onderbroken middenlijn op tweerichtingswegen met asfalt
     if (b.edge) {
@@ -454,6 +459,65 @@ export function buildProps(ch, RW) {
       if (P.length) {
         const geo = new THREE.BufferGeometry();
         geo.setAttribute('position', new THREE.BufferAttribute(new Float32Array(P), 3));
+        geo.computeVertexNormals();
+        const m = new THREE.Mesh(geo, lib.lineMat); m.receiveShadow = true; add(m);
+      }
+    }
+    // zebrapaden + stopstreep op elke inkomende tak van een kruispunt met verkeerslichten,
+    // en kantstrepen langs brede rijbanen (breedte gemeten op het BGT-oppervlakteraster)
+    {
+      const Z = [];
+      const quad = (cx, cz, ux, uz, along0, along1, across0, across1, lift = .028) => {
+        const rx = -uz, rz = ux;
+        const P = [[along0, across0], [along1, across0], [along1, across1], [along0, across1]].map(([a, c]) => {
+          const x = cx + ux * a + rx * c, z = cz + uz * a + rz * c; return [x, RW.height(x, z, 99) + lift, z];
+        });
+        for (const k of [0, 2, 1, 0, 3, 2]) Z.push(...P[k]);
+      };
+      const asphaltSpan = (x, z, rx, rz) => {
+        let l = 0, r = 0;
+        for (let d = .5; d < 14; d += .5) { if (RW.surf(x - rx * d, z - rz * d) !== SURF.ASPHALT) break; l = d; }
+        for (let d = .5; d < 14; d += .5) { if (RW.surf(x + rx * d, z + rz * d) !== SURF.ASPHALT) break; r = d; }
+        return [l, r];
+      };
+      if (b.junction) for (const i of b.junction) {
+        const n = RW.roads[i];
+        for (const j of RW.undirected[i]) {
+          const m = RW.roads[j];
+          let dx = m[0] - n[0], dz = m[1] - n[1];
+          const L = Math.hypot(dx, dz);
+          if (L < 16) continue;
+          dx /= L; dz /= L;
+          const rx = -dz, rz = dx;
+          const cx = n[0] + dx * 7.5, cz = n[1] + dz * 7.5;
+          if (RW.surf(cx, cz) !== SURF.ASPHALT) continue;
+          const [l, r] = asphaltSpan(cx, cz, rx, rz);
+          const w = l + r;
+          if (w < 4.5 || w > 22) continue;
+          // strepen 0,5 m breed om de 1 m, 3,5 m lang in looprichting = langs de weg
+          for (let c = -l + .4; c < r - .45; c += 1.0) quad(cx, cz, dx, dz, -1.75, 1.75, c, c + .5);
+          // stopstreep vóór het zebrapad voor het verkeer dat naar het kruispunt rijdt (rechts van de as)
+          if (m[4].includes(i)) quad(cx, cz, dx, dz, 3.0, 3.35, .2, r - .2);
+        }
+      }
+      if (b.edge) for (const [i, j] of b.edge) {
+        const a = RW.roads[i], c = RW.roads[j];
+        const dx = c[0] - a[0], dz = c[1] - a[1], L = Math.hypot(dx, dz);
+        if (L < 14) continue;
+        const ux = dx / L, uz = dz / L, rx = -uz, rz = ux;
+        for (let s0 = 6; s0 < L - 6; s0 += 4) {
+          const x = a[0] + ux * s0, z = a[1] + uz * s0;
+          if (RW.surf(x, z) !== SURF.ASPHALT) continue;
+          const [l, r] = asphaltSpan(x, z, rx, rz);
+          if (l + r < 6.5) continue;
+          // kantstreep 0,3 m uit de rand, 0,12 m breed, segmenten van 4 m (volgt de bochten)
+          quad(x, z, ux, uz, 0, 4, -l + .25, -l + .37);
+          quad(x, z, ux, uz, 0, 4, r - .37, r - .25);
+        }
+      }
+      if (Z.length) {
+        const geo = new THREE.BufferGeometry();
+        geo.setAttribute('position', new THREE.BufferAttribute(new Float32Array(Z), 3));
         geo.computeVertexNormals();
         const m = new THREE.Mesh(geo, lib.lineMat); m.receiveShadow = true; add(m);
       }

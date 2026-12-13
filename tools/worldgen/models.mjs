@@ -20,13 +20,18 @@ const MODELS = [
   {id: 'shrub', asset: 'shrub_03', ratio: 0.15},
   {id: 'bench', asset: 'painted_wooden_bench', ratio: 1},
   {id: 'street_seating', asset: 'modular_street_seating', ratio: 0.12},
+  // terrassen en plantenbakken voor horeca-puien
+  {id: 'terrace_set', asset: 'outdoor_table_chair_set_01', ratio: 0.25},
+  {id: 'planter', asset: 'planter_box_01', ratio: 0.12},
 ];
 
 async function main() {
   await MeshoptEncoder.ready; await MeshoptSimplifier.ready;
   const io = new NodeIO().registerExtensions(ALL_EXTENSIONS).registerDependencies({'meshopt.encoder': MeshoptEncoder});
   const credits = [];
+  const only = process.env.ONLY ? process.env.ONLY.split(',') : null;
   for (const m of MODELS) {
+    if (only && !only.includes(m.id)) continue;
     const files = JSON.parse((await fetchCached(`https://api.polyhaven.com/files/${m.asset}`, {sub: 'ph'})).toString());
     const info = JSON.parse((await fetchCached(`https://api.polyhaven.com/info/${m.asset}`, {sub: 'ph'})).toString());
     const g = files.gltf['1k'].gltf;
@@ -50,6 +55,12 @@ async function main() {
     fs.writeFileSync(path.join(OUTM, `${m.id}.glb`), glb);
     console.log(`[model] ${m.id}: ${before} -> ${count(doc)} driehoeken, ${(glb.length / 1024).toFixed(0)} kB`);
     credits.push(`- **${m.id}.glb**: ${info.name} — Poly Haven (${Object.keys(info.authors || {}).join(', ')}), CC0, https://polyhaven.com/a/${m.asset}`);
+  }
+  if (only) {
+    // bestaande regels behouden, bijgewerkte vervangen
+    const old = fs.existsSync(path.join(OUTM, 'CREDITS.md')) ? fs.readFileSync(path.join(OUTM, 'CREDITS.md'), 'utf8').split('\n').filter(l => l.startsWith('- **')) : [];
+    const ids = new Set(credits.map(c => c.split('**')[1]));
+    credits.unshift(...old.filter(l => !ids.has(l.split('**')[1])));
   }
   fs.writeFileSync(path.join(OUTM, 'CREDITS.md'), `# Rekwisieten\n\nCC0-modellen van Poly Haven, vereenvoudigd en gecomprimeerd met tools/worldgen/models.mjs.\n\n${credits.join('\n')}\n`);
 }
