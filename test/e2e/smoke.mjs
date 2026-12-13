@@ -11,7 +11,7 @@ const step=async(name,fn)=>{try{await fn();console.log('  ok  ',name);}catch(e){
 await step('wereld geladen (mode start/title)',async()=>{await advance(page,1500);const s=await state(page);assert.ok(['title','foot'].includes(s.mode),'mode='+s.mode);});
 await step('nieuw spel start',async()=>{
   const s=await state(page);
-  if(s.mode==='title'){await page.waitForFunction(()=>!document.getElementById('startBtn').disabled,null,{timeout:480000});await page.evaluate(()=>document.getElementById('startBtn').click());}
+  if(s.mode==='title')await page.click('#startBtn');
   await advance(page,500);const t=await state(page);assert.equal(t.mode,'foot');});
 await step('speler loopt vooruit (W)',async()=>{
   const a=await state(page);await page.keyboard.down('w');await advance(page,3000);await page.keyboard.up('w');

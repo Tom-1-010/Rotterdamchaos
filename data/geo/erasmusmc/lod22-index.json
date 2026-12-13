@@ -1,0 +1,138 @@
+{
+ "fetched": "2026-12-13",
+ "source": "3D BAG api.3dbag.nl (CC BY 4.0, 3DGI et al.)",
+ "pands": [
+  {
+   "id": "NL.IMBAG.Pand.0599100010031236",
+   "year": 1970,
+   "footprintVertices": 157,
+   "hMax": 122.1
+  },
+  {
+   "id": "NL.IMBAG.Pand.0599100100007315",
+   "year": 2012,
+   "footprintVertices": 90,
+   "hMax": 36.4
+  },
+  {
+   "id": "NL.IMBAG.Pand.0599100100013149",
+   "year": 2018,
+   "footprintVertices": 11,
+   "hMax": 56.6
+  },
+  {
+   "id": "NL.IMBAG.Pand.0599100000078088",
+   "year": 1993,
+   "footprintVertices": 156,
+   "hMax": 31.7
+  },
+  {
+   "id": "NL.IMBAG.Pand.0599100010014624",
+   "year": 1976,
+   "footprintVertices": 34,
+   "hMax": 26.2
+  },
+  {
+   "id": "NL.IMBAG.Pand.0599100100010343",
+   "year": 2015,
+   "footprintVertices": 15,
+   "hMax": 24.6
+  },
+  {
+   "id": "NL.IMBAG.Pand.0599100010016301",
+   "year": 1958,
+   "footprintVertices": 9,
+   "hMax": 17.4
+  },
+  {
+   "id": "NL.IMBAG.Pand.0599100000212994",
+   "year": 1958,
+   "footprintVertices": 72,
+   "hMax": 33.1
+  },
+  {
+   "id": "NL.IMBAG.Pand.0599100100006809",
+   "year": 2015,
+   "footprintVertices": 9,
+   "hMax": 22.1
+  },
+  {
+   "id": "NL.IMBAG.Pand.0599100010008452",
+   "year": 1958,
+   "footprintVertices": 5,
+   "hMax": 33.5
+  },
+  {
+   "id": "NL.IMBAG.Pand.0599100000210267",
+   "year": 1935,
+   "footprintVertices": 79,
+   "hMax": 19.1
+  },
+  {
+   "id": "NL.IMBAG.Pand.0599100010067060",
+   "year": 2002,
+   "footprintVertices": 8,
+   "hMax": 16.2
+  },
+  {
+   "id": "NL.IMBAG.Pand.0599100000028404",
+   "year": 1971,
+   "footprintVertices": 5,
+   "hMax": 31.6
+  },
+  {
+   "id": "NL.IMBAG.Pand.0599100010012491",
+   "year": 1958,
+   "footprintVertices": 5,
+   "hMax": 19.1
+  },
+  {
+   "id": "NL.IMBAG.Pand.0599100010068329",
+   "year": 1958,
+   "footprintVertices": 5,
+   "hMax": 20
+  },
+  {
+   "id": "NL.IMBAG.Pand.0599100010069860",
+   "year": 1971,
+   "footprintVertices": 5,
+   "hMax": 22.5
+  },
+  {
+   "id": "NL.IMBAG.Pand.0599100010036716",
+   "year": 1958,
+   "footprintVertices": 5,
+   "hMax": 20.6
+  },
+  {
+   "id": "NL.IMBAG.Pand.0599100100001264",
+   "year": 2010,
+   "footprintVertices": 5,
+   "hMax": 22.5
+  },
+  {
+   "id": "NL.IMBAG.Pand.0599100100001265",
+   "year": 2010,
+   "footprintVertices": 5,
+   "hMax": 21.2
+  },
+  {
+   "id": "NL.IMBAG.Pand.0599100100001266",
+   "year": 2010,
+   "footprintVertices": 5,
+   "hMax": 21
+  },
+  {
+   "id": "NL.IMBAG.Pand.0599100100001267",
+   "year": 2010,
+   "footprintVertices": 5,
+   "hMax": 22.5
+  },
+  {
+   "id": "NL.IMBAG.Pand.0599100010067146",
+   "year": 1958,
+   "footprintVertices": 5,
+   "hMax": 3.1
+  }
+ ]
+}

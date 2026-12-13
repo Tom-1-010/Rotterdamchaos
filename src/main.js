@@ -7,10 +7,14 @@ import {canvasTex,speckle,darkMat,signTexture,textPlane} from './assets/textures
 import {addCollider,removeCollider,collideAABBs,colliders,rectsOverlap} from './engine/collision.js';
 import {createWorld} from './world/loader.js';
 import {WorldRuntime} from './world/runtime.js';
+import {registerEmc,updateEmc,setEmcNight} from './world/emc.js';
 import {MaterialLibrary} from './assets/materials.js';
 import {PerformanceController,detectProfile,PROFILES} from './engine/performance.js';
 import {cranes,dynamicProps,flags,lampPools,peds,pickups,ships,vehicles} from './entities/registry.js';
 import {resetFollow,followDistance} from './engine/follow-camera.js';
+import {createLife,advance,impact,witness,vehicleContact} from './game/life.js';
+import {destination} from './game/errands.js';
+import {clearPose,express,editor} from './game/life-view.js';
 import {createInventory} from './game/inventory.js';
 import {mountWheel} from './game/wheel.js';
 import {RW,loadRealWorld,updateRealWorld,preloadAround} from './world/realworld.js';
@@ -658,7 +662,7 @@ function explodeAt(pos,radius=9){
     if(ped.state==='down')continue;
     const pd=dist2d(pos.x,pos.z,ped.group.position.x,ped.group.position.z);
     if(pd<radius*.8)knockPed(ped,true);
-    else if(pd<radius*1.8)startPedFlee(ped,ped.group.position);
+    else if(pd<radius*1.8)startPedFlee(ped,pos);
   }
   const pd2=dist2d(pos.x,pos.z,player.group.position.x,player.group.position.z);
   if(player.mode==='foot'&&pd2<radius)damagePlayer(46*(1-pd2/(radius+3)));
@@ -700,14 +704,14 @@ function pedTargetPoint(ped){
 }
 const copLines=['Goedemiddag.','Alles in orde hier?','Rustig aan, hè.','Mag ik even uw legitimatie?','Wij houden een oogje in het zeil.'];
 function spawnPed(x,z,opts={}){
-  const ch=opts.cop?makeCharacter({outfit:'police',female:Math.random()<.25,skin:choice(pedSkins.slice(0,6)),shirt:0x1b2536,pants:0x1b2536,hair:choice([0x20140c,0x3b2616,0x111111]),shoe:0x0c0c0e,scale:rand(.97,1.04),build:rand(.98,1.08)}):makeCharacter({
+  const ch=opts.rider||(opts.cop?makeCharacter({outfit:'police',female:Math.random()<.25,skin:choice(pedSkins.slice(0,6)),shirt:0x1b2536,pants:0x1b2536,hair:choice([0x20140c,0x3b2616,0x111111]),shoe:0x0c0c0e,scale:rand(.97,1.04),build:rand(.98,1.08)}):makeCharacter({
     skin:choice(pedSkins),shirt:choice(pedShirts),pants:choice(pedPants),
     hair:choice([0x20140c,0x3b2616,0x5a3a1a,0x111111,0x7d7d7d,0xb8a070,0x8a4a22]),scale:rand(.93,1.04)
-  });
+  }));
   ch.group.position.set(x,groundHeight(x,z,opts.y),z);
   scene.add(ch.group);
   const node=nearestNode(x,z);
-  const ped={
+  const ped={life:opts.life||createLife(),
     group:ch.group,ch,nodeKey:node?nodeKey(node.x,node.z):null,targetKey:null,prevKey:null,
     side:Math.random()<.5?-1:1,yaw:rand(Math.PI*2),phase:rand(10),speed:PEOPLE.ready?rand(1.0,1.5):rand(1.3,2.2),
     state:'walk',stateT:0,fleeDir:new THREE.Vector3(1,0,0),vel:new THREE.Vector3(),
@@ -742,11 +746,25 @@ function startPedFlee(ped,fromPos){
   if(ped.state!=='flee')ped.state='flee';
   ped.stateT=rand(2.2,3.6);
 }
-function knockPed(ped,byExplosion=false){
+function reportIncident(ped){
+  const v=ped.group.position;
+  for(const other of [...peds,...cyclists]){
+    const o=other.group.position;
+    const d=o.distanceTo(v);
+    if(other===ped||d>22||Math.abs(o.y-v.y)>4)continue;
+    const yaw=other.yaw??other.group.rotation.y;
+    if(d>6&&((v.x-o.x)*Math.sin(yaw)+(v.z-o.z)*Math.cos(yaw)<0||
+      pointInAnyCollider((v.x+o.x)/2,(v.z+o.z)/2)))continue;
+    witness(other.life,ped,other.isCop);
+  }
+}
+function knockPed(ped,byExplosion=false,speed=byExplosion?19:7){
   if(ped.state==='down')return;
+  clearPose(ped);
+  impact(ped.life,speed);reportIncident(ped);
   if(ped.ch.real)ped.ch.mixer.update(.016); // nooit in T-pose bevriezen
   ped.ch.frozen=true;
-  ped.state='down';ped.downT=rand(6,10);
+  ped.state='down';ped.downT=clamp(speed*.3,1,7);
   ped.vel.set(rand(-2,2),5,rand(-2,2));
   if(Math.random()<.55&&!byExplosion)spawnCashPickup(ped.group.position.x,ped.group.position.z,randInt(5,45));
   if(Math.random()<.4&&player.mode==='car')showSubtitle(choice(['Auw! Mijn enkel!','Ben je gek geworden?!','Dat ga ik melden!','Mijn boodschappen!']),1800);
@@ -792,25 +810,75 @@ function initialPeds(count=36){
     const p=spawnPed(x,z,{cop:placed%9===4,y:n.y+.5});p.side=side;placed++;
   }
 }
+const blocked=(x,z)=>pointInAnyCollider(x,z,.4)||inWater(x,z);
+function think(p,dt,distance,effort){
+  const l=p.life;
+  l.pending+=dt;
+  if(l.pending<(distance>75?1.5:.2))return;
+  const old=l.mode;
+  advance(l,l.pending,effort);
+  l.pending=0;
+  if(old===l.mode)return;
+  if(l.mode==='seek'||l.mode==='panic')p.pauseT=0;
+  if(l.mode==='panic'&&p.fleeDir)startPedFlee(p,l.notice.victim.group.position);
+  if(distance<18){
+    if(l.mode==='seek'||l.mode==='call'){
+      showSubtitle(l.mode==='call'?'112? Er is iemand gewond!':'Help! Bel 112!',1800);
+      AudioSys.beep(620,.14,'sine',.09);
+    }else if(l.mode==='startle')AudioSys.noiseHit(.18,.16,550);
+    else if(l.mode==='eat'&&l.bag.get(0))AudioSys.noiseHit(.16,.06,1800);
+    else if(l.mode==='drink'&&l.bag.get(1))AudioSys.beep(190,.16,'sine',.04);
+  }
+}
 function updatePeds(dt){
   const pp=player.group.position;
   for(const ped of peds){
     const pos=ped.group.position;
+    const life=ped.life,distance=pos.distanceTo(pp);
+    if((ped.crashed&&distance>180)||(ped.bike&&(distance>240||life.dead&&distance>75))){
+      scene.remove(ped.group);
+      if(ped.bike)scene.remove(ped.bike.group);
+      ped.retired=true;continue;
+    }
+    think(ped,dt,distance,ped.effort||0);
+    ped.effort=0;
+    if(distance>240&&ped.state==='down'){
+      ped.life=createLife();resetPed(ped);continue;
+    }
+    if(!life.mobility&&ped.state!=='down'){
+      ped.state='down';ped.downT=1;ped.ch.frozen=true;
+    }
     ped.talkCool-=dt;
     if(ped.state==='down'){
       ped.downT-=dt;
       ped.vel.y-=14*dt;
       pos.addScaledVector(ped.vel,dt);
       const gy=groundHeight(pos.x,pos.z,pos.y+.3);
-      if(pos.y<gy+.15){pos.y=gy+.15;ped.vel.set(0,0,0);}
+      if(pos.y<gy+.15){if(ped.vel.y < -8)impact(life,-ped.vel.y,"romp");pos.y=gy+.15;ped.vel.set(0,0,0);}
       ped.group.rotation.x=lerp(ped.group.rotation.x,-Math.PI/2+.12,dt*7);
       ped.ch.armL.rotation.x=-.5;ped.ch.armR.rotation.x=.7;
       ped.ch.legL.rotation.x=.3;ped.ch.legR.rotation.x=-.2;
-      if(ped.downT<=0)resetPed(ped);
+      if(ped.downT<=0&&life.mobility){
+        ped.state='walk';ped.ch.frozen=false;ped.group.rotation.x=0;poseReset(ped.ch);
+      }
       continue;
     }
     let moveDir=null,moveSpeed=ped.speed;
-    if(ped.state==='flee'){
+    if(ped.bike&&life.mode==='walk'&&distance>75&&ped.bike.group.position.distanceTo(pp)>75){
+      const bike=ped.bike;
+      clearPose(ped);
+      bike.group.add(ped.group);
+      ped.group.position.set(0,BIKE.SEAT_Y,BIKE.SEAT_Z);
+      ped.group.rotation.set(0,0,0);
+      ped.ch.want='sit';ped.ch.current.stop();ped.ch.current=ped.ch.actions.sit.reset().play();
+      cyclists.push(bike);ped.retired=true;continue;
+    }
+    const goal=ped.state==='flee'&&life.damage<25?null:destination(ped,blocked,distance>75);
+    if(goal){
+      ped.state='walk';ped.targetKey=null;ped.segFrom=null;
+      if(goal!==pos)moveDir=new THREE.Vector3(goal.x-pos.x,0,goal.z-pos.z).normalize();
+      else poseReset(ped.ch);
+    }else if(ped.state==='flee'){
       ped.stateT-=dt;
       moveDir=ped.fleeDir;moveSpeed=4.4;
       const d=dist2d(pos.x,pos.z,pp.x,pp.z);
@@ -850,7 +918,7 @@ function updatePeds(dt){
       }
       // babbles
       const dp=dist2d(pos.x,pos.z,pp.x,pp.z);
-      if(dp<6&&ped.talkCool<=0){
+      if(dp<6&&ped.talkCool<=0&&life.mode==='walk'){
         ped.talkCool=rand(14,30);
         showSubtitle(choice(['Mooie dag aan de Maas, hè?','Heb je De Kuip vanavond gezien? Feyenoord won!','Even een broodje bij de Markthal halen.','Neem jij de tram of de watertaxi?','Wat een zonsondergang!','Let op, er rijdt een gek rond…']),2000);
       }
@@ -861,6 +929,9 @@ function updatePeds(dt){
       ped.group.rotation.y=ped.yaw;
     }
     if(moveDir){
+      moveSpeed*=life.mobility;
+      if(life.wounds.linkerbeen+life.wounds.rechterbeen>10)moveSpeed*=.75+.25*Math.sin(life.elapsedClock*6);
+      ped.effort=moveSpeed/1.4;
       const targetYaw=Math.atan2(moveDir.x,moveDir.z);
       ped.yaw=angleLerp(ped.yaw,targetYaw,clamp(dt*8,0,1));
       pos.x+=moveDir.x*moveSpeed*dt;pos.z+=moveDir.z*moveSpeed*dt;
@@ -868,10 +939,14 @@ function updatePeds(dt){
       animateWalk(ped.ch,ped.phase,ped.state==='flee'?1.25:.9);
       ped.group.rotation.y=ped.yaw;
     }
-    collideCircle(pos,.45);
+    if(collideCircle(pos,.45)&&moveSpeed>4&&moveDir){
+      knockPed(ped,false,moveSpeed);continue;
+    }
     clampToWorld(pos,6);
     if(inWater(pos.x,pos.z,pos.y)){pos.x-=(moveDir?moveDir.x:0)*moveSpeed*dt*1.5;pos.z-=(moveDir?moveDir.z:0)*moveSpeed*dt*1.5;ped.segFrom=null;ped.side*=-1;}
+    const oldY=pos.y;
     pos.y=.116+groundHeight(pos.x,pos.z,pos.y);
+    if(oldY-pos.y>1.8)knockPed(ped,false,Math.sqrt(19.62*(oldY-pos.y)));
     // te ver van de speler: terugzetten in de buurt (voetgangers volgen de speler door de stad)
     if(dist2d(pos.x,pos.z,pp.x,pp.z)>240&&ped.state!=='flee'){resetPed(ped);continue;}
     // zachte botsing met speler (te voet)
@@ -880,6 +955,7 @@ function updatePeds(dt){
       if(d<.9&&d>.01){pos.x+=dx/d*(.9-d)*.5;pos.z+=dz/d*(.9-d)*.5;}
     }
   }
+  for(let i=peds.length-1;i>=0;i--)if(peds[i].retired)peds.splice(i,1);
 }
 
 /* ================= PICKUPS / PROPS ================= */
@@ -975,7 +1051,7 @@ function spawnCyclist(minD=45){
     bike.position.set(x,groundHeight(x,z,n.y+.5),z);
     bike.rotation.y=Math.atan2(hx,hz);
     scene.add(bike);
-    const c={group:bike,ch,nodeKey:nodeKey(n.x,n.z),targetKey:nodeKey(nb.x,nb.z),prevKey:null,v:0,vMax:rand(4.4,6.3),phase:rand(6),toX:x,toZ:z,down:0};
+    const c={life:createLife(),group:bike,ch,nodeKey:nodeKey(n.x,n.z),targetKey:nodeKey(nb.x,nb.z),prevKey:null,v:0,vMax:rand(4.4,6.3),phase:rand(6),toX:x,toZ:z,down:0};
     cyclistSegment(c);
     cyclists.push(c);
     return c;
@@ -987,13 +1063,26 @@ function maintainCyclists(dt){
   if(!RW.ready||!PEOPLE.ready||!nodeList.length)return;
   const pp=player.group.position;
   for(let i=cyclists.length-1;i>=0;i--)if(dist2d(cyclists[i].group.position.x,cyclists[i].group.position.z,pp.x,pp.z)>280)removeCyclist(i);
-  if(cyclists.length<14&&Math.random()<dt*2)spawnCyclist();
+  if(cyclists.length<14&&Math.random()<dt*2&&cyclists.length+peds.filter(p=>p.bike||p.crashed).length<14)spawnCyclist();
+}
+function dismount(c,i,speed){
+  const {x,y,z}=c.group.position;
+  cyclists.splice(i,1);
+  if(speed)scene.remove(c.group);
+  c.ch.want='auto';
+  const p=spawnPed(x,z,{y,rider:c.ch,life:c.life});
+  if(speed){p.crashed=true;knockPed(p,false,speed);}
+  else{
+    p.bike=c;c.group.rotation.z=.14;
+    if(c.life.mode==='panic')startPedFlee(p,c.life.notice.victim.group.position);
+  }
 }
 function updateCyclists(dt){
   const pv=player.vehicle;
   for(let i=cyclists.length-1;i>=0;i--){
     const c=cyclists[i],pos=c.group.position;
-    if(c.down>0){c.down-=dt;if(c.down<=0)removeCyclist(i);continue;}
+    think(c,dt,pos.distanceTo(player.group.position),c.v/3);
+    if(c.life.mode!=='walk'){dismount(c,i);continue;}
     const dx=c.toX-pos.x,dz=c.toZ-pos.z,d=Math.hypot(dx,dz);
     if(d<2.5){
       const n=nodes.get(c.targetKey);
@@ -1036,7 +1125,7 @@ function updateCyclists(dt){
       const vx=pos.x-pv.group.position.x,vz=pos.z-pv.group.position.z;
       const f=vehicleForward(pv),a=vx*f.x+vz*f.z,l=Math.abs(-vx*f.z+vz*f.x);
       if(Math.abs(a)<pv.len/2+.4&&l<pv.wid/2+.45){
-        c.down=8;c.v=0;c.group.rotation.z=1.45;pos.y+=.15;
+        dismount(c,i,Math.abs(pv.speed));
         c.ch.mixer.update(.016);
         AudioSys.crash(.5);addCrime(0,'fietser aangereden',true);
         if(Math.random()<.5)showSubtitle(choice(['Hé! Kijk uit, gek!','Mijn fiets!','Ik zat op het fietspad!']),1800);
@@ -1837,13 +1926,11 @@ function updateVehicles(dt){
   for(const v of vehicles){
     if(v.hitPedCool>0){v.hitPedCool-=dt;}
     if(Math.abs(v.speed)<4.5||v.hitPedCool>0)continue;
-    const f=vehicleForward(v),r=vehicleRight(v);
+    const f=vehicleForward(v);
     for(const ped of peds){
-      const dx=ped.group.position.x-v.group.position.x,dz=ped.group.position.z-v.group.position.z;
-      const ahead=dx*f.x+dz*f.z,lat=dx*r.x+dz*r.z;
-      if(ahead>-.5&&ahead<v.len/2+1.2&&Math.abs(lat)<v.wid/2+.5){
+      if(vehicleContact(v,ped.group.position,f)){
         if(ped.state==='down')continue;
-        knockPed(ped);
+        knockPed(ped,false,Math.abs(v.speed));
         v.hitPedCool=1.2;
         v.speed*=.55;
         spawnBurst(new THREE.Vector3(ped.group.position.x,1,ped.group.position.z),0xffd23c,5,2,1,.45,-5,2);
@@ -2103,6 +2190,7 @@ function updateDayCycle(dt){
   updateDeckNight(nightFactor);
   setTramNight(nightFactor);
   setBikeNight(nightFactor);
+  setEmcNight(nightFactor);
   if(RW.setFacadeGlow)RW.setFacadeGlow(.1+.32*(1-nightFactor)*clamp(sunLight.intensity/2.6,.4,1));
   for(const v of vehicles){
     const parts=v.group.userData.parts;
@@ -2920,7 +3008,7 @@ function simulate(nowMs,step,render=true){
     updatePeds(dt);
     maintainParked(dt);
     if(player.ch)updatePerson(player.ch,dt,camera.position);
-    for(const ped of peds)if(ped.group.visible)updatePerson(ped.ch,dt,camera.position);
+    for(const ped of peds)if(ped.group.visible){clearPose(ped);updatePerson(ped.ch,dt,camera.position);express(ped,camera.position);}
     updateProps(dt);
     updatePickups(dt,t);
     updateEffects(dt);
@@ -2938,13 +3026,14 @@ function simulate(nowMs,step,render=true){
     for(const v of vehicles)v.group.visible=v.group.position.distanceToSquared(camera.position)<450*450;
     for(let pi=0;pi<peds.length;pi++){const ped=peds[pi];ped.group.visible=pi<PERF.pedLimit&&ped.group.position.distanceToSquared(camera.position)<180*180;}
     if(worldEngine)worldEngine.runtime.update(player.group.position.x,player.group.position.z,camera.position);
-    if(!IS_DEV_WORLD)updateRealWorld(camera,dt,t,nightFactor);
+    if(!IS_DEV_WORLD){updateRealWorld(camera,dt,t,nightFactor);updateEmc(camera);}
     renderer.render(scene,camera);
     if(adaptivePerf)perf.sample(dtRaw);
   }
 }
 
 const adaptivePerf=new URLSearchParams(location.search).get('adaptive')!=='0';
+const toggleNpcEditor=editor(()=>[...peds,...cyclists],()=>player.group.position);
 // testhaken (Playwright visuele check)
 window.__debugView=v=>{
   if(v.time!==undefined)G.timeMinutes=v.time*60;
@@ -2995,6 +3084,7 @@ async function initWorldEngine(){
   const materials=new MaterialLibrary(assetLoader);
   const runtime=new WorldRuntime({scene,registry:world.registry,loader:assetLoader,materials,collision:{addCollider,removeCollider},
     loadRadius:perf.profile.viewDistance*.9,unloadRadius:perf.profile.viewDistance*1.15});
+  registerEmc(runtime);   // Erasmus MC-gebouwen (procedural 'emc.building')
   if(IS_DEV_WORLD)(await import('./world/geo-builder.js')).registerGeoBuilders(runtime);   // alleen nodig voor geodata-werelden
   const firstDistrict=Object.keys(world.config.districts)[0];
   runtime.loadDistrict(firstDistrict);
@@ -3021,6 +3111,7 @@ async function initWorldEngine(){
       }};
     const [{createApi},{createEditor}]=await Promise.all([import('./api/index.js'),import('./editor/index.js')]);   // dev-only chunks: niet in het speelpad
     window.rc=createApi(ctx);window.rc._ctx=ctx;ctx.api=window.rc;
+    ctx.toggleNpcEditor=toggleNpcEditor;
     ctx.editor=createEditor(ctx);
     if(URLQ.has('editor'))setTimeout(()=>ctx.editor.enable(),0);
     window.dispatchEvent(new CustomEvent('rc-ready'));

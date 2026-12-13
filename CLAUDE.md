@@ -16,8 +16,6 @@ npm run rc -- help          # CLI voor assets/wereld/geo/eval/qa
 
 URL-parameters: `?autostart=1` (start direct), `?gfx=low|medium|high|ultra`, `?adaptive=0` (zet automatische kwaliteitsregeling uit — verplicht voor reproduceerbare tests), `?ao=0|1`, `?world=<wereld-id>`, `?editor=1` (editor aan), `?rc=1` (zet `window.rc` ook in productiebuild aan).
 
-> **Na merge met #7 (echte Rotterdam-wereld):** het hoofdspel laadt nu de echte stad via `src/world/realworld.js` (+ `bridgedeck`, `trams`, `streetprops`, `storefronts`, `src/game/{cyclists,vehicles}.js`). De oude procedurele legacy-stad (`src/world/{details,rotterdam,shopping-street,materials}.js`) is niet meer in gebruik; `src/config/world.js`, `world/geometry.js` en `world/navgraph.js` zijn verwijderd. `src/world/geo.js` = upstream ENU-projectie, `src/world/geo-rd.js` = RD-projectie voor de dev-wereld. Wereld-id `legacy` (district `legacy-all`) bevat alleen handmatig/via `rc` toegevoegde objecten voor het hoofdspel. `?world=rotterdam-dev` laadt de echte stad niet. Het laden van de echte stad duurt onder software-WebGL ruim 2 minuten: e2e-tests en QA hebben daarom lange timeouts. Er is geen AO-composer meer (`?ao=` doet niets). Visuele QA-scenes: `brugdek`, `boompjes`, `pyloon`, `nacht-brug` (echte wereld) + `dev-*`.
-
 ## 2. Architectuur (waar staat wat)
 
 ```
