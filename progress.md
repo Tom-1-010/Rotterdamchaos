@@ -38,3 +38,12 @@ Personages zijn nu realistische Microsoft Rocketbox-avatars (MIT, zie public/mod
 ## Rotterdam, 13 december 2026
 
 De wereld is van Maassluis naar Rotterdam omgebouwd en naar het zuiden uitgebreid: z loopt nu tot 572 (was 335), met drie extra straatrijen (400, 480, 550) en een buitenring op z 550. 95 knooppunten, waarvan 37 in Zuid. De Scheur heet nu de Nieuwe Maas. src/world/rotterdam.js bouwt de Erasmusbrug (witte geknikte pyloon met kabelwaaier en tuien), de Willemsbrug (rode pylonen), de Kop van Zuid (De Rotterdam, Hotel New York, KPN Toren met schuine lichtgevel, Maastoren, Montevideo, kadepromenade), de Euromast met bewegende Euroscoop in Het Park, de Markthal (boog met muurschildering binnen, marktkramen, glazen kopgevels, Amsterdammertjes), de Kubuswoningen met het Potlood, het Witte Huis, het puntdak van Rotterdam Centraal, De Kuip met stalen trappenhuizen en lichtmasten, en molen De Distilleerketel met draaiende wieken. Een RET-tram (lijn 25) rijdt over x -80 van Centraal over de Erasmusbrug naar Zuid, stopt bij vijf haltes en duwt een speler op het spoor opzij met schade. Hoogbouw met vliesgevels rond Centraal, Coolsingel en de Kop van Zuid; Zuid heeft verder portiekflats en rijtjeshuizen. Kaart, minikaart, borden, ondertitels en titel zijn Rotterdams (Schouwburgplein, Laurenskerk, Parkhaven). Gecontroleerd in Chromium: console schoon, verkeer en voetgangers ook in Zuid, circa 1.200 draw calls bij de start. Nog niet: watertaxi, metro, Zuidplein, Hofbogen, missies die naar Zuid gaan.
+
+## Realisme-pass (GTA IV/V / Damsko-look)
+- Belichting: bewolkte Hollandse lucht met fbm-wolkenshader, neutrale IBL, nieuwe dagcyclus zonder synthwave-kleuren, zachtere schaduwen, verdere mist.
+- AO: GTAO-postprocessing (toets O, zet zichzelf uit bij lage fps; ?ao=1/0), contact-AO-stroken langs gevels, AO in boomkronen.
+- Gebouwen: 3D-kozijnen, vensterbanken, rollagen, glas met reflectie, voordeuren met stoep, hardstenen plint, trap/hals/tuitgevels, dakpannen (src/world/details.js, instanced per 80 m-cel met afstands-culling).
+- Straat: stoepranden, Rotterdamse paaltjes, fietsen, kliko's, ondergrondse containers, banken, hagen, nieuwe lantaarnpalen, NL-verkeersborden.
+- Bomen: instanced bladkaart-bomen (3 varianten).
+- Voertuigen: wielkasten, velgen, banden, spiegels, deurnaden, NL-kentekens (taxi blauw), realistische kleuren, politie-striping.
+- Camera: framerate-onafhankelijke demping, schouder-offset, realistischere FOV. HUD: meedraaiende radar, subtielere meldingen.
