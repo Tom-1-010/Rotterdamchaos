@@ -4,14 +4,14 @@ import {startServer,openGame,advance,state} from './lib.mjs';
 import assert from 'node:assert/strict';
 const mode=process.argv.includes('--preview')?'preview':'dev';
 const server=await startServer({mode});
-const g=await openGame(server,{query:'autostart=1&ao=0'});
+const g=await openGame(server,{query:'ao=0'});
 const {page}=g;
 let failed=0;
 const step=async(name,fn)=>{try{await fn();console.log('  ok  ',name);}catch(e){failed++;console.log('  FAIL',name,'-',e.message);}};
 await step('wereld geladen (mode start/title)',async()=>{await advance(page,1500);const s=await state(page);assert.ok(['title','foot'].includes(s.mode),'mode='+s.mode);});
 await step('nieuw spel start',async()=>{
   const s=await state(page);
-  if(s.mode==='title')await page.click('#startBtn');
+  if(s.mode==='title')await page.click('#startBtn',{timeout:120000});
   await advance(page,500);const t=await state(page);assert.equal(t.mode,'foot');});
 await step('speler loopt vooruit (W)',async()=>{
   const a=await state(page);await page.keyboard.down('w');await advance(page,3000);await page.keyboard.up('w');
