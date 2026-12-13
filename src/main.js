@@ -1,5 +1,6 @@
 import {buildShoppingStreet,showAwnings,addShoppers,shopperDirection,start} from './world/shopping-street.js';
 import {resetFollow,followDistance} from './game/follow-camera.js';
+import {PEOPLE,loadPeople,makeRealPerson,updatePerson,playGesture} from './game/people.js';
 import * as THREE from 'three';
 import {mergeGeometries} from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 
@@ -1587,7 +1588,15 @@ function cseg(list,parent,x,y,z){
   return m;
 }
 const shade=(hex,f)=>_cc.set(hex).multiplyScalar(f).getHex();
-function makeCharacter({
+// Kies een realistisch Rocketbox-persoon als de modellen geladen zijn; anders het procedurele model.
+function makeCharacter(opts={}){
+  if(PEOPLE.ready&&!opts.proc){
+    const kind=opts.kind||(opts.outfit==='police'?'police':opts.female===true?'female':opts.female===false?'male':(Math.random()<.5?'female':'male'));
+    return makeRealPerson(kind,opts.kind==='player'?1:rand(.95,1.03));
+  }
+  return makeProcCharacter(opts);
+}
+function makeProcCharacter({
   skin=0xe8b088,shirt=0x976e45,pants=0x22304a,hair=0x3a2a1a,scale=1,hairStyle=null,
   outfit=null,female=null,beard=null,cap=null,shoe=null,build=null,pw=1,bag=false,fade=false
 }={}){
@@ -1741,6 +1750,7 @@ function makeCharacter({
   return ch;
 }
 function animateWalk(ch,phase,amp=1){
+  if(ch.real){ch.want='auto';return;}
   const s=Math.sin(phase)*.75*amp,c=Math.cos(phase);
   ch.legL.rotation.x=s;ch.legR.rotation.x=-s;
   ch.armL.rotation.x=-s*.8;ch.armR.rotation.x=s*.8;
@@ -1750,6 +1760,7 @@ function animateWalk(ch,phase,amp=1){
   ch.torso.rotation.y=s*.12;ch.head.rotation.y=-s*.08;
 }
 function poseSeated(ch){
+  if(ch.real){ch.want='sit';return;}
   ch.legL.rotation.x=-1.45;ch.legR.rotation.x=-1.45;
   ch.kneeL.rotation.x=1.5;ch.kneeR.rotation.x=1.5;
   ch.armL.rotation.x=-.95;ch.armR.rotation.x=-.95;
@@ -1758,6 +1769,7 @@ function poseSeated(ch){
   ch.torso.rotation.y=0;ch.head.rotation.y=0;
 }
 function poseReset(ch){
+  if(ch.real){ch.want='auto';return;}
   ch.legL.rotation.set(0,0,0);ch.legR.rotation.set(0,0,0);
   ch.kneeL.rotation.set(0,0,0);ch.kneeR.rotation.set(0,0,0);
   ch.armL.rotation.set(0,0,.06);ch.armR.rotation.set(0,0,-.06);
@@ -2057,7 +2069,7 @@ const player={
 };
 function createPlayer(){
   const ch=makeCharacter({skin:0xc99a78,shirt:0x141416,pants:0xe9e8e4,hair:0x15110f,hairStyle:'short',
-    outfit:'puffer',female:false,beard:true,fade:true,bag:true,shoe:0xf4f2ec,build:1.0,pw:1.45,scale:.97});
+    kind:'player',outfit:'puffer',female:false,beard:true,fade:true,bag:true,shoe:0xf4f2ec,build:1.0,pw:1.45,scale:.97});
   const shade=canvasTex(128,128,c=>{
     const radial=c.createRadialGradient(64,64,0,64,64,64);
     radial.addColorStop(0,'rgba(19,15,12,.64)');radial.addColorStop(1,'rgba(19,15,12,0)');
@@ -2218,7 +2230,7 @@ function spawnPed(x,z,opts={}){
   const node=nearestNode(x,z);
   const ped={
     group:ch.group,ch,nodeKey:node?nodeKey(node.x,node.z):null,targetKey:null,prevKey:null,
-    side:Math.random()<.5?-1:1,yaw:rand(Math.PI*2),phase:rand(10),speed:rand(1.3,2.2),
+    side:Math.random()<.5?-1:1,yaw:rand(Math.PI*2),phase:rand(10),speed:PEOPLE.ready?rand(1.0,1.5):rand(1.3,2.2),
     state:'walk',stateT:0,fleeDir:new THREE.Vector3(1,0,0),vel:new THREE.Vector3(),
     segFrom:null,segTo:null,fromX:x,fromZ:z,toX:x,toZ:z,segLen:1,
     downT:0,talkCool:rand(5,30),isCop:!!opts.cop,
@@ -2253,12 +2265,15 @@ function startPedFlee(ped,fromPos){
 }
 function knockPed(ped,byExplosion=false){
   if(ped.state==='down')return;
+  if(ped.ch.real)ped.ch.mixer.update(.016); // nooit in T-pose bevriezen
+  ped.ch.frozen=true;
   ped.state='down';ped.downT=rand(6,10);
   ped.vel.set(rand(-2,2),5,rand(-2,2));
   if(Math.random()<.55&&!byExplosion)spawnCashPickup(ped.group.position.x,ped.group.position.z,randInt(5,45));
   if(Math.random()<.4&&player.mode==='car')showSubtitle(choice(['Auw! Mijn enkel!','Ben je gek geworden?!','Dat ga ik melden!','Mijn boodschappen!']),1800);
 }
 function resetPed(ped){
+  ped.ch.frozen=false;
   ped.route=null;
   let target=null;
   for(let i=0;i<24;i++){
@@ -2349,6 +2364,11 @@ function updatePeds(dt){
         ped.talkCool=rand(14,30);
         showSubtitle(choice(['Mooie dag aan de Scheur, hè?','Heb je de nieuwe havenkraan gezien?','De kerkklok loopt achter…','Verse vis bij Klaas vandaag!','Wat een zonsondergang!','Let op, er rijdt een gek rond…']),2000);
       }
+    }
+    if(ped.pauseT>0){
+      ped.pauseT-=dt;moveDir=null;
+      ped.yaw=angleLerp(ped.yaw,Math.atan2(pp.x-pos.x,pp.z-pos.z),clamp(dt*6,0,1));
+      ped.group.rotation.y=ped.yaw;
     }
     if(moveDir){
       const targetYaw=Math.atan2(moveDir.x,moveDir.z);
@@ -2709,7 +2729,8 @@ function updatePlayerFoot(dt){
     const a=Math.sin(clamp(player.punchAnim,0,1)*Math.PI);
     player.ch.armR.rotation.x=-1.7*a;
     player.ch.armL.rotation.x=-.3*a;
-  }
+    player.ch.punch=a;
+  }else player.ch.punch=0;
   if(player.punchCool>0)player.punchCool-=dt;
   player.ch.contact.position.y=.035-player.jumpY;
   pos.y=.116+groundHeight(pos.x,pos.z)+player.jumpY+Math.abs(Math.sin(player.walkPhase))*.05*(player.speedNow>0?1:0);
@@ -3881,13 +3902,17 @@ function talkTo(kind){
   const ped=nearestTalkPed();if(!ped)return;
   const who=ped.isCop?'AGENT':'VOORBIJGANGER';
   if(ped.isCop){
-    if(kind==='greet')showSubtitle(choice(copLines),2000,who);
+    if(kind==='greet'){showSubtitle(choice(copLines),2000,who);ped.pauseT=Math.max(1.5,playGesture(ped.ch,'wave'));}
     else if(kind==='flirt')showSubtitle('Dat laat ik maar even voor wat het is.',2200,who);
     else{showSubtitle('Dat noemen wij belediging. Pas op je woorden.',2400,who);addCrime(40,'belediging agent');}
     return;
   }
-  if(kind==='greet')showSubtitle(choice(talkLines.greet),1800,who);
-  else if(kind==='flirt')showSubtitle(Math.random()<.2?choice(talkLines.flirtYes):choice(talkLines.flirtNo),1800,who);
+  if(kind==='greet'){showSubtitle(choice(talkLines.greet),1800,who);ped.pauseT=Math.max(1.5,playGesture(ped.ch,'wave'));}
+  else if(kind==='flirt'){
+    const yes=Math.random()<.2;
+    showSubtitle(yes?choice(talkLines.flirtYes):choice(talkLines.flirtNo),1800,who);
+    ped.pauseT=Math.max(1.5,playGesture(ped.ch,yes?'wave':'deny'));
+  }
   else{showSubtitle(choice(talkLines.insult),1800,who);startPedFlee(ped,player.group.position);}
 }
 addEventListener('keydown',e=>{
@@ -4287,6 +4312,8 @@ function simulate(nowMs,step,render=true){
       maintainTraffic(dt);
     }
     updatePeds(dt);
+    if(player.ch)updatePerson(player.ch,dt,camera.position);
+    for(const ped of peds)if(ped.group.visible)updatePerson(ped.ch,dt,camera.position);
     updateProps(dt);
     updatePickups(dt,t);
     updateEffects(dt);
@@ -4314,22 +4341,36 @@ window.advanceTime=ms=>{
   for(let i=0;i<n;i++)simulate(performance.now(),ms/n/1000,i===n-1);
 };
 window.render_game_to_text=()=>JSON.stringify({
-  mode:!G.started?'title':G.paused?'paused':G.mapOpen?'map':player.mode,
-  coordinates:'metres, +x east, +z south',position:player.group.position,
+  mode:!player.group?'loading':!G.started?'title':G.paused?'paused':G.mapOpen?'map':player.mode,
+  coordinates:'metres, +x east, +z south',position:player.group?player.group.position:null,
   health:player.health,money:player.money,wanted:wantedStars(),mission:mission.stage,
   target:G.started?missionTargetPos():null,enter:!!player.enterCandidate
 });
 /* ================= BOOT ================= */
-loadSaveData();
-try{
-  initWorld();
-}catch(err){
-  console.error('Fout bij opbouwen van Maassluis:',err);
+async function boot(){
+  const btns=['startBtn','continueBtn','howBtn'].map($).filter(Boolean);
   const sub=document.querySelector('.t-sub');
-  if(sub)sub.style.display="block";
-  if(sub)sub.textContent='⚠ Er ging iets mis bij het laden — zie console (F12)';
+  for(const b of btns)b.disabled=true;
+  if(sub){sub.style.display='block';sub.textContent='Mensen laden… 0%';}
+  try{
+    await loadPeople(f=>{if(sub)sub.textContent=`Mensen laden… ${Math.round(f*100)}%`;});
+  }catch(err){
+    console.warn('Realistische personages niet geladen, procedurele figuren worden gebruikt.',err);
+  }
+  if(sub){sub.style.display='';sub.textContent='';}
+  for(const b of btns)b.disabled=false;
+  loadSaveData();
+  try{
+    initWorld();
+  }catch(err){
+    console.error('Fout bij opbouwen van Maassluis:',err);
+    const sub=document.querySelector('.t-sub');
+    if(sub)sub.style.display="block";
+    if(sub)sub.textContent='⚠ Er ging iets mis bij het laden — zie console (F12)';
+  }
+  $('radioHud').textContent=AudioSys.stations[AudioSys.radio].name;
+  if(new URLSearchParams(location.search).has('autostart'))setTimeout(()=>{if(!G.started)startGame(!!loadedSave);},300);
 }
-$('radioHud').textContent=AudioSys.stations[AudioSys.radio].name;
-if(new URLSearchParams(location.search).has('autostart'))setTimeout(()=>{if(!G.started)startGame(!!loadedSave);},300);
+boot();
 requestAnimationFrame(animate);
 
