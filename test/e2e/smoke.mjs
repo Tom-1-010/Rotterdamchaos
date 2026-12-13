@@ -40,6 +40,12 @@ await step('De Après Skihut is begaanbaar (Stadhuisplein)',async()=>{
   await page.keyboard.down('w');await advance(page,2600);await page.keyboard.up('w');await advance(page,300);
   const b=await page.evaluate(()=>window.__stats());
   assert.equal(b.interior,'De Après Skihut','speler staat op '+JSON.stringify(b.player));});
+await step('Stadhuisplein: pleinwanden als replica (3D BAG + Mapillary), fotomodel weggesneden',async()=>{
+  const st=await page.evaluate(()=>window.__stats());
+  if(!st.plein?.built)return;
+  assert.equal(st.plein.panden?.panden,7,'panden '+JSON.stringify(st.plein.panden));
+  assert.ok(st.rw.pleinCulled>1000,'fotomodel-driehoeken weg: '+st.rw.pleinCulled);
+  assert.ok(st.plein.vloer?.cells>500,'pleinvloer '+JSON.stringify(st.plein.vloer));});
 await step('geen console-errors',async()=>{assert.deepEqual(g.errors,[]);});
 await step('draw calls onder budget',async()=>{
   const dc=await page.evaluate(()=>window.rc?.performance?.getStats?.().drawCalls??0);

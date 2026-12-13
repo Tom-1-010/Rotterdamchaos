@@ -2906,7 +2906,7 @@ function drawBigMap(){if(!RW.ready)return;
   drawPlayerArrow(ctx,W/2+(p.x-cx)*ppm,H/2+(p.z-cz)*ppm,Math.atan2(Math.sin(heading),-Math.cos(heading)),14);
   ctx.fillStyle='rgba(255,255,255,.9)';ctx.font='900 30px Arial';ctx.textAlign='center';ctx.fillText('N ↑',W-50,46);
   ctx.font='600 14px Arial';ctx.textAlign='left';ctx.fillStyle='rgba(255,255,255,.75)';
-  ctx.fillText('BGT + NWB (CC0) • © OpenStreetMap-bijdragers (ODbL) • scroll = zoom',14,H-14);
+  ctx.fillText('BGT + NWB (CC0) • © OpenStreetMap-bijdragers (ODbL) • 3D BAG door 3DGI et al. (CC BY 4.0) • scroll = zoom',14,H-14);
 }
 /* ================= OPSLAAN / LADEN / START ================= */
 const SAVE_KEY='maassluisViceSaveV1';
