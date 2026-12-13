@@ -1,0 +1,46 @@
+/* Stijl van het voertuigcontextmenu en de voertuigpanelen. Losgekoppeld van index.html zodat de modules
+   zelfstandig te laden zijn; kleuren volgen de bestaande HUD (donkerpaars + roze/cyaan accenten). */
+.veh-menu{position:fixed;inset:0;z-index:46;display:grid;place-items:center;pointer-events:none;opacity:0;visibility:hidden;transition:opacity .14s}
+.veh-menu.visible{opacity:1;visibility:visible;pointer-events:auto}
+.veh-menu .ring{position:relative;width:min(62vmin,470px);aspect-ratio:1;filter:drop-shadow(0 8px 22px #000a)}
+.veh-menu svg{width:100%;height:100%;display:block}
+.veh-menu .sector{fill:#14101ee6;stroke:#ff9de24d;stroke-width:.8;transition:fill .1s}
+.veh-menu .sector.chosen{fill:#3a1637f2;stroke:#ffe45e;stroke-width:1.6}
+.veh-menu .sector.disabled{fill:#0e0d12a6;stroke:#ffffff1a}
+.veh-menu .item{pointer-events:none;fill:#eaf7ff;font:700 13px 'Rajdhani',system-ui,sans-serif;text-anchor:middle}
+.veh-menu .item .icon{fill:none;stroke:#ffd7f2;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round}
+.veh-menu .sector.disabled+.item{fill:#6d6a76;opacity:.55}
+.veh-menu .hub{position:absolute;inset:29%;border-radius:50%;background:#120a1ceb;border:1px solid #ff71ce55;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:6%;pointer-events:none}
+.veh-menu .hub small{font:600 11px 'Rajdhani',sans-serif;letter-spacing:.14em;color:#cfefff;text-transform:uppercase}
+.veh-menu .hub strong{font:700 17px 'Bebas Neue',sans-serif;letter-spacing:.08em;color:#ffe45e;margin:2px 0}
+.veh-menu .hub p{font:600 11.5px/1.25 'Rajdhani',sans-serif;color:#e3f3ff;max-height:4.2em;overflow:hidden}
+.veh-panels{position:fixed;inset:0;z-index:52;display:none;align-items:center;justify-content:center;background:rgba(8,3,16,.62);backdrop-filter:blur(3px)}
+.veh-panels.visible{display:flex}
+.veh-panels .card{width:min(660px,94vw);max-height:84vh;display:flex;flex-direction:column;background:linear-gradient(165deg,#24102f,#100818);border:1px solid #ff71ce88;box-shadow:0 0 38px #ff2e8836;color:#eaf7ff}
+.veh-panels header{display:flex;align-items:baseline;gap:10px;padding:10px 14px;border-bottom:1px solid #ff71ce44}
+.veh-panels header b{font:700 22px 'Bebas Neue',sans-serif;letter-spacing:.1em;color:#ff9de2}
+.veh-panels header span{flex:1;font:600 12px 'Rajdhani',sans-serif;color:#a9d7ef}
+.veh-panels header .x{background:none;border:0;color:#fff;font-size:22px;cursor:pointer}
+.veh-panels .body{overflow:auto;padding:6px 14px 12px;font:600 14px 'Rajdhani',sans-serif}
+.veh-panels h4{margin:10px 0 4px;font:700 13px 'Rajdhani',sans-serif;letter-spacing:.08em;text-transform:uppercase;color:#ffd7f2}
+.veh-panels h4 small{font-weight:600;color:#9fc9de;text-transform:none;letter-spacing:0}
+.veh-panels .row{display:flex;align-items:center;gap:8px;padding:3px 0;border-bottom:1px solid #ffffff0f}
+.veh-panels .row .nm{flex:1}
+.veh-panels .row em{font-style:normal;color:#a9d7ef;font-size:12.5px}
+.veh-panels button.sm{background:#2c1838;border:1px solid #ff71ce77;color:#ffe9fb;border-radius:3px;padding:2px 9px;font:700 12px 'Rajdhani',sans-serif;cursor:pointer}
+.veh-panels button.sm:hover{background:#3d1d4d}
+.veh-panels button.sm.on{background:#ff2e88;color:#fff}
+.veh-panels button.sm.danger{border-color:#ff4b4b;color:#ffd0d0}
+.veh-panels button.ghost{background:none;border:1px solid #8be9ff88;color:#bdf3ff;border-radius:3px;padding:5px 18px;cursor:pointer;font:700 13px 'Rajdhani',sans-serif}
+.veh-panels .usage{margin:2px 0 4px}
+.veh-panels .usage>div{height:6px;background:#00000066;border-radius:3px;overflow:hidden}
+.veh-panels .usage>div>i{display:block;height:100%;background:linear-gradient(90deg,#01cdfe,#ff71ce)}
+.veh-panels .usage>em{font-style:normal;font-size:11.5px;color:#9fc9de}
+.veh-panels .empty,.veh-panels .hint{color:#8aa3b4;font-size:12px;margin:2px 0}
+.veh-panels .lg{color:#7dff9a;font-style:normal}.veh-panels .su{color:#ffd23c;font-style:normal}.veh-panels .il{color:#ff6b6b;font-style:normal}
+.veh-panels .hid{color:#ffb3ff;font-size:11px;font-style:normal}
+.veh-panels footer{display:flex;gap:8px;justify-content:flex-end;padding:8px 14px;border-top:1px solid #ff71ce33}
+.veh-toast{position:fixed;left:50%;bottom:26%;transform:translateX(-50%);z-index:54;background:#120a1ceb;border:1px solid #ff71ce88;color:#fff;padding:7px 16px;font:700 14px 'Rajdhani',sans-serif;border-radius:4px;opacity:0;transition:opacity .2s;pointer-events:none}
+.veh-toast.show{opacity:1}
+#btnVeh{display:none}
+body.touch #btnVeh{display:block}

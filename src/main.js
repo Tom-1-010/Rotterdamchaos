@@ -21,6 +21,9 @@ import {RW,loadRealWorld,updateRealWorld,preloadAround} from './world/realworld.
 import {signalJunctions,signalState} from './world/streetprops.js';
 import {ll} from './world/geo.js';
 import {buildErasmusDeck,updateDeckNight} from './world/bridgedeck.js';
+import {vehicleMenuTarget} from './game/vehicle-target.js';
+import {nearestEntry as nearestWorldEntry} from './game/item-target.js';
+import {itemVisual,heldVisual} from './game/vehicle-items-view.js';
 import {buildTrams,updateTrams,tramCircles,setTramNight,placeTramNear} from './world/trams.js';
 import {makeBicycle,poseCyclist,setBikeNight,BIKE} from './game/cyclists.js';
 const TRAMC=[];
@@ -36,6 +39,16 @@ function pushFromTrams(pos,r){
 }
 import {PEOPLE,loadPeople,makeRealPerson,updatePerson,playGesture} from './entities/people.js';
 import {makeVehicleModel,SPECS as VSPECS,TYPE_NAMES,randomTrafficType,randomParkedType,randomPaint,prewarmVehicles} from './game/vehicles.js';
+import {VoertuigOpslag} from './game/vehicle-state.js';
+import {SEARCH_MODES,MODE_ORDER,canSearch,searchTick,startJob,suspicionOf} from './game/vehicle-search.js';
+import {ITEM_IDS,itemDef,offenceLabel} from './game/vehicle-items.js';
+import {makeEntry} from './game/vehicle-storage-rules.js';
+import {VehicleVisuals} from './game/vehicle-visuals.js';
+import {VehicleActions} from './game/vehicle-actions.js';
+import {installPanelSounds} from './game/vehicle-audio.js';
+import './game/vehicle-menu.js';
+import './game/vehicle-screens.js';
+import './game/vehicle-ui.css';
 import {mergeGeometries} from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 
 /* ================= ECHTE WERELD (3D Rotterdam + BGT + NWB) ================= */
@@ -416,6 +429,84 @@ function makeVehicleMesh(type,colorHex,isPolice){
   // gedetailleerde modellen (src/game/vehicles.js)
   return makeVehicleModel(isPolice?'estate':type,isPolice?0xf4f6f8:colorHex,{police:isPolice});
 }
+/* ================= VOERTUIGEN: INVENTARIS, ONDERDELEN EN INTERACTIE ================= */
+/* ================= VOORWERPEN OP DE VLOER ================= */
+// een neergezet voorwerp op de grond (uit een auto gehaald, of uit een stapel gevallen)
+const LITTER_MAX=48;
+const groundItems=[];                     // {entry, mesh, x, z, y, respawn}
+function groundPlace(entry,x,z,yaw=0){
+  const mesh=itemVisual(entry.id,1);
+  const y=groundHeight(x,z);
+  mesh.position.set(x,y+.02,z);
+  mesh.rotation.y=yaw||rand(0,Math.PI*2);
+  mesh.scale.setScalar(.92);
+  scene.add(mesh);
+  const rec={entry,mesh,x,z,y,yaw:mesh.rotation.y,at:G.elapsed};
+  groundItems.push(rec);
+  while(groundItems.length>LITTER_MAX){const old=groundItems.shift();terminateGround(old);}
+  return rec;
+}
+function terminateGround(rec){scene.remove(rec.mesh);for(const c of rec.mesh.children)void c;}
+function groundTake(rec){
+  const i=groundItems.indexOf(rec);if(i<0)return null;
+  groundItems.splice(i,1);terminateGround(rec);
+  return rec.entry;
+}
+// autobestand na een crash: de bagage kan eruit vallen (alleen bij echte klappers, niet bij geweld)
+function spillFromVehicle(v,count=2){
+  const st=stateOf(v);
+  const slots=Object.values(st.storage).filter(s=>['trunk','cargo','rear'].includes(s.id));
+  if(!slots.length)return;
+  const f=vehicleForward(v),r=vehicleRight(v);
+  for(let i=0;i<count;i++){
+    const s=slots[i%slots.length];
+    if(!s.entries.length)continue;
+    const list=st.takeAll(s.id,1);
+    for(const e of list){const x=v.group.position.x+f.x*rand(-1,1)+r.x*rand(-1,1);const z=v.group.position.z+f.z*rand(-1,1)+r.z*rand(-1,1);if(!inWater(x,z))groundPlace(e,x,z);}
+  }
+}
+function updateGroundItems(){
+  const pp=player.group.position;
+  for(const g of groundItems)g.mesh.position.y=g.y+.02;
+  // te ver weg (en ouder dan een minuut): opruimen
+  for(let i=groundItems.length-1;i>=0;i--){
+    const g=groundItems[i];
+    if(G.elapsed-g.at>60&&dist2d(g.x,g.z,pp.x,pp.z)>160){groundItems.splice(i,1);terminateGround(g);}
+  }
+  void nearestWorldEntry;
+}
+let groundLook=null;
+function findGroundItem(){
+  if(player.mode!=='foot')return null;
+  const pp=player.group.position;
+  const near=groundItems.filter(g=>Math.abs(g.mesh.position.y-pp.y)<2.2&&dist2d(g.x,g.z,pp.x,pp.z)<1.6);
+  if(!near.length)return null;
+  near.sort((a,b)=>dist2d(a.x,a.z,pp.x,pp.z)-dist2d(b.x,b.z,pp.x,pp.z));
+  return near[0];
+}
+/* ================= EINDE VOORWERPEN OP DE VLOER ================= */
+// Eén VoertuigOpslag per voertuig (nooit gekopieerd), gekoppeld aan het model. De pure regels staan in
+// src/game/vehicle-*.js; hier komt alleen de brug naar de spelwereld (geluid, misdaad, HUD, savegame).
+const vehicleState=new WeakMap();          // voertuig-object (in entities/registry) -> VoertuigOpslag
+const vehicleLocks=new WeakMap();          // -> belofte tijdens een asynchrone handeling
+let vehicleUidSeq=0;
+function vehicleUid(v){
+  if(!v.uid){
+    const id=`veh-${(++vehicleUidSeq).toString(36)}-${Date.now().toString(36).slice(-5)}`;
+    v.uid=id;v.baseUid=id;
+  }
+  return v.uid;
+}
+function stateOf(v){
+  let st=vehicleState.get(v);
+  if(!st){
+    const type=v.isPolice?'estate':(VSPECS[v.type]?v.type:'hatch');
+    st=new VoertuigOpslag(vehicleUid(v),type,{owner:v.isPolice?'police':v.driver==='parked'?'nobody':v.driver==='npc'?'npc':'nobody'});
+    vehicleState.set(v,st);
+    if(st.seed)st.load(st.seed);
+  }
+  return st;
+}
 function spawnVehicle(type,x,z,yaw,driver,colorHex,isPolice=false,y){
   const mesh=makeVehicleMesh(type,colorHex,isPolice);
   mesh.position.set(x,groundHeight(x,z,y),z);mesh.rotation.y=yaw;
@@ -432,9 +523,28 @@ function spawnVehicle(type,x,z,yaw,driver,colorHex,isPolice=false,y){
   };
   mesh.userData.vehicle=v;
   vehicles.push(v);
+  stateOf(v);
   return v;
 }
+const vehicleVisuals=new Map();           // voertuig -> VehicleVisuals (alleen als het dichtbij is)
+const vehicleVisList=[];                  // levende VehicleVisuals voor de acties
+function visualsOf(v){
+  let vis=vehicleVisuals.get(v);
+  if(!vis){
+    vis=new VehicleVisuals(v,stateOf(v),scene);
+    vis.applyState();
+    vehicleVisuals.set(v,vis);vehicleVisList.push(vis);
+  }
+  return vis;
+}
+function dropVisuals(v){
+  const vis=vehicleVisuals.get(v);
+  if(!vis)return;
+  vis.dispose();vehicleVisuals.delete(v);
+  const i=vehicleVisList.indexOf(vis);if(i>=0)vehicleVisList.splice(i,1);
+}
 function removeVehicle(v){
+  dropVisuals(v);
   scene.remove(v.group);
   const i=vehicles.indexOf(v);if(i>=0)vehicles.splice(i,1);
 }
@@ -528,6 +638,219 @@ function pointInAnyCollider(x,z,pad2=0){
   }
   return false;
 }
+/* ================= SCHADE, DEUREN EN LAWAAI ================= */
+// schadeverdeling per klap: de kant van de botsing krijgt de nadruk, ramen breken bij een zware klap
+function damageVehicleParts(v,impact,byPlayer){
+  const st=stateOf(v);
+  if(!st||impact<3)return;
+  const fx=Math.sin(v.yaw),fz=Math.cos(v.yaw);
+  st.damagePart('doorFL',clamp((impact-4)*.5,0,16));
+  if(impact>9)st.damagePart('hood',clamp((impact-6)*.7,0,22));
+  if(impact>12){
+    st.damagePart('trunk',clamp((impact-9)*.5,0,18));
+    if(Math.random()<.28&&!st.isGlass('windowFL'))st.breakGlass('windowFL','crash');
+    if(Math.random()<.2)st.breakGlass('windowRR','crash');
+    st.engine.health=clamp(st.engine.health-impact*.9,0,100);
+  }
+  if(impact>16&&Math.random()<.35)spillFromVehicle(v,1+Math.round(impact/9));
+  if(byPlayer&&impact>15)AudioSys.crash(.6);
+  void fx; void fz;
+}
+// na een klap: open deuren/kleppen klappen dicht (of breken af)
+function foldOpenParts(v){
+  const st=stateOf(v);
+  for(const [k,p] of Object.entries(st.parts)){
+    if(!p.open||k.startsWith('window'))continue;
+    st.damagePart(k,14);
+    p.open=false;p.target=0;
+  }
+  const vis=vehicleVisuals.get(v);
+  if(vis)vis.applyState();
+}
+// ruimte rond een open deur: gebouwen, andere auto's, voetgangers en de speler tellen niet als
+// "obstakel" (die kan zelf opzij), maar muren, trams en geparkeerde wagens wel
+function doorObstacle(v,key){
+  const st=stateOf(v);
+  const pane=v.group.userData.parts.panels?.[key];
+  if(!st.partDef(key)||st.partDef(key).kind!=='door'||!pane)return false;
+  const side=Math.sign(pane.pivot.position.x)||1;
+  const f=vehicleRight(v);
+  const pp=v.group.position;
+  for(const frac of [.4,.75,1]){
+    const x=pp.x+f.x*side*(v.wid/2+.55*frac),z=pp.z+f.z*side*(v.wid/2+.55*frac);
+    if(RW.ready&&RW.solidAt(x,z))return true;
+    for(const o of vehicles){
+      if(o===v){continue;}
+      if(Math.abs(o.group.position.y-pp.y)>2.5)continue;
+      const dx=x-o.group.position.x,dz=z-o.group.position.z;
+      const c=Math.cos(o.yaw),s=Math.sin(o.yaw);
+      const lx=dx*c-dz*s*0,lz=-(dx*s+dz*c);
+      if(Math.abs(lx)<o.wid/2+.25&&Math.abs(lz)<o.len/2+.25)return true;
+    }
+  }
+  for(const c of TRAMC)if(Math.hypot(c.x-pp.x,c.z-pp.z)<c.r+1.6)return true;
+  return false;
+}
+/* ================= VOERTUIGMODULE (de veilige kern) ================= */
+// Main.js kent deze module al vóór de speler/missies bestaan; daarom staan hier alleen pure/three-hulpen.
+// De spelacties (E-menu, panelen, NPC-banen) worden later via attachVehicleWorld() verbonden.
+let vehicleWorld=null;
+function attachVehicleWorld(world){vehicleWorld=world;}
+
+/* ================= VOERTUIGACTIES (speler) ================= */
+// De API/editor zet standen zonder animatie; de speler (en NPC's) met. Een handeling duurt even: de
+// aanroeper wacht met een belofte, zodat opeenvolgende interacties nooit door elkaar lopen.
+function vehicleBusy(v, ms){
+  const prev=vehicleLocks.get(v)||Promise.resolve();
+  const next=prev.catch(()=>{}).then(()=>new Promise(r=>setTimeout(r,ms)));
+  vehicleLocks.set(v,next);
+  return prev.catch(()=>{});
+}
+function canReach(v){
+  if(!v)return false;
+  if(player.mode==='car'&&player.vehicle===v)return true;
+  if(player.mode!=='foot')return false;
+  const pp=player.group.position,vp=v.group.position;
+  return dist2d(pp.x,pp.z,vp.x,vp.z)<6&&Math.abs(pp.y-vp.y)<3.5;
+}
+/* De onderdelen die op dit moment bedienbaar zijn voor de speler (en hun status voor het menu). */
+function vehiclePartStatus(v,target){
+  const st=stateOf(v);
+  const out=[];
+  for(const [key,p] of Object.entries(st.parts)){
+    const def=st.partDef(key);
+    if(!def||def.kind==='mechanical')continue;
+    // de ruiten van passagiers/achter zitten op de deuren; alleen tonen als de speler ze kan bereiken
+    if(def.side&&v===player.vehicle)continue;
+    out.push({key,label:def.label,kind:def.kind,open:!!p.open,locked:st.isLocked(key),broken:st.isBroken(key),glass:!!def.glass,glassBroken:!!p.glassBroken,damage:Math.round(p.damage||0),lockable:!!def.lock});
+  }
+  // de dichtstbijzijnde deur + klep/kap die bij dit standpunt horen eerst
+  const order=k=>target&&target.part===k?0:(k==='trunk'?1:k==='hood'?1:2);
+  return out.sort((a,b)=>order(a.key)-order(b.key));
+}
+function partToggleText(p){
+  if(p.glass)return p.glassBroken?'Ruit kapot':'Raam '+(p.open?'dicht':'open');
+  if(p.broken)return p.label+' defect';
+  if(p.open)return 'Sluit '+p.label.toLowerCase();
+  if(p.locked)return 'Forceer '+p.label.toLowerCase();
+  return 'Open '+p.label.toLowerCase();
+}
+async function doPartToggle(v,key,force=false){
+  const st=stateOf(v);
+  const def=st.partDef(key);
+  if(def?.kind==='door'&&!st.isOpen(key)&&doorObstacle(v,key)){
+    vehicleAC.say('Daar staat iets (of iemand) in de weg. Eerst ruimte maken.');return {ok:false,reason:'obstakel'};
+  }
+  await vehicleBusy(v,420);
+  const res=vehicleAC.toggle(v,st,key,{force,anim:true});
+  if(res.ok&&(key==='trunk'||key==='hood'))vehicleVisuals.get(v)?.applyState?.();
+  return res;
+}
+function doCentralLock(v,locked){
+  const st=stateOf(v);
+  const res=vehicleAC.setLock(v,st,locked);
+  if(res.ok&&v===player.vehicle&&locked)G.saveDirty=true;
+  return res;
+}
+/* ---------- voorwerpen dragen en plaatsen ---------- */
+function playerTake(v,entry,carry=false){
+  if(!canReach(v)){vehicleAC.say('Te ver van de wagen.');return {ok:false,reason:'te ver'};}
+  return takeFromVehicle(v,entry,carry);
+}
+function playerPlace(v,slotId,itemId,qty=1){
+  if(!canReach(v))return {ok:false,reason:'Te ver van de wagen.'};
+  return vehicleAC.put(v,stateOf(v),slotId,itemId,qty);
+}
+function carryEntry(v,entry,toSlot){
+  const st=stateOf(v);
+  const res=st.move(entry.uid,toSlot);
+  if(!res.ok){vehicleAC.say(res.reason);return res;}
+  return res;
+}
+function loadCarrying(v,slotId){
+  const c=player.carrying;
+  if(!c)return {ok:false,reason:'Je draagt niets'};
+  const st=stateOf(v);
+  const res=vehicleAC.put(v,st,slotId,c.entry.id,c.entry.qty||1,{hidden:c.entry.hidden,hint:c.entry.hint});
+  if(res.ok){
+    releaseCarrying();
+    player.hasPackage=false;
+    AudioSys.door();
+  }
+  return res;
+}
+function takeFromVehicle(v,entry,carry){
+  const st=stateOf(v);
+  const res=vehicleAC.pickUp(v,st,entry.uid,entry.qty||1,carry);
+  if(!res.ok)return res;
+  if(carry){
+    // groot voorwerp: in de handen (tijdelijk uit de opslag, terug als het leven vergaat)
+    st.take(entry.uid,entry.qty||1);
+    const mesh=heldVisual(entry);
+    mesh.scale.setScalar(.85);
+    scene.add(mesh);
+    player.carrying={entry:{...entry},mesh};
+    AudioSys.pickup();
+  }else{
+    AudioSys.pickup();
+    showToastSmall('Opgepakt: '+itemDef(entry.id).name);
+  }
+  return res;
+}
+function releaseCarrying(returnToVehicle=true){
+  const c=player.carrying;
+  if(!c)return;
+  let placed=false;
+  if(returnToVehicle){
+    const v=c.vehicle;
+    if(v&&vehicles.includes(v)){
+      const st=stateOf(v);
+      const slot=Object.values(st.storage).find(s=>['trunk','cargo','passenger','rear'].includes(s.id)&&!s.parking);
+      if(slot&&st.tryAdd(slot.id,{...c.entry}).ok)placed=true;
+    }
+    if(!placed)groundPlace(c.entry,player.group.position.x,player.group.position.z);
+  }
+  scene.remove(c.mesh);
+  player.carrying=null;
+}
+// wat de speler zelf draagt (TAB-wiel + zakken): samenvoegen tot stapels
+function pocketAdd(entry){
+  const pocket=player.pocket||(player.pocket=[]);
+  const same=pocket.find(e=>e.id===entry.id&&e.hidden===entry.hidden&&!e.frozen);
+  if(same)same.qty=(same.qty||1)+(entry.qty||1);
+  else pocket.push({...entry,uid:entry.uid});
+}
+function pocketTake(uid,qty=1){
+  const pocket=player.pocket||[];
+  const i=pocket.findIndex(e=>e.uid===uid);
+  if(i<0)return null;
+  const e=pocket[i];
+  const n=Math.min(qty,e.qty||1,e.qty||1);
+  e.qty=(e.qty||1)-n;
+  if(e.qty<=0)pocket.splice(i,1);
+  return {...e,qty:n};
+}
+/* ---------- doorzoeken ---------- */
+function vehicleSearchOptions(v){
+  const st=stateOf(v);
+  const access=vehicleAC.access(st);
+  const opts=[];
+  for(const mode of MODE_ORDER){
+    const m=SEARCH_MODES[mode];
+    const check=canSearch(mode,{skill:mode==='warrant'?1:0,consent:true,access:access||mode==='glance'||mode==='search',searchedLevel:st.searched?.level||0});
+    opts.push([mode,m.label+(!check.ok&&st.searched?.level===m.step?' ✓':'')]);
+  }
+  return opts;
+}
+function startVehicleSearch(v,mode){
+  const st=stateOf(v);
+  const access=vehicleAC.access(st)||mode==='glance'||mode==='search';
+  const res=vehicleAC.startSearch(v,st,mode,{skill:mode==='warrant'?1:0,consent:true,access});
+  if(!res.ok){vehicleAC.say(res.reason);return res;}
+  AudioSys.noiseHit(.06,.12,900);
+  return res;
+}
+
 /* ================= SPELER / STATUS ================= */
 const G={
   started:false,paused:false,mapOpen:false,dead:false,
@@ -543,7 +866,17 @@ const player={
   jumpY:0,vy:0,onGround:true,jumpQueued:false,
   punchAnim:0,punchCool:0,lastHurt:-99,vel:new THREE.Vector3(),lastPos:new THREE.Vector3(),
   enterCandidate:null,hasPackage:false,carHitCool:0,
+  pocket:[],             // wat de speler draagt (naast het TAB-wiel): {uid,id,qty,hidden,hint,...}
+  carrying:null,         // fysiek gedragen voorwerp: {entry, mesh}
 };
+// maximale draaglast en de draagbare voorwerpen (de rest moet in de auto of een zak)
+const CARRY={volume:40,weight:24};
+installPanelSounds(AudioSys);
+const vehicleAC=new VehicleActions({AudioSys,ui:{say:msg=>showToastSmall(msg)},get player(){return player;},time:()=>G.elapsed,visibles:vehicleVisList,
+  crime:(p,label,silent)=>addCrime(p,label,silent),
+  police:()=>policeNear(80)});
+
+let vehicleOverlayT=0,vehiclePanelBusy=0;
 function createPlayer(){
   const ch=makeCharacter({skin:0xc99a78,shirt:0x141416,pants:0xe9e8e4,hair:0x15110f,hairStyle:'short',
     kind:'player',outfit:'puffer',female:false,beard:true,fade:true,bag:true,shoe:0xf4f2ec,build:1.0,pw:1.45,scale:.97});
@@ -634,6 +967,7 @@ function wreckVehicle(v,silent=false){
     spawnPedAtDoor(v,true);
     v.driver='parked';
   }
+  foldOpenParts(v);   // open deuren en kleppen slaan bij een klap dicht of breken
   if(wasPlayer){
     damagePlayer(28);
     exitVehicle(true);
@@ -1241,6 +1575,7 @@ addEventListener('keydown',e=>{
   if(!G.started||G.paused&&e.code!=='Escape'&&e.code!=='KeyP')return;
   if(e.code==='Space'&&player.mode==='foot'&&!e.repeat)player.jumpQueued=true;
   if(e.code==='KeyF'&&!e.repeat)toggleVehicleAction();
+  if(e.code==='KeyE'&&!e.repeat&&INPUT.enabled)interactAction();
   if(e.code==='KeyR'&&!e.repeat)cycleRadioStation();
   if(e.code==='KeyM'&&!e.repeat)toggleBigMap();
   if(e.code==='KeyH'&&!e.repeat)AudioSys.horn();
@@ -1639,6 +1974,8 @@ function updatePlayerInCar(dt){
   controls.steer=-axis.x; // linkerflank: A geeft axis.x=-1 -> steer +1 (linksom yaw+)
   if(G.debugDrive)updateTraffic(v,dt); // testhaak: autopiloot over het wegennet
   else updateVehiclePhysics(v,dt,controls,true);
+  // uitlaat/rook bij een versleten motor
+  if(stateOf(v).engine.health<40&&v.smokeT<=0){v.smokeT=.2;spawnSmoke(v.group.position.clone().add(new THREE.Vector3(0,.6,0)),.7);}
   // speler meenemen in de stoel (verborgen: het realistische model past niet onder elk dak)
   player.group.visible=false;
   const f=vehicleForward(v),r=vehicleRight(v);
@@ -1718,6 +2055,7 @@ function updateVehiclePhysics(v,dt,controls,isPlayerDriven=false){
       if(isPlayerDriven)damagePlayer(clamp((impact-9)*.55,0,22));
     }
     if(isPlayerDriven&&impact>11)addCrime(10,'roekeloos rijden',true);
+    damageVehicleParts(v,impact,isPlayerDriven);   // schade per onderdeel (deur/klep/ruit/motor)
     if(v.health<=0&&!v.wrecked)wreckVehicle(v);
   }
   // hoogte + helling
@@ -2674,6 +3012,325 @@ function copsNearCount(d=45){
   return n;
 }
 
+/* ================= NPC-GEBRUIK VAN VOERTUIGEN ================= */
+// NPC's gebruiken dezelfde regels en functies als de speler: deuren/laadruimte, inladen, pakken en
+// (politie) doorzoeken. Een NPC loopt kort naar de deur of klep, doet een handbeweging, handelt en
+// sluit af. De zoektijd is dezelfde als voor de speler (SEARCH_MODES), maar verloopt in één keer in
+// plaats van met een animatie: het resultaat telt in het misdaadsysteem.
+const npcJobs=[];
+function partStandPoint(v,kind){
+  const f=vehicleForward(v),r=vehicleRight(v),p=v.group.position;
+  let x,z;
+  if(kind==='trunk'){x=p.x-f.x*(v.len/2+.75);z=p.z-f.z*(v.len/2+.75);}
+  else if(kind==='hood'){x=p.x+f.x*(v.len/2+.7);z=p.z+f.z*(v.len/2+.7);}
+  else{x=p.x+r.x*(v.wid/2+.95)+f.x*.4;z=p.z+r.z*(v.wid/2+.95)+f.z*.4;}
+  if(inWater(x,z)||pointInAnyCollider(x,z,.3)){x=p.x-r.x*(v.wid/2+.95)-f.x*.4;z=p.z-r.z*(v.wid/2+.95)-f.z*.4;}
+  return {x,z};
+}
+function startNpcJob(ped,v,kind,opts={}){
+  if(!ped||ped.state==='down'||ped.frozen||!v)return null;
+  if(npcJobs.some(j=>j.ped===ped&&!j.done))return null;
+  const st=stateOf(v);
+  const slots=['trunk','cargo','passenger','rear'].filter(id=>st.slot(id));
+  if(!slots.length)return null;
+  const slotId=opts.slotId&&st.slot(opts.slotId)?opts.slotId:st.slot('trunk')?'trunk':slots[0];
+  const dest=partStandPoint(v,slotId==='passenger'||slotId==='rear'?'door':'trunk');
+  const job={ped,v,kind,slotId,t:0,phase:'walk',dest,done:false,speed:opts.speed||1.45};
+  npcJobs.push(job);
+  ped.pauseT=0;ped.npcJob=job;
+  return job;
+}
+function npcHandling(ped,on){
+  if(!ped.ch)return;
+  if(ped.ch.real){ped.ch.speed=on?0:(ped.ch.speed||0);if(on)playGesture(ped.ch,'wave');return;}
+  if(on){ped.ch.armR.rotation.x=-1.2;ped.ch.elbowR.rotation.x=-.9;}
+}
+function updateNpcJobs(dt){
+  for(let i=npcJobs.length-1;i>=0;i--){
+    const j=npcJobs[i],ped=j.ped;
+    if(j.done||!ped||ped.retired||!vehicles.includes(j.v)){if(ped)ped.npcJob=null;npcJobs.splice(i,1);continue;}
+    const pos=ped.group.position,st=stateOf(j.v);
+    j.t+=dt;
+    if(j.phase==='walk'){
+      const dx=j.dest.x-pos.x,dz=j.dest.z-pos.z,d=Math.hypot(dx,dz);
+      if(d>.55&&j.t<20){
+        const step=j.speed*dt;
+        pos.x+=dx/d*Math.min(step,d);pos.z+=dz/d*Math.min(step,d);
+        pos.y=.116+groundHeight(pos.x,pos.z);
+        ped.yaw=Math.atan2(dx,dz);ped.group.rotation.y=ped.yaw;
+        ped.phase+=dt*j.speed*2.4;
+        if(ped.ch?.real)ped.ch.speed=j.speed;else if(ped.ch)animateWalk(ped.ch,ped.phase,.9);
+        continue;
+      }
+      j.phase='act';j.t=0;npcHandling(ped,true);continue;
+    }
+    if(j.phase==='act'){
+      const own=st.owner==='player';
+      if(j.kind==='load'){
+        const open=st.isOpen('trunk');
+        if(st.isLocked('trunk')&&!own){npcHandling(ped,false);j.phase='done';continue;}
+        if(!open)st.openPart('trunk');
+        // de boodschappen/koffer van de NPC gaat in de kofferbak
+        const bag=ped.life?.bag;
+        const item=(j.slotId==='cargo'&&Math.random()<.25)?'suitcaseLarge':(bag&&bag.get(0)?.quantity>0?'shopping1':(Math.random()<.45?'suitcase':'shopping2'));
+        st.add(j.slotId,item,1,{});
+        if(bag){const food=bag.get(0);if(food&&food.quantity>0)food.quantity=0;}
+        AudioSys.pickup();
+        if(!open)st.closePart('trunk');
+        if(st.dirty)G.saveDirty=true;
+      }else{
+        // pakken: een voorwerp uit de kofferbak of van de stoel, alleen als de bak open is
+        const slot=st.slot(j.slotId);
+        const open=slot&&Object.values(st.parts).some(p=>p.open);
+        if(!slot||(!open&&st.isLocked('trunk'))){npcHandling(ped,false);j.phase='done';continue;}
+        const list=slot.entries.filter(e=>!e.hidden);
+        if(list.length){
+          const pick=list[Math.floor(Math.random()*list.length)];
+          st.take(pick.uid,1);
+          const bag=ped.life?.bag;
+          if(bag){const free=bag.slots.findIndex(s=>s);if(free>=0)bag.slots[free].quantity++;} 
+          AudioSys.pickup();
+        }
+        if(st.dirty)G.saveDirty=true;
+      }
+      if(ped.isCop&&j.kind!=='load'){
+        // politiedoorzoeking binnen het fictieve systeem
+        const chk=canSearch('search',{skill:.35,consent:true,access:true,searchedLevel:st.searched?.level||0});
+        if(chk.ok){
+          const job=startJob('search',{skill:.35});
+          const steps=Math.ceil(SEARCH_MODES.search.duration/0.2);
+          for(let k=0;k<steps;k++){const ev=searchTick(job,st,.2,Math.random);if(!ev.foundList)void 0;}
+          const illegal=(job.found||[]).length;
+          for(const uid of job.found){
+            const e=st.findEntry(uid)?.entry;
+            if(e&&itemDef(e.id).legal==='illegal')showSubtitle('Agent: "Dit mag niet mee. Ik schrijf proces-verbaal op."',2400,'AGENT');
+          }
+          st.searched.level=Math.max(st.searched?.level||0,job.level||0);void illegal;
+          if(own)addCrime(20,'contraband in je auto',true);
+        }
+      }
+      j.phase='close';j.t=0;continue;
+    }
+    if(j.phase==='close'&&j.t>.5){npcHandling(ped,false);j.phase='done';}
+    if(j.phase==='done'&&j.t>1.2){j.done=true;ped.npcJob=null;ped.pauseT=.2;}
+  }
+}
+// Op vaste momenten kiest een gewone voetganger bij een geparkeerde auto om te laden of te pakken;
+// een agent naast een geparkeerde wagen doet soms een inspectie. Maximaal 2 tegelijk (performance).
+let npcSpawnT=8;
+function maintainNpcJobs(dt){
+  npcSpawnT-=dt;
+  if(npcSpawnT>0)return;
+  npcSpawnT=6.5;
+  const active=npcJobs.filter(j=>!j.done).length;
+  if(active>=2||!G.started)return;
+  const pp=player.group.position;
+  const near=vehicles.filter(v=>v.driver==='parked'&&v!==player.vehicle&&dist2d(v.group.position.x,v.group.position.z,pp.x,pp.z)<55);
+  if(!near.length)return;
+  const v=near[Math.floor(Math.random()*near.length)];
+  // de dichtstbijzijnde vrij rondlopende voetganger bij deze auto
+  let best=null,bd=22;
+  for(const ped of peds){
+    if(ped.state!=='walk'||ped.npcJob||ped.frozen||ped.bike||ped.crashed)continue;
+    const d=dist2d(ped.group.position.x,ped.group.position.z,v.group.position.x,v.group.position.z);
+    if(d<bd){bd=d;best=ped;}
+  }
+  if(!best)return;
+  if(best.isCop)startNpcJob(best,v,'pick',{speed:1.5});
+  else if(Math.random()<.55)startNpcJob(best,v,'load',{speed:1.5});
+  else startNpcJob(best,v,'pick',{speed:1.5});
+}
+
+/* ================= VOERTUIGMENU & PANELEN ================= */
+// Het menu en de panelen zijn losse scripts (src/game/vehicle-menu.js, vehicle-screens.js): hier alleen
+// de inhoud: welke acties nu kunnen en wat ze doen. Alles is ook met window.rcVehicles bereikbaar.
+const VMENU=window.rcVehicleMenu, VPANEL=window.rcVehiclePanels;
+function sheetOpen(){return !!(window.rcVehiclePanels&&window.rcVehiclePanels.open);}
+function menuOpen(){return !!(window.rcVehicleMenu&&window.rcVehicleMenu.open);}
+VMENU.onChange=on=>{ if(!on)setTimeout(()=>{ if(!VMENU.open)G.vehicleUI=false; },0); else G.vehicleUI=true; };
+window.addEventListener("error",e=>console.error("runtime:",e.message,e.filename+":"+e.lineno));
+window.addEventListener("unhandledrejection",e=>console.error("runtime-promise:",e.reason&&e.reason.message||e.reason));
+let panelVehicle=null,panelMode=null;
+function hudElement(id){
+  let el=document.getElementById(id);
+  if(!el){el=document.createElement('div');el.id=id;const hud=document.getElementById('hud');(hud||document.body).append(el);}
+  return el;
+}
+// wat de speler fysiek vasthoudt (rol rond de speler)
+let carryHideT=0;
+function updateCarrying(dt,t){
+  const c=player.carrying;
+  if(!c)return;
+  const f=new THREE.Vector3(Math.sin(player.yaw),0,Math.cos(player.yaw));
+  c.mesh.position.set(player.group.position.x+f.x*.45,player.group.position.y+1.05+Math.sin(t*2)*.01,player.group.position.z+f.z*.45);
+  c.mesh.rotation.y=player.yaw+Math.PI/2;
+  c.mesh.visible=player.mode==='foot'&&!G.paused;
+  void carryHideT;
+}
+// ---- menu ----
+function vehicleMenuEntries(v,target=null){
+  const st=stateOf(v);
+  const near=nearShop();
+  const entries=[];
+  const parts=vehiclePartStatus(v,target?.v===v?target:null);
+  // "toon alles" staat standaard aan; onderdelen verder weg zijn uitgegrijsd
+  const onlyNear=!!G.vehicleMenuNear;
+  for(const p of parts){
+    if(onlyNear&&target?.v===v&&target.part!==p.key&&p.key!=='hood'&&p.key!=='trunk'&&p.kind!=='compartment')continue;
+    const reachable=player.mode==='car'||target?.v===v;
+    const label=partToggleText(p);
+    entries.push({id:'part:'+p.key,label,detail:p.glassBroken?'Het glas is versplinterd; de deur is nu van binnen te openen.':(p.locked?'Op slot: forceer met geweld (alarm, schade).':''),
+      icon:'M4 17V9l4-5h8l4 5v8H4Z',disabled:!reachable||(p.damage>=85&&!p.glassBroken&&!p.glass)||(p.broken&&!p.glassBroken),
+      run:()=>doPartToggle(v,p.key,!!p.locked)});
+  }
+  if(player.mode==='car'&&player.vehicle===v){
+    entries.push({id:'lock',label:st.locked?'Ontgrendel':'Vergrendel',icon:'M7 10V7a5 5 0 0 1 10 0v3M5 10h14v10H5Z',detail:st.locked?'Alle deuren gaan van het slot.':'Alle deuren gaan op slot.',run:()=>doCentralLock(v,!st.locked)});
+    entries.push({id:'exit',label:'Uitstappen',icon:'M6 4v12a2 2 0 0 0 2 2h8M14 8l4 4-4 4',detail:'Je stapt uit de wagen.',run:()=>exitVehicle()});
+  }else{
+    entries.push({id:'enter',label:'Instappen',icon:'M6 4v12a2 2 0 0 0 2 2h8M14 8l4 4-4 4',detail:'Neem plaats achter het stuur.',disabled:!!st.locked||st.isBroken('doorFL'),
+      run:()=>{if(st.locked){vehicleAC.alarm(v,'deur');vehicleAC.say('De wagen is op slot. Eerst ontgrendelen of het raam breken.');return;}enterVehicle(v);}});
+  }
+  if(player.carrying)entries.push({id:'load',label:'Laad '+itemDef(player.carrying.entry.id).name,icon:'M12 3v12M7 10l5 5 5-5M4 20h16',detail:'Leg wat je draagt in de kofferbak of laadruimte.',
+    run:()=>{const slot=Object.values(st.storage).find(s=>['trunk','cargo'].includes(s.id));if(slot)loadCarrying(v,slot.id);else vehicleAC.say('Deze wagen heeft geen kofferbak.');}});
+  if(player.mode==='car'&&player.vehicle===v&&player.hasPackage)entries.push({id:'load',label:'Leg pakket in de kofferbak',icon:'M12 3v12M7 10l5 5 5-5M4 20h16',run:()=>{const slot=Object.values(st.storage).find(s=>['trunk','cargo'].includes(s.id));if(!slot)return;const r=st.add(slot.id,'customBox',1,{hint:'missiepakket'});if(r.ok){player.hasPackage=false;packageMesh&&(packageMesh.visible=false);showSubtitle('Pakket in de kofferbak. Haal het er bij de klant weer uit.',2200,'RICO');}}});
+  entries.push({id:'inv',label:'Inventaris',icon:'M4 7h16v13H4ZM8 7V5h8v2',detail:player.mode==='car'&&player.vehicle===v?'Pakken en opbergen kan rijdend; plaatsen alleen als je stilstaat.':'Kofferbak, dashboard, middenconsole en de stoelen.',
+    run:()=>openVehicleInventory(v)});
+  entries.push({id:'inspect',label:'Inspecteer',icon:'M11 4a7 7 0 1 1 0 14 7 7 0 0 1 0-14ZM16 16l5 5',detail:'Slot, brandstof, schade en de stand van alle onderdelen.',run:()=>openVehicleInspect(v)});
+  entries.push({id:'search',label:'Doorzoek',icon:'M9 4a5 5 0 1 1 0 10A5 5 0 0 1 9 4ZM12.5 12.5 18 18',detail:'Doorzoek de wagen; verborgen spullen vind je alleen grondig.',run:()=>openVehicleSearch(v)});
+  void near;
+  return entries;
+}
+function openVehicleMenu(){
+  // een handeling op de achtergrond (bv. deur die opengaat) loopt via een belofte; hier starten we een
+  // nieuwe menu-handeling alleen als er geen menu/paneel open is. Gaat er iets mis, dan blijft E bruikbaar.
+  if(!G.started||G.dead||G.paused||G.mapOpen)return false;
+  if(window.rcVehiclePanels&&window.rcVehiclePanels.open)return false;
+  if(window.rcVehicleMenu&&window.rcVehicleMenu.open)return false;
+  return openVehicleMenuFor(player.mode==='car'?player.vehicle:null);
+}
+// Bouwt het menu voor een voertuig; een auto op de grond (eigen voertuig) of 'car'.
+function openVehicleMenuFor(car){
+  const target=car?null:vehicleMenuTarget({player,vehicles,camera});
+  const v=car||target?.v||null;
+  if(!v)return false;
+  const entries=vehicleMenuEntries(v,target&&target.v===v?target:null).map(e=>({...e,disabled:!!e.disabled}));
+  if(entries.every(e=>e.disabled))return false;
+  const st=stateOf(v);
+  const title=(v.isPolice?'Politieauto':TYPE_NAMES[v.type]||'Wagen')+(target?' · '+labelForPart(target.part):'');
+  window.rcVehicleMenu.open(entries,{title,sub:(st.locked?'op slot':'open')+' · eigenaar: '+ownerName(st.owner)},
+    id=>{
+      const e=entries.find(x=>x.id===id);
+      window.rcVehicleMenu.close();
+      if(!e||e.disabled)return;
+      setTimeout(()=>{try{e.run();}catch(err){console.error('voertuigactie',err);}},60);
+    });
+  return true;
+}
+function labelForPart(part){
+  const map={doorFL:'bestuurdersdeur',doorFR:'passagiersdeur',doorRL:'achterdeur links',doorRR:'achterdeur rechts',trunk:'kofferbak',hood:'motorkap',body:'in de buurt'};
+  return map[part]||part;
+}
+function ownerName(o){return o==='player'?'jij':o==='police'?'politie':o==='npc'?'een Rotterdammer':'onbekend';}
+// ---- panelen ----
+function openVehicleInventory(v,slot){
+  panelVehicle=v;panelMode='inventory';
+  const hooks={
+    take:entry=>{const st=stateOf(v);return takeFromVehicle(v,entry,true);},
+    seize:entry=>{const f={entry,slot:slot||'',legal:'illegal'};vehicleAC.seize(v,stateOf(v),[f]);},
+    close:()=>closeVehiclePanel(),
+  };
+  VPANEL.open('inventory',inventoryData(v,slot),hooks,()=>{panelVehicle=null;panelMode=null;});
+}
+function inventoryData(v,slot){
+  const st=stateOf(v);
+  const entries=Object.values(st.storage).flatMap(s=>s.entries.map(e=>({e,slot:s.id})));
+  return {vehicle:st,title:(v.isPolice?'Politieauto':TYPE_NAMES[v.type]||'Wagen')+' · inventaris',sub:slot?'kofferbak open — kies een locatie voor het voorwerp':'pakken uit de bakken; de vakken zijn '+(vehicleAC.access(st)?'bereikbaar':'donker of op slot'),itemDef,deep:true,usage:id=>st.usage(id),
+    onMove:slotId=>{const pending=G.pendingPlace;if(pending){const r=st.move(pending,slotId);showToastSmall(r.ok?'Verplaatst':r.reason);G.pendingPlace=null;openVehicleInventory(v,slot);}}};
+}
+function openVehicleSearch(v){
+  panelVehicle=v;panelMode='search';
+  const st=stateOf(v);
+  const hooks={search:mode=>{startVehicleSearch(v,mode);refreshSearchPanel(v);},seize:entry=>{},close:()=>closeVehiclePanel()};
+  VPANEL.open('search',searchData(v),hooks,()=>{panelVehicle=null;panelMode=null;});
+}
+function searchData(v){
+  const st=stateOf(v);const job=vehicleAC.jobFor(v);
+  const modes=vehicleSearchOptions(v);
+  const disabled=modes.filter(([m])=>{const c=canSearch(m,{skill:m==='warrant'?1:0,consent:true,access:true,searchedLevel:st.searched?.level||0});return !c.ok;}).map(([m])=>m);
+  return {vehicle:st,title:'Doorzoeken',sub:modes.map(m=>m[1]).join(' · '),modes,disabled,itemDef,
+    job:job?{mode:job.mode,elapsed:job.elapsed}:null,jobDur:job?SEARCH_MODES[job.mode].duration:1,jobLabel:job?SEARCH_MODES[job.mode].label:'',
+    found:job?job.foundList:null,durations:Object.fromEntries(Object.entries(SEARCH_MODES).map(([k,m])=>[k,m.duration])),
+    hints:{glance:'Rondkijken',search:'Open de vakken',thorough:'Dwars door de bekleding',warrant:'Alleen politie'}};
+}
+function refreshSearchPanel(v){
+  if(panelMode==='search'&&panelVehicle===v)VPANEL.refresh(searchData(v));
+}
+function openVehicleInspect(v){
+  panelVehicle=v;panelMode='inspect';
+  const st=stateOf(v);
+  const parts=vehiclePartStatus(v,null).map(p=>({label:p.label,open:p.open,locked:p.locked,broken:p.broken,damage:p.damage,lockable:p.lockable,key:p.key}));
+  VPANEL.open('inspect',{title:(v.isPolice?'Politieauto':TYPE_NAMES[v.type]||'Wagen')+' · status',sub:st.locked?'op slot':'open',parts,state:{owner:st.owner,locked:st.locked,fuel:st.fuel,engine:st.engine,damage:Math.round(100-vehicleHealth(v))}},{
+    lock:p=>{st.setLock(p.key,!p.locked);AudioSys.panel[p.locked?'lock':'unlock']?.();openVehicleInspect(v);},
+    close:()=>closeVehiclePanel(),itemDef
+  },()=>{panelVehicle=null;panelMode=null;});
+}
+function closeVehiclePanel(){VPANEL.close();panelVehicle=null;panelMode=null;}
+function vehicleHealth(v){return v.health;}
+// De E-toets: eerst het menu; staat een paneel open, dan sluit E het (behalve als je iets vasthoudt: dan
+// leg je het kistje neer/laadt het in de dichtstbijzijnde auto)
+function interactAction(){
+  // E = contextactie: een voorwerp optillen/neerzetten/laden, of het voertuigmenu openen.
+  if(!G.started||G.dead||G.paused||G.mapOpen)return false;
+  if(window.rcVehicleMenu&&window.rcVehicleMenu.open)return false;
+  if(window.rcVehiclePanels&&window.rcVehiclePanels.open)return false;
+  if(player.carrying){
+    const c=player.carrying;
+    const near=nearestVehicle(player.group.position,9);
+    if(near){const slot=Object.values(stateOf(near).storage).find(s=>(s.id==='trunk'||s.id==='cargo'||s.id==='passenger'||s.id==='rear'));if(slot&&loadCarrying(near,slot.id).ok)return true;}
+    const pos=player.group.position;
+    groundPlace(c.entry,pos.x,pos.z,player.yaw);
+    scene.remove(c.mesh);player.carrying=null;
+    AudioSys.noiseHit(.1,.2,400);
+    showToastSmall('Neergezet: '+itemDef(c.entry.id).name);
+    return true;
+  }
+  const gi=findGroundItem();
+  if(gi){takeGroundItem(gi);return true;}
+  return openVehicleMenu();
+}
+function takeGroundItem(rec){
+  const entry=rec.entry;
+  const can=vehicleAC.canCarry({...entry,qty:1});
+  if(!can.ok||!('carryWalk' in window)){ // te zwaar of groot: dragen in de handen
+    groundTake(rec);
+    const mesh=heldVisual(entry);scene.add(mesh);
+    player.carrying={entry,mesh};
+    showToastSmall('Opgetild: '+itemDef(entry.id).name+' (leg neer of laad in een auto met E)');
+    AudioSys.pickup();
+    return;
+  }
+  groundTake(rec);pocketAdd(entry);AudioSys.pickup();showToastSmall('Opgepakt: '+itemDef(entry.id).name);
+}
+function isVehicleNear(pos,r){return vehicles.some(v=>dist2d(pos.x,pos.z,v.group.position.x,v.group.position.z)<r);}
+function nearestVehicle(pos,r){
+  let best=null,bd=r;
+  for(const v of vehicles){const d=dist2d(pos.x,pos.z,v.group.position.x,v.group.position.z);if(d<bd){bd=d;best=v;}}
+  return best;
+}
+function nearShop(){return null;}
+// ---- HUD-prompt bij een voertuig/voorwerp ----
+let lastPromptKind='';
+function vehiclePrompt(){
+  if(G.dead||G.paused||VMENU.open||VPANEL.open)return '';
+  if(player.carrying)return '<b>[E]</b> '+itemDef(player.carrying.entry.id).name+' neerzetten of inladen';
+  const g=findGroundItem();
+  if(g)return '<b>[E]</b> '+itemDef(g.entry.id).name+' oppakken';
+  if(player.mode==='car'&&player.vehicle)return '<b>[E]</b> voertuig · <b>[F]</b> uitstappen';
+  const t=vehicleMenuTarget({player,vehicles,camera});
+  if(t)return '<b>[E]</b> '+(t.part.startsWith('door')?'deur':'voertuig')+' '+(TYPE_NAMES[t.v.type]||'')+' · <b>[F]</b> instappen';
+  return '';
+}
+
 /* ================= HUD ================= */
 const hudCache={};
 function vehicleDutchName(v){
@@ -2710,7 +3367,7 @@ function updateHUD(){
   let prompt='';
   if(!G.dead){
     if(G.busted>.2)prompt=`<b>REN!</b> De politie pakt je zo! (${Math.max(0,Math.ceil(3.2-G.busted))}s)`;
-    else if(player.enterCandidate)prompt=`<b>[F]</b> Stap in de ${vehicleDutchName(player.enterCandidate)}`;
+    else{const vp=vehiclePrompt();if(vp)prompt=vp;else if(player.enterCandidate)prompt=`<b>[F]</b> Stap in de ${vehicleDutchName(player.enterCandidate)}`;}
   }
   if(hudCache.prompt!==prompt){
     hudCache.prompt=prompt;
@@ -2872,11 +3529,27 @@ function loadSaveData(){
     const b=$('continueBtn');if(b)b.style.display='';
   }
 }
+function playerVehicleSnapshot(){
+  const v=player.vehicle;
+  const out=[];
+  for(const veh of vehicles){
+    if(!veh.uid)continue;
+    if(veh!==v&&veh.driver!=='parked'&&veh.driver!=='player')continue;
+    if(veh===v||veh.driver==='player'||veh.state?.owner==='player'||stateOf(veh).owner==='player'){
+      stateOf(veh).owner='player';
+      out.push({uid:veh.uid,type:veh.type,police:!!veh.isPolice,color:veh.color,x:+veh.group.position.x.toFixed(2),y:+veh.group.position.y.toFixed(2),z:+veh.group.position.z.toFixed(2),yaw:+veh.yaw.toFixed(3),state:stateOf(veh).toJSON()});
+    }else if(veh.driver==='parked'&&veh.state&&veh.state.items>0){
+      out.push({uid:veh.uid,type:veh.type,police:!!veh.isPolice,color:veh.color,x:+veh.group.position.x.toFixed(2),y:+veh.group.position.y.toFixed(2),z:+veh.group.position.z.toFixed(2),yaw:+veh.yaw.toFixed(3),state:stateOf(veh).toJSON()});
+    }
+  }
+  return out;
+}
 function saveGame(manual=false){
   if(!player.group)return;
   try{
     localStorage.setItem(SAVE_KEY,JSON.stringify({
-      inventory:inventory.snapshot(),money:player.money,missionIdx:mission.idx,health:Math.round(player.health),armor:Math.round(player.armor)
+      inventory:inventory.snapshot(),money:player.money,missionIdx:mission.idx,health:Math.round(player.health),armor:Math.round(player.armor),
+      pocket:player.pocket||[],vehicles:playerVehicleSnapshot()
     }));
   }catch(e){}
   G.saveDirty=false;
@@ -2890,6 +3563,23 @@ function applyLoadedSave(){
   mission.idx=clamp(parseInt(loadedSave.missionIdx||0),0,999);
   player.health=clamp(loadedSave.health||100,20,100);
   player.armor=clamp(loadedSave.armor||0,0,100);
+  player.pocket=Array.isArray(loadedSave.pocket)?loadedSave.pocket.filter(e=>e&&itemExists(e.id)):[];
+  // de auto waarin/de buurt waar je geparkeerd stond weer neerzetten; de rest van de inventaris volgt mee
+  const saved=Array.isArray(loadedSave.vehicles)?loadedSave.vehicles.filter(v=>v&&v.uid&&itemExists(v.type)):[];
+  for(const s of saved){
+    const v=spawnVehicle(VSPECS[s.type]?s.type:'hatch',s.x,s.z,s.yaw,'parked',s.color,false,s.y);
+    v.uid=s.uid;v.baseUid=s.uid;
+    const st=new VoertuigOpslag(s.uid,VSPECS[s.type]?s.type:'hatch');
+    if(s.state)st.load(s.state);
+    st.owner=s.state?.owner||'player';
+    vehicleState.set(v,st);
+    applyPanels(v);
+  }
+}
+function itemExists(id){return ITEM_IDS.includes(id);}
+function applyPanels(v){
+  const vis=visualsOf(v);
+  vis.applyState();
 }
 function resetGame(){
   wheel.cancel();
@@ -2974,7 +3664,8 @@ function simulate(nowMs,step,render=true){
   const t=nowMs/1000;
   const dtRaw=step??(nowMs-lastNow)/1000;
   lastNow=nowMs;
-  const dt=wheel.state.step(clamp(dtRaw,0,.05));
+  const menuSlow=(VMENU&&VMENU.open)||(VPANEL&&VPANEL.open);
+  const dt=(menuSlow?.18:1)*wheel.state.step(clamp(dtRaw,0,.05));
   dtSafe=dt;
   if(!player.group){renderer.render(scene,camera);return;}
   if(!G.paused&&!G.mapOpen){
@@ -2987,6 +3678,10 @@ function simulate(nowMs,step,render=true){
       maintainPolice(dt);
       updateMission(dt);
       updateMarkerVisual(t);
+      updateNpcJobs(dt);
+      maintainNpcJobs(dt);
+      updateCarrying(dt,t);
+      updateGroundItems();
       if(G.saveDirty){G.saveT+=dt;if(G.saveT>2){G.saveT=0;saveGame();}}
     }else if(G.started&&G.dead){
       for(const k in keys)keys[k]=false;
@@ -3011,6 +3706,8 @@ function simulate(nowMs,step,render=true){
     for(const ped of peds)if(ped.group.visible){clearPose(ped);updatePerson(ped.ch,dt,camera.position);express(ped,camera.position);}
     updateProps(dt);
     updatePickups(dt,t);
+    updateVehicleOverlays(dt,t);
+    const vev=vehicleAC.update(dt);for(const e of vev)onVehicleSearchEvent(e);
     updateEffects(dt);
     updateDayCycle(dt);
     updateAmbient(dt,t);
@@ -3050,6 +3747,48 @@ window.__debugView=v=>{
   if(v.atCyclist!==undefined&&cyclists.length){const c=cyclists[v.atCyclist%cyclists.length],p=c.group.position,ry=c.group.rotation.y+(v.side||0);
     const fx=Math.sin(ry),fz=Math.cos(ry);G.debugCam={cam:[p.x-fx*4.5+fz*1.5,p.y+1.9,p.z-fz*4.5-fx*1.5],look:[p.x+fx*2,p.y+.9,p.z+fz*2],fov:50};}
 };
+window.rcVehicles={
+  scene:()=>scene,
+  tgt:()=>vehicleMenuTarget({player,vehicles,camera}),
+  dbgMenu:(v)=>{try{const e=vehicleMenuEntries(v||window.rcVehicles.forPlayer());return {n:e.length,first:e.slice(0,3).map(x=>({id:x.id,label:x.label,disabled:!!x.disabled}))};}catch(err){return {err:err.message,stack:(err.stack||'').split('\n').slice(0,4)};}},
+  list:()=>vehicles.map((v,i)=>({i,uid:vehicleUid(v),type:v.type,driver:v.driver,police:!!v.isPolice,x:+v.group.position.x.toFixed(2),y:+v.group.position.y.toFixed(2),z:+v.group.position.z.toFixed(2),yaw:+v.yaw.toFixed(3),owner:stateOf(v).owner,locked:stateOf(v).locked,items:stateOf(v).summary().items})),
+  forPlayer(){
+    // de geparkeerde auto het dichtst bij de speler (of de spelersauto)
+    if(player.vehicle)return player.vehicle;
+    const pp=player.group.position;let best=null,bd=1e9;
+    for(const v of vehicles){const d=dist2d(pp.x,pp.z,v.group.position.x,v.group.position.z);if(d<bd){bd=d;best=v;}}
+    return best;
+  },
+  state:(i)=>{const v=typeof i==='number'?vehicles[i]:i||window.rcVehicles.forPlayer();return v?stateOf(v).toJSON():null;},
+  // openen/sluiten (anim=false zet de stand direct: editor/API)
+  part:(i,key,open,mode={})=>{const v=typeof i==='number'?vehicles[i]:window.rcVehicles.forPlayer();if(!v)return {ok:false,reason:'geen voertuig'};
+    const st=stateOf(v);const res=open?st.openPart(key,{force:!!mode.force}):st.closePart(key);
+    if(res.ok&&mode.anim===false){visualsOf(v).applyState();}else if(res.ok&&mode.anim!==false){vehicleAC.toggle(v,st,key,{anim:true,force:!!mode.force});}
+    return res;},
+  lock:(i,locked)=>{const v=typeof i==='number'?vehicles[i]:window.rcVehicles.forPlayer();return v?doCentralLock(v,locked):{ok:false};},
+  addItem:(i,slot,item,qty=1,opts={})=>{const v=typeof i==='number'?vehicles[i]:window.rcVehicles.forPlayer();return v?stateOf(v).add(slot,item,qty,opts):{ok:false};},
+  takeItem:(i,uid,qty=1)=>{const v=typeof i==='number'?vehicles[i]:window.rcVehicles.forPlayer();return v?stateOf(v).take(uid,qty):{ok:false};},
+  moveItem:(i,uid,slot)=>{const v=typeof i==='number'?vehicles[i]:window.rcVehicles.forPlayer();return v?stateOf(v).move(uid,slot):{ok:false};},
+  damage:(i,key,amount)=>{const v=typeof i==='number'?vehicles[i]:window.rcVehicles.forPlayer();return v?stateOf(v).damagePart(key,amount):null;},
+  visuals:(i)=>{const v=typeof i==='number'?vehicles[i]:window.rcVehicles.forPlayer();const vis=visualsOf(v);return vis?{items:[...vis.items.keys()],panels:Object.fromEntries(Object.entries(vis.vehicle.group.userData.parts.panels).map(([k,p])=>[k,+p.pivot.rotation[p.pivot.userData.axis||'y'].toFixed(3)]))}:null;},
+  search:(i,mode)=>{const v=typeof i==='number'?vehicles[i]:window.rcVehicles.forPlayer();if(!v)return {ok:false};
+    // testhaak: zoektocht direct uitvoeren (dezelfde regels als de UI, zonder wachttijd)
+    const job=startJob(mode||'search',{skill:1});const st=stateOf(v);const steps=Math.ceil(SEARCH_MODES[mode||'search'].duration/.1);
+    for(let k=0;k<steps;k++)searchTick(job,st,.1,()=>.9);
+    st.searched.level=Math.max(st.searched?.level||0,job.level||0);
+    return {ok:true,found:[...job.found].map(uid=>{const f=st.findEntry(uid);return f?{uid,id:f.entry.id,slot:f.slot.id,hidden:f.entry.hidden,legal:itemDef(f.entry.id).legal}:null;}).filter(Boolean),level:job.level};},
+  menu:()=>window.rcVehicleMenu?{open:window.rcVehicleMenu.open,options:window.rcVehicleMenu.options(),context:window.rcVehicleMenu.context()}:null,
+  pocket:()=>player.pocket||[],
+  giveToPocket:(id,qty=1)=>{const e=makeEntry(id,qty);pocketAdd(e);return e;},
+  interact:()=>interactAction(),
+  openMenu:(i)=>{const v=typeof i==='number'?vehicles[i]:null;return openVehicleMenuFor(v);},
+  panels:()=>window.rcVehiclePanels?{open:window.rcVehiclePanels.open,mode:window.rcVehiclePanels.mode}:null,
+  onFoot:()=>{if(player.vehicle)exitVehicle(true);return player.mode;},
+  stand:(x,z,yaw=0)=>{if(player.vehicle)exitVehicle(true);teleportPlayer(x,z,yaw);return true;},
+  place:(x,z,yaw=0,type='hatch')=>{const v=spawnVehicle(type,x,z,yaw,'parked',0x6b7078,false);return vehicles.indexOf(v);},
+  save:()=>{saveGame(true);return true;},
+  panel:(mode)=>{const v=window.rcVehicles.forPlayer();if(mode==='inventory')openVehicleInventory(v);else if(mode==='search')openVehicleSearch(v);else if(mode==='inspect')openVehicleInspect(v);return true;},
+};
 window.__stats=()=>({calls:renderer.info.render.calls,tris:renderer.info.render.triangles,geos:renderer.info.memory.geometries,texs:renderer.info.memory.textures,
   rw:RW.stats,vehicles:vehicles.length,peds:peds.length,cyclists:cyclists.length,player:player.group.position.toArray().map(v=>+v.toFixed(1))});
 // testhaak: wat ligt er onder schermpunt (nx, ny in -1..1)?
@@ -3072,6 +3811,41 @@ window.render_game_to_text=()=>JSON.stringify({
   health:player.health,money:player.money,wanted:wantedStars(),mission:mission.stage,
   target:G.started?missionTargetPos():null,enter:!!player.enterCandidate
 });
+/* ================= VOERTUIG-OVERLAY (zichtbaarheid per voertuig) ================= */
+// Alleen voertuigen in de buurt doen mee aan de uitgebreide simulatie: panelen animeren, inhoud tonen,
+// doorzoekwerk afronden. De rest (verkeer op afstand) heeft een statische stand en kost niets extra.
+const OVERLAY_IN=140,OVERLAY_OUT=200;
+function updateVehicleOverlays(dt,t){
+  vehicleOverlayT+=dt;
+  const pp=player.group.position;
+  for(const v of vehicles){
+    const d2=v.group.position.distanceToSquared(camera.position);
+    if(d2<OVERLAY_IN*OVERLAY_IN){
+      visualsOf(v).update(dt,true);
+    }else{
+      const vis=vehicleVisuals.get(v);
+      if(vis){
+        if(d2>OVERLAY_OUT*OVERLAY_OUT){dropVisuals(v);continue;}
+        vis.update(dt,false);
+      }
+    }
+  }
+  // een gevonden paneel of geopende deur van een auto bij de speler: afronden van de animatie kan altijd
+  void pp; void t;
+}
+function onVehicleSearchEvent(e){
+  if(e.type==='found'){
+    const name=itemDef(e.entry.id).name;
+    const legal=e.legal==='illegal'?'verboden':e.legal==='suspect'?'verdacht':'legaal';
+    showToastSmall((e.hidden?'Verborgen: ':'Gevonden: ')+name+' ('+legal+')');
+    AudioSys.beep(e.legal==='illegal'?520:720,.08,'triangle',.08);
+  }else if(e.type==='done'){
+    if(panelVehicle===e.v)refreshSearchPanel(e.v);
+    if(e.suspicion?.points>0)showSubtitle('Contraband gevonden. De politie zou dit niet leuk vinden.',2400,'RICO');
+    else showToastSmall('Doorzoeking klaar.');
+  }
+}
+
 /* ================= WERELD-ENGINE & AI-API ================= */
 const URLQ=new URLSearchParams(location.search);
 const WORLD_ID=URLQ.get('world')||'legacy';
