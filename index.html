@@ -153,6 +153,17 @@
     body.touch #subtitle{bottom:204px;max-width:91vw}
     #speedo{bottom:200px}body:not(.touch) #subtitle{bottom:170px;max-width:88vw}
   }
+
+  /* ---------- STAD-UI ---------- */
+  #interact{position:absolute;right:2vw;bottom:22%;display:none;flex-direction:column;gap:5px}
+  #interact.on{display:flex}
+  #interact div{display:flex;align-items:center;gap:9px;font:italic 800 18px Impact,'Arial Black',Arial;letter-spacing:.02em;color:#f3efe3;text-shadow:1px 2px 3px #000}
+  #interact b{display:inline-grid;place-items:center;width:23px;height:23px;background:#f3efe3;color:#111;font:900 14px Arial;border-radius:3px;font-style:normal;text-shadow:none}
+  #policeBar{position:absolute;left:50%;bottom:11%;transform:translateX(-50%);display:none;align-items:stretch;min-width:min(440px,80vw);background:#1b1b1dec;border-left:3px solid #c8332b;box-shadow:0 4px 18px #0008;font:900 17px Impact,'Arial Black',Arial;letter-spacing:.07em}
+  #policeBar.on{display:flex}
+  #policeBar b{display:grid;place-items:center;width:34px;background:#f3efe3;color:#111;font:900 16px Arial}
+  #policeBar span{padding:9px 14px;color:#fff;flex:1}
+  #policeBar em{padding:9px 14px;font-style:normal;color:#e86a60}
 </style>
 </head>
 <body>
@@ -192,6 +203,8 @@
   <div id="speedo"><div class="num" id="speedNum">0</div><div class="unit">KM/U</div></div>
   <div id="controlsHint"><b>F</b> voertuig &nbsp;<b>R</b> radio &nbsp;<b>M</b> kaart<br><b>LMB</b> mep uitdelen &nbsp;<b>H</b> toeter</div>
   <div id="prompt"></div>
+  <div id="interact"><div><b>G</b>groeten</div><div><b>T</b>flirten</div><div><b>V</b>uitschelden</div></div>
+  <div id="policeBar"></div>
   <div id="subtitle"></div>
   <div id="toast"><div class="big" id="toastBig">MISSIE VOLTOOID</div><div class="small" id="toastSmall">+$500</div></div>
 </div>

@@ -26,3 +26,7 @@ De aanvullende opname met continu renderen overschreed 30 seconden. Een herhalin
 ## Realistische personages, 13 december 2026
 
 makeCharacter is herbouwd: ca. 7,5 hoofden hoog, gelede schouder, elleboog, heup en knie, gezicht met ogen, wenkbrauwen, neus, mond en oren, haarstijlen (kort, kortgeknipt, krullend, lang, knot, kaal), baard, kleding (T-shirt, lange mouw, jas, hoodie), riem en schoenen. Een persoon bestaat uit 10 samengevoegde meshes met vertexkleuren. Dat zijn minder draw calls dan het oude model met losse onderdelen. De wandelanimatie buigt knieën en ellebogen. De speler draagt hoodie, pet en witte sneakers. Voetgangers krijgen willekeurig geslacht, bouw, kleding en realistische huids-, haar- en kledingkleuren. Gecontroleerd met close-ups in Chromium en een lege console. Nog te meten op een fysieke GPU.
+
+## Stadsfiguren en UI, 13 december 2026
+
+Nieuwe outfits in makeCharacter: puffer (gewatteerde jas met naden, hoge kraag, capuchon, heuptas), wijde broek (pw), fade-kapsel en politie (marineblauw uniform, gele reflectiebanden, koppel met holster, pet met blauw-witte band, laarzen). De speler draagt nu zwarte pufferjas, wijde witte broek en witte sneakers. Elke negende voetganger is een agent. Nieuwe UI: interactiemenu G groeten, T flirten, V uitschelden bij voetgangers binnen 3,6 m, en een politiebalk met aantal agenten en status bij gezochte status. Nog niet gedaan: arrestatie door agenten, trams, markt en plein, kentekens.

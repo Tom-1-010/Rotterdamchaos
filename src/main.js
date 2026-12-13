@@ -1589,7 +1589,7 @@ function cseg(list,parent,x,y,z){
 const shade=(hex,f)=>_cc.set(hex).multiplyScalar(f).getHex();
 function makeCharacter({
   skin=0xe8b088,shirt=0x976e45,pants=0x22304a,hair=0x3a2a1a,scale=1,hairStyle=null,
-  outfit=null,female=null,beard=null,cap=null,shoe=null,build=null
+  outfit=null,female=null,beard=null,cap=null,shoe=null,build=null,pw=1,bag=false,fade=false
 }={}){
   const g=new THREE.Group();
   if(female===null)female=Math.random()<.5;
@@ -1603,7 +1603,8 @@ function makeCharacter({
   const sw=(female?.9:1)*build,hw=(female?1.08:.98)*build;
   const shoulderX=.19*sw;
   const sleeveLong=outfit!=='tee';
-  const sr=outfit==='jacket'||outfit==='hoodie'?1.16:1; // dikte mouwen
+  const puff=outfit==='puffer',cop=outfit==='police';
+  const sr=puff?1.5:(outfit==='jacket'||outfit==='hoodie'||cop?1.16:1); // dikte mouwen
 
   /* ---- romp ---- */
   const T=[];
@@ -1621,6 +1622,29 @@ function makeCharacter({
     cCyl(T,shirt,0,.945,0,.145*sw*1.1,.165*hw*1.08,.17,1,.78);         // boord
     cSph(T,shirt,0,1.57,-.075,.115,.08,.09);                            // capuchon
     cBox(T,shirtD,0,1.04,.108,.16,.07,.035);                            // zak
+  }else if(puff){
+    // gewatteerde pufferjas: dik, met horizontale naden, hoge kraag en heuptas
+    cCap(T,shirt,0,1.33,0,.17,.14,1.4*sw,.95);
+    cCyl(T,shirt,0,1.0,0,.205*sw,.2*hw,.34,1.05,.84);
+    for(const y of [1.5,1.4,1.3,1.2,1.1,1.0,.9])cCyl(T,shirtD,0,y,0,.215*sw,.215*sw,.012,1.04,.86);
+    cCyl(T,shirt,0,1.595,0,.088,.098,.07,1,1);                          // hoge kraag
+    cSph(T,shirt,0,1.57,-.09,.12,.08,.09);                              // capuchon
+    cBox(T,shade(shirt,.6),0,1.15,.19,.002,.1,.002);
+    cBox(T,0x161616,.0,1.12,.205,.012,.5,.008);                         // rits midden
+    if(bag){
+      cBox(T,0x111111,0,1.33,0,.36,.03,.28,[0,0,.75]);                    // draagband
+      cBox(T,0x1a1a1c,.1,.99,.205,.15,.1,.06);                            // heuptas
+      cBox(T,0x3a3a3e,.1,1.03,.238,.12,.012,.01);
+    }
+  }else if(cop){
+    cCyl(T,shirt,0,.97,0,.16*sw,.172*hw,.22,1,.82);                      // jack
+    cBox(T,0xf2d21e,0,1.4,.119,.3,.045,.012);                           // reflecterende band borst
+    cBox(T,0xf2d21e,0,1.12,.121,.3,.045,.012);                           // reflecterende band buik
+    cBox(T,0x1a1f26,0,1.0,0,.35,.07,.27);                                // koppel
+    cBox(T,0x0e0e10,.17,.96,.055,.075,.17,.09);                          // holster
+    cBox(T,0x0e0e10,-.17,.99,.04,.06,.12,.08);                           // portofoon/lamp
+    cBox(T,0x1b4a9a,-.1,1.4,.123,.07,.045,.01);                          // embleem
+    cBox(T,0x1a1f26,.085,1.36,.12,.05,.1,.02);                           // radio op borst
   }else{
     cCyl(T,shirt,0,1.565,.0,.072,.085,.04,1,.92);                       // boord shirt
   }
@@ -1661,9 +1685,12 @@ function makeCharacter({
     cadd(H,CG.dome,hc,0,hy+.014,-.01,.104,.126,.116,-.32,0,0);
     cSph(H,hc,0,hy+.118,-.07,.052,.048,.048);
   }
+  if(fade)cadd(H,CG.dome,hc,0,hy+.022,-.012,.103,.118,.112,-.5,0,0);
+  if(cop&&!cap)cap=0x1b2536;
   if(cap){
     cadd(H,CG.dome,cap,0,hy+.022,-.006,.112,.13,.124,-.06,0,0);
     cBox(H,shade(cap,.8),0,hy+.052,.112,.19,.012,.115,[.2,0,0]);          // klep
+    if(cop){cBox(H,0xeef0f4,0,hy+.045,0,.222,.02,.236);cBox(H,0x1b4a9a,0,hy+.07,.0,.224,.016,.238);}  // blauw-witte band
   }
   const head=cseg(H,g,0,1.62,0);
 
@@ -1673,6 +1700,7 @@ function makeCharacter({
     const U=[];
     cSph(U,shirt,0,0,0,.052*sr,.056*sr,.052*sr);                         // deltoïd
     cCap(U,sleeveLong?shirt:skin,0,-.16,0,.046*(sleeveLong?sr:1),.2);     // bovenarm
+    if(puff)for(const y of [-.08,-.16,-.24])cCyl(U,shirtD,0,y,0,.05*sr,.05*sr,.01);
     if(!sleeveLong)cCap(U,shirt,0,-.065,0,.053,.05);                       // tee-mouw
     cseg(U,pivot,0,0,0);
     const elbow=new THREE.Group();elbow.position.y=-.305;pivot.add(elbow);
@@ -1683,6 +1711,7 @@ function makeCharacter({
     cSph(F,skin,0,-.318,.008,.036,.055,.026);                              // hand
     cSph(F,skin,side*-.028,-.31,.024,.011,.034,.013,[0,0,side*.25]);       // duim
     if(sleeveLong)cCyl(F,shirtD,0,-.245,0,.042*sr,.044*sr,.022);           // manchet
+    if(puff)for(const y of [-.07,-.14,-.21])cCyl(F,shirtD,0,y,0,.041*sr,.041*sr,.01);
     cseg(F,elbow,0,0,0);
     return {pivot,elbow};
   }
@@ -1691,14 +1720,15 @@ function makeCharacter({
     const pivot=new THREE.Group();pivot.position.set(side*.09*hw,.9,0);g.add(pivot);
     const Th=[];
     cSph(Th,pants,0,-.01,0,.088,.088,.088);                                // heup
-    cCyl(Th,pants,0,-.225,0,.088,.066,.43);                                // bovenbeen
-    cSph(Th,pants,0,-.45,0,.066,.066,.066);                                // knie
+    cCyl(Th,pants,0,-.225,0,.088*pw,.066*pw,.43);                            // bovenbeen
+    cSph(Th,pants,0,-.45,0,.066*pw,.066*pw,.066*pw);                        // knie
     cseg(Th,pivot,0,0,0);
     const knee=new THREE.Group();knee.position.y=-.45;pivot.add(knee);
     const S=[];
-    cCyl(S,pants,0,-.19,0,.06,.043,.36);                                   // onderbeen
-    cSph(S,pants,0,-.12,-.012,.057,.095,.06);                              // kuit
+    cCyl(S,pants,0,-.19,0,.06*pw,.043+.03*(pw-1)*3,.36);                    // onderbeen (wijd)
+    if(pw<=1)cSph(S,pants,0,-.12,-.012,.057,.095,.06);                         // kuit
     cCap(S,shoe,0,-.405,.05,.047,.125,1.05,.85,[Math.PI/2,0,0]);            // schoen
+    if(cop)cCyl(S,0x0c0c0e,0,-.33,0,.052,.05,.16);                         // laars
     cBox(S,shade(shoe,.35),0,-.442,.052,.098,.014,.262);                   // zool
     cCyl(S,shade(shoe,1.12),0,-.375,0,.047,.047,.04);                      // schoenrand
     cseg(S,knee,0,0,0);
@@ -2026,8 +2056,8 @@ const player={
   enterCandidate:null,hasPackage:false,carHitCool:0,
 };
 function createPlayer(){
-  const ch=makeCharacter({skin:0xb77a58,shirt:0x863c36,pants:0x293342,hair:0x181819,hairStyle:'short',
-    outfit:'hoodie',female:false,beard:true,cap:0x22242e,shoe:0xf0ede6,build:1.02,scale:.96});
+  const ch=makeCharacter({skin:0xc99a78,shirt:0x141416,pants:0xe9e8e4,hair:0x15110f,hairStyle:'short',
+    outfit:'puffer',female:false,beard:true,fade:true,bag:true,shoe:0xf4f2ec,build:1.0,pw:1.45,scale:.97});
   const shade=canvasTex(128,128,c=>{
     const radial=c.createRadialGradient(64,64,0,64,64,64);
     radial.addColorStop(0,'rgba(19,15,12,.64)');radial.addColorStop(1,'rgba(19,15,12,0)');
@@ -2177,8 +2207,9 @@ function pedTargetPoint(ped){
   }
   return {x:ped.toX,z:ped.toZ};
 }
+const copLines=['Goedemiddag.','Alles in orde hier?','Rustig aan, hè.','Mag ik even uw legitimatie?','Wij houden een oogje in het zeil.'];
 function spawnPed(x,z,opts={}){
-  const ch=makeCharacter({
+  const ch=opts.cop?makeCharacter({outfit:'police',female:Math.random()<.25,skin:choice(pedSkins.slice(0,6)),shirt:0x1b2536,pants:0x1b2536,hair:choice([0x20140c,0x3b2616,0x111111]),shoe:0x0c0c0e,scale:rand(.97,1.04),build:rand(.98,1.08)}):makeCharacter({
     skin:choice(pedSkins),shirt:choice(pedShirts),pants:choice(pedPants),
     hair:choice([0x20140c,0x3b2616,0x5a3a1a,0x111111,0x7d7d7d,0xb8a070,0x8a4a22]),scale:rand(.93,1.04)
   });
@@ -2190,7 +2221,7 @@ function spawnPed(x,z,opts={}){
     side:Math.random()<.5?-1:1,yaw:rand(Math.PI*2),phase:rand(10),speed:rand(1.3,2.2),
     state:'walk',stateT:0,fleeDir:new THREE.Vector3(1,0,0),vel:new THREE.Vector3(),
     segFrom:null,segTo:null,fromX:x,fromZ:z,toX:x,toZ:z,segLen:1,
-    downT:0,talkCool:rand(5,30),
+    downT:0,talkCool:rand(5,30),isCop:!!opts.cop,
   };
   if(ped.nodeKey){
     const n=nodes.get(ped.nodeKey);
@@ -2252,7 +2283,7 @@ function initialPeds(count=36){
     const x=n.x+rand(-6,6),z=n.z+rand(-6,6);
     if(inWater(x,z)||pointInAnyCollider(x,z,1.5))continue;
     if(Math.abs(x)<14&&Math.abs(z)<14)continue;
-    spawnPed(x,z);placed++;
+    spawnPed(x,z,{cop:placed%9===4});placed++;
   }
 }
 function updatePeds(dt){
@@ -3829,6 +3860,48 @@ function toggleBigMap(force){
   if(G.mapOpen)drawBigMap();
 }
 
+/* ================= STAD-INTERACTIE ================= */
+const talkLines={
+  greet:['Hé, hoe is het?','Goeiemiddag!','Alles goed, jongen?','Ja, hoi.','Salaam, broer.'],
+  flirtNo:['Nee.','Ga weg joh.','Nee, dank je.','Ik heb een vriend, hoor.','Haha, nee.'],
+  flirtYes:['Hmm, oké, misschien wel.','Ach, waarom niet.'],
+  insult:['Wat zeg je?!','Rot op!','Heb je een probleem?','Wie denk je wel dat je bent?']
+};
+function nearestTalkPed(maxD=3.6){
+  if(player.mode!=='foot')return null;
+  const pp=player.group.position;let best=null,bd=maxD;
+  for(const ped of peds){
+    if(ped.state==='down')continue;
+    const d=dist2d(ped.group.position.x,ped.group.position.z,pp.x,pp.z);
+    if(d<bd){bd=d;best=ped;}
+  }
+  return best;
+}
+function talkTo(kind){
+  const ped=nearestTalkPed();if(!ped)return;
+  const who=ped.isCop?'AGENT':'VOORBIJGANGER';
+  if(ped.isCop){
+    if(kind==='greet')showSubtitle(choice(copLines),2000,who);
+    else if(kind==='flirt')showSubtitle('Dat laat ik maar even voor wat het is.',2200,who);
+    else{showSubtitle('Dat noemen wij belediging. Pas op je woorden.',2400,who);addCrime(40,'belediging agent');}
+    return;
+  }
+  if(kind==='greet')showSubtitle(choice(talkLines.greet),1800,who);
+  else if(kind==='flirt')showSubtitle(Math.random()<.2?choice(talkLines.flirtYes):choice(talkLines.flirtNo),1800,who);
+  else{showSubtitle(choice(talkLines.insult),1800,who);startPedFlee(ped,player.group.position);}
+}
+addEventListener('keydown',e=>{
+  if(!G.started||G.paused||G.dead||e.repeat)return;
+  if(e.code==='KeyG')talkTo('greet');
+  else if(e.code==='KeyT')talkTo('flirt');
+  else if(e.code==='KeyV')talkTo('insult');
+});
+function copsNearCount(d=45){
+  const pp=player.group.position;let n=policeNear(d);
+  for(const ped of peds)if(ped.isCop&&dist2d(ped.group.position.x,ped.group.position.z,pp.x,pp.z)<d)n++;
+  return n;
+}
+
 /* ================= HUD ================= */
 const hudCache={};
 function vehicleDutchName(v){
@@ -3872,6 +3945,18 @@ function updateHUD(){
     const el=$('prompt');
     el.innerHTML=prompt;
     el.style.display=prompt?'block':'none';
+  }
+  // interactiemenu bij voetgangers
+  const tp=!G.dead?nearestTalkPed():null;
+  const ikey=tp?(tp.isCop?'c':'p'):'';
+  if(hudCache.interact!==ikey){hudCache.interact=ikey;$('interact').classList.toggle('on',!!ikey);}
+  // politiebalk
+  const cn=stars>0?copsNearCount():0;
+  const pkey=stars>0?cn+'_'+hiding:'';
+  if(hudCache.police!==pkey){
+    hudCache.police=pkey;
+    const pb=$('policeBar');pb.classList.toggle('on',stars>0);
+    if(stars>0)pb.innerHTML=`<b>E</b><span>${cn} AGENT${cn===1?'':'EN'}</span><em>${hiding?'ZOEKEN':stars>=3?'KANSLOOS':'ACHTERVOLGING'}</em>`;
   }
   // missie-timer
   let timerTxt='';
