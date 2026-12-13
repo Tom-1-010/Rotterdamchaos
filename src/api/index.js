@@ -85,7 +85,8 @@ export function createApi(ctx){
     game:{
       state:()=>JSON.parse(window.render_game_to_text()),
       teleport:(x,z)=>game.teleport(num(x),num(z)),
-      advance:ms=>window.advanceTime(ms)
+      advance:ms=>window.advanceTime(ms),
+      entities:()=>game.entities()
     },
     editor:{
       enable:()=>ctx.editor?.enable(),disable:()=>ctx.editor?.disable(),toggle:()=>ctx.editor?.toggle(),
