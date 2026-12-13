@@ -1,286 +1,3683 @@
 {
- "version": 1,
- "assets": [
-  {
-   "id": "ambientcg.bricks075a",
-   "category": "material",
-   "name": "Bricks075A",
-   "source": {
-    "provider": "ambientcg",
-    "url": "https://ambientcg.com/view?id=Bricks075A",
-    "retrieved": "2026-12-13"
-   },
-   "license": {
-    "id": "CC0",
-    "url": "https://docs.ambientcg.com/license/"
-   },
-   "files": {
-    "main": "assets/material/ambientcg/bricks075a/"
-   },
-   "tags": [
-    "material",
-    "75",
-    "beige",
-    "bricks",
-    "yellow"
-   ],
-   "cost": {
-    "triangles": 0,
-    "drawCalls": 1,
-    "textureBytes": 697462,
-    "fileBytes": 697462
-   },
-   "textures": [
+  "version": 1,
+  "assets": [
     {
-     "role": "AmbientOcclusion",
-     "file": "assets/material/ambientcg/bricks075a/bricks075a_ambientocclusion.webp"
+      "id": "ambientcg.bricks075a",
+      "category": "material",
+      "name": "Bricks075A",
+      "source": {
+        "provider": "ambientcg",
+        "url": "https://ambientcg.com/view?id=Bricks075A",
+        "retrieved": "2026-12-13"
+      },
+      "license": {
+        "id": "CC0",
+        "url": "https://docs.ambientcg.com/license/"
+      },
+      "files": {
+        "main": "assets/material/ambientcg/bricks075a/"
+      },
+      "tags": [
+        "material",
+        "75",
+        "beige",
+        "bricks",
+        "yellow"
+      ],
+      "cost": {
+        "triangles": 0,
+        "drawCalls": 1,
+        "textureBytes": 697462,
+        "fileBytes": 697462
+      },
+      "textures": [
+        {
+          "role": "AmbientOcclusion",
+          "file": "assets/material/ambientcg/bricks075a/bricks075a_ambientocclusion.webp"
+        },
+        {
+          "role": "Color",
+          "file": "assets/material/ambientcg/bricks075a/bricks075a_color.webp"
+        },
+        {
+          "role": "Displacement",
+          "file": "assets/material/ambientcg/bricks075a/bricks075a_displacement.webp"
+        },
+        {
+          "role": "NormalGL",
+          "file": "assets/material/ambientcg/bricks075a/bricks075a_normalgl.webp"
+        },
+        {
+          "role": "Roughness",
+          "file": "assets/material/ambientcg/bricks075a/bricks075a_roughness.webp"
+        }
+      ]
     },
     {
-     "role": "Color",
-     "file": "assets/material/ambientcg/bricks075a/bricks075a_color.webp"
+      "id": "polyhaven.kloppenheim_06_puresky",
+      "category": "hdri",
+      "name": "Kloppenheim 06 (Pure Sky)",
+      "source": {
+        "provider": "polyhaven",
+        "url": "https://polyhaven.com/a/kloppenheim_06_puresky",
+        "retrieved": "2026-12-13",
+        "author": "Greg Zaal, Jarod Guest"
+      },
+      "license": {
+        "id": "CC0",
+        "url": "https://polyhaven.com/license"
+      },
+      "files": {
+        "main": "assets/hdri/polyhaven/kloppenheim_06_puresky/kloppenheim_06_puresky_1k.hdr"
+      },
+      "tags": [
+        "hdri",
+        "pure skies"
+      ],
+      "cost": {
+        "triangles": 0,
+        "drawCalls": 1,
+        "textureBytes": 0,
+        "fileBytes": 1173154
+      }
     },
     {
-     "role": "Displacement",
-     "file": "assets/material/ambientcg/bricks075a/bricks075a_displacement.webp"
+      "id": "polyhaven.street_lamp_01",
+      "category": "furniture",
+      "name": "Street Lamp 01",
+      "source": {
+        "provider": "polyhaven",
+        "url": "https://polyhaven.com/a/street_lamp_01",
+        "retrieved": "2026-12-13",
+        "author": "Josh Dean"
+      },
+      "license": {
+        "id": "CC0",
+        "url": "https://polyhaven.com/license"
+      },
+      "files": {
+        "main": "assets/furniture/polyhaven/street_lamp_01/street_lamp_01.glb"
+      },
+      "tags": [
+        "model",
+        "street",
+        "road",
+        "light",
+        "lamppost",
+        "outdoor",
+        "pole",
+        "sidewalk",
+        "night"
+      ],
+      "cost": {
+        "triangles": 30610,
+        "drawCalls": 3,
+        "textureBytes": 152614,
+        "fileBytes": 469428
+      },
+      "dimensions": {
+        "width": 0.704,
+        "height": 3.871,
+        "depth": 0.387
+      },
+      "materials": [
+        "street_lamp_01",
+        "street_lamp_01_glass"
+      ],
+      "animations": []
     },
     {
-     "role": "NormalGL",
-     "file": "assets/material/ambientcg/bricks075a/bricks075a_normalgl.webp"
+      "id": "rc.audi_a3",
+      "category": "vehicle",
+      "name": "Audi A3 8Y",
+      "source": {
+        "provider": "rotterdamchaos",
+        "url": "",
+        "author": "Rotterdamchaos (eigen parametrisch model)",
+        "retrieved": "2026-12-13"
+      },
+      "license": {
+        "id": "CC0",
+        "url": "https://creativecommons.org/publicdomain/zero/1.0/"
+      },
+      "files": {
+        "main": "assets/vehicle/rotterdamchaos/audi_a3/audi_a3.glb"
+      },
+      "dimensions": {
+        "width": 1.82,
+        "height": 1.46,
+        "depth": 4.34
+      },
+      "lods": [
+        {
+          "file": "assets/vehicle/rotterdamchaos/audi_a3/audi_a3.glb",
+          "distance": 0,
+          "triangles": 11418,
+          "drawCalls": 41
+        },
+        {
+          "file": "assets/vehicle/rotterdamchaos/audi_a3/audi_a3.lod1.glb",
+          "distance": 38,
+          "triangles": 6720,
+          "drawCalls": 31
+        },
+        {
+          "file": "assets/vehicle/rotterdamchaos/audi_a3/audi_a3.lod2.glb",
+          "distance": 95,
+          "triangles": 3164,
+          "drawCalls": 11
+        }
+      ],
+      "colliders": [
+        {
+          "type": "box",
+          "size": [
+            1.82,
+            1.46,
+            4.34
+          ],
+          "offset": [
+            0,
+            0.73,
+            0
+          ]
+        }
+      ],
+      "textures": [
+        {
+          "role": "badge",
+          "file": "assets/vehicle/rotterdamchaos/_shared/badges/audi.webp"
+        },
+        {
+          "role": "tire_tread",
+          "file": "assets/vehicle/rotterdamchaos/_shared/tire_tread.webp"
+        },
+        {
+          "role": "fabric",
+          "file": "assets/vehicle/rotterdamchaos/_shared/fabric.webp"
+        },
+        {
+          "role": "atlas_diffuse",
+          "file": "assets/vehicle/rotterdamchaos/audi_a3/atlas_diffuse.webp"
+        },
+        {
+          "role": "atlas_lights",
+          "file": "assets/vehicle/rotterdamchaos/audi_a3/atlas_lights.webp"
+        },
+        {
+          "role": "atlas_rm",
+          "file": "assets/vehicle/rotterdamchaos/audi_a3/atlas_rm.webp"
+        }
+      ],
+      "materials": [
+        "paint",
+        "fabric",
+        "chrome",
+        "paint_plain",
+        "glass",
+        "interior",
+        "indicator",
+        "trim",
+        "rim_dark",
+        "tire",
+        "rim",
+        "engine",
+        "cargo",
+        "engine_bay",
+        "dash",
+        "screen",
+        "plate_light",
+        "taillight",
+        "reverse",
+        "exhaust",
+        "badge"
+      ],
+      "animations": [],
+      "vehicle": {
+        "model": "audi_a3",
+        "brand": "Audi",
+        "modelName": "A3",
+        "generation": "8Y",
+        "year": 2020,
+        "class": "hatch",
+        "dimensions": {
+          "width": 1.82,
+          "height": 1.46,
+          "depth": 4.34
+        },
+        "wheelbase": 2.64,
+        "track": 1.568,
+        "wheelRadius": 0.32,
+        "axles": {
+          "front": 1.405,
+          "rear": -1.235
+        },
+        "doors": {
+          "front": 1.02,
+          "split": -0.352,
+          "rear": -1.476,
+          "count": 5
+        },
+        "seats": 5,
+        "trunkL": 380,
+        "inventoryL": 42,
+        "commercial": false,
+        "engine": {
+          "type": "petrol",
+          "label": "1.5 TSI 150",
+          "cylinders": 4,
+          "idleHz": 42,
+          "hzPerMs": 3.6,
+          "filter": 310,
+          "torque": 1
+        },
+        "maxSpeed": 33,
+        "accel": 13.2,
+        "mass": 1355,
+        "grip": 1.05,
+        "steerLock": 0.52,
+        "brake": 1.16,
+        "badge": "audi",
+        "plate": "yellow"
+      },
+      "tags": [
+        "vehicle",
+        "voertuig",
+        "nederland",
+        "hatchback",
+        "benzine",
+        "nederland",
+        "audi"
+      ],
+      "cost": {
+        "triangles": 11418,
+        "drawCalls": 41,
+        "textureBytes": 31994,
+        "fileBytes": 291240
+      }
     },
     {
-     "role": "Roughness",
-     "file": "assets/material/ambientcg/bricks075a/bricks075a_roughness.webp"
+      "id": "rc.bmw_3",
+      "category": "vehicle",
+      "name": "BMW 3-serie G20",
+      "source": {
+        "provider": "rotterdamchaos",
+        "url": "",
+        "author": "Rotterdamchaos (eigen parametrisch model)",
+        "retrieved": "2026-12-13"
+      },
+      "license": {
+        "id": "CC0",
+        "url": "https://creativecommons.org/publicdomain/zero/1.0/"
+      },
+      "files": {
+        "main": "assets/vehicle/rotterdamchaos/bmw_3/bmw_3.glb"
+      },
+      "dimensions": {
+        "width": 1.83,
+        "height": 1.44,
+        "depth": 4.72
+      },
+      "lods": [
+        {
+          "file": "assets/vehicle/rotterdamchaos/bmw_3/bmw_3.glb",
+          "distance": 0,
+          "triangles": 11366,
+          "drawCalls": 40
+        },
+        {
+          "file": "assets/vehicle/rotterdamchaos/bmw_3/bmw_3.lod1.glb",
+          "distance": 38,
+          "triangles": 6680,
+          "drawCalls": 31
+        },
+        {
+          "file": "assets/vehicle/rotterdamchaos/bmw_3/bmw_3.lod2.glb",
+          "distance": 95,
+          "triangles": 3176,
+          "drawCalls": 12
+        }
+      ],
+      "colliders": [
+        {
+          "type": "box",
+          "size": [
+            1.83,
+            1.44,
+            4.72
+          ],
+          "offset": [
+            0,
+            0.72,
+            0
+          ]
+        }
+      ],
+      "textures": [
+        {
+          "role": "badge",
+          "file": "assets/vehicle/rotterdamchaos/_shared/badges/bmw.webp"
+        },
+        {
+          "role": "tire_tread",
+          "file": "assets/vehicle/rotterdamchaos/_shared/tire_tread.webp"
+        },
+        {
+          "role": "fabric",
+          "file": "assets/vehicle/rotterdamchaos/_shared/fabric.webp"
+        },
+        {
+          "role": "atlas_diffuse",
+          "file": "assets/vehicle/rotterdamchaos/bmw_3/atlas_diffuse.webp"
+        },
+        {
+          "role": "atlas_lights",
+          "file": "assets/vehicle/rotterdamchaos/bmw_3/atlas_lights.webp"
+        },
+        {
+          "role": "atlas_rm",
+          "file": "assets/vehicle/rotterdamchaos/bmw_3/atlas_rm.webp"
+        }
+      ],
+      "materials": [
+        "paint",
+        "fabric",
+        "chrome",
+        "paint_plain",
+        "interior",
+        "indicator",
+        "trim",
+        "rim_dark",
+        "tire",
+        "rim",
+        "engine",
+        "cargo",
+        "engine_bay",
+        "dash",
+        "screen",
+        "plate_light",
+        "taillight",
+        "reverse",
+        "exhaust",
+        "badge"
+      ],
+      "animations": [],
+      "vehicle": {
+        "model": "bmw_3",
+        "brand": "BMW",
+        "modelName": "3-serie",
+        "generation": "G20",
+        "year": 2019,
+        "class": "sedan",
+        "dimensions": {
+          "width": 1.83,
+          "height": 1.44,
+          "depth": 4.72
+        },
+        "wheelbase": 2.85,
+        "track": 1.572,
+        "wheelRadius": 0.33,
+        "axles": {
+          "front": 1.518,
+          "rear": -1.332
+        },
+        "doors": {
+          "front": 1.015,
+          "split": -0.183,
+          "rear": -1.086,
+          "count": 4
+        },
+        "seats": 5,
+        "trunkL": 480,
+        "inventoryL": 48,
+        "commercial": false,
+        "engine": {
+          "type": "petrol",
+          "label": "2.0 320i 184",
+          "cylinders": 6,
+          "idleHz": 48,
+          "hzPerMs": 4.2,
+          "filter": 360,
+          "torque": 1.12
+        },
+        "maxSpeed": 36,
+        "accel": 14.2,
+        "mass": 1545,
+        "grip": 1.08,
+        "steerLock": 0.51,
+        "brake": 1.2,
+        "badge": "bmw",
+        "plate": "yellow"
+      },
+      "tags": [
+        "vehicle",
+        "voertuig",
+        "nederland",
+        "sedan",
+        "benzine",
+        "nederland",
+        "bmw"
+      ],
+      "cost": {
+        "triangles": 11366,
+        "drawCalls": 40,
+        "textureBytes": 30444,
+        "fileBytes": 289640
+      }
+    },
+    {
+      "id": "rc.citroen_c3",
+      "category": "vehicle",
+      "name": "Citroen C3 III",
+      "source": {
+        "provider": "rotterdamchaos",
+        "url": "",
+        "author": "Rotterdamchaos (eigen parametrisch model)",
+        "retrieved": "2026-12-13"
+      },
+      "license": {
+        "id": "CC0",
+        "url": "https://creativecommons.org/publicdomain/zero/1.0/"
+      },
+      "files": {
+        "main": "assets/vehicle/rotterdamchaos/citroen_c3/citroen_c3.glb"
+      },
+      "dimensions": {
+        "width": 1.75,
+        "height": 1.47,
+        "depth": 4
+      },
+      "lods": [
+        {
+          "file": "assets/vehicle/rotterdamchaos/citroen_c3/citroen_c3.glb",
+          "distance": 0,
+          "triangles": 11418,
+          "drawCalls": 41
+        },
+        {
+          "file": "assets/vehicle/rotterdamchaos/citroen_c3/citroen_c3.lod1.glb",
+          "distance": 38,
+          "triangles": 6720,
+          "drawCalls": 31
+        },
+        {
+          "file": "assets/vehicle/rotterdamchaos/citroen_c3/citroen_c3.lod2.glb",
+          "distance": 95,
+          "triangles": 3164,
+          "drawCalls": 11
+        }
+      ],
+      "colliders": [
+        {
+          "type": "box",
+          "size": [
+            1.75,
+            1.47,
+            4
+          ],
+          "offset": [
+            0,
+            0.735,
+            0
+          ]
+        }
+      ],
+      "textures": [
+        {
+          "role": "badge",
+          "file": "assets/vehicle/rotterdamchaos/_shared/badges/citroen.webp"
+        },
+        {
+          "role": "tire_tread",
+          "file": "assets/vehicle/rotterdamchaos/_shared/tire_tread.webp"
+        },
+        {
+          "role": "fabric",
+          "file": "assets/vehicle/rotterdamchaos/_shared/fabric.webp"
+        },
+        {
+          "role": "atlas_diffuse",
+          "file": "assets/vehicle/rotterdamchaos/citroen_c3/atlas_diffuse.webp"
+        },
+        {
+          "role": "atlas_lights",
+          "file": "assets/vehicle/rotterdamchaos/citroen_c3/atlas_lights.webp"
+        },
+        {
+          "role": "atlas_rm",
+          "file": "assets/vehicle/rotterdamchaos/citroen_c3/atlas_rm.webp"
+        }
+      ],
+      "materials": [
+        "paint",
+        "fabric",
+        "chrome",
+        "paint_plain",
+        "glass",
+        "interior",
+        "indicator",
+        "trim",
+        "rim_dark",
+        "tire",
+        "rim",
+        "engine",
+        "cargo",
+        "engine_bay",
+        "dash",
+        "screen",
+        "plate_light",
+        "taillight",
+        "reverse",
+        "exhaust",
+        "badge"
+      ],
+      "animations": [],
+      "vehicle": {
+        "model": "citroen_c3",
+        "brand": "Citroen",
+        "modelName": "C3",
+        "generation": "III",
+        "year": 2016,
+        "class": "compact",
+        "dimensions": {
+          "width": 1.75,
+          "height": 1.47,
+          "depth": 4
+        },
+        "wheelbase": 2.54,
+        "track": 1.51,
+        "wheelRadius": 0.3,
+        "axles": {
+          "front": 1.343,
+          "rear": -1.197
+        },
+        "doors": {
+          "front": 1.02,
+          "split": -0.322,
+          "rear": -1.44,
+          "count": 5
+        },
+        "seats": 5,
+        "trunkL": 300,
+        "inventoryL": 33,
+        "commercial": false,
+        "engine": {
+          "type": "petrol",
+          "label": "1.0 68",
+          "cylinders": 3,
+          "idleHz": 34,
+          "hzPerMs": 2.9,
+          "filter": 260,
+          "torque": 0.72
+        },
+        "maxSpeed": 29,
+        "accel": 10.6,
+        "mass": 1090,
+        "grip": 0.99,
+        "steerLock": 0.54,
+        "brake": 1.06,
+        "badge": "citroen",
+        "plate": "yellow"
+      },
+      "tags": [
+        "vehicle",
+        "voertuig",
+        "nederland",
+        "stadsauto",
+        "benzine",
+        "nederland",
+        "citroen"
+      ],
+      "cost": {
+        "triangles": 11418,
+        "drawCalls": 41,
+        "textureBytes": 31264,
+        "fileBytes": 291248
+      }
+    },
+    {
+      "id": "rc.fiat_500",
+      "category": "vehicle",
+      "name": "Fiat 500 312",
+      "source": {
+        "provider": "rotterdamchaos",
+        "url": "",
+        "author": "Rotterdamchaos (eigen parametrisch model)",
+        "retrieved": "2026-12-13"
+      },
+      "license": {
+        "id": "CC0",
+        "url": "https://creativecommons.org/publicdomain/zero/1.0/"
+      },
+      "files": {
+        "main": "assets/vehicle/rotterdamchaos/fiat_500/fiat_500.glb"
+      },
+      "dimensions": {
+        "width": 1.63,
+        "height": 1.49,
+        "depth": 3.57
+      },
+      "lods": [
+        {
+          "file": "assets/vehicle/rotterdamchaos/fiat_500/fiat_500.glb",
+          "distance": 0,
+          "triangles": 11126,
+          "drawCalls": 38
+        },
+        {
+          "file": "assets/vehicle/rotterdamchaos/fiat_500/fiat_500.lod1.glb",
+          "distance": 38,
+          "triangles": 6440,
+          "drawCalls": 29
+        },
+        {
+          "file": "assets/vehicle/rotterdamchaos/fiat_500/fiat_500.lod2.glb",
+          "distance": 95,
+          "triangles": 3044,
+          "drawCalls": 11
+        }
+      ],
+      "colliders": [
+        {
+          "type": "box",
+          "size": [
+            1.63,
+            1.49,
+            3.57
+          ],
+          "offset": [
+            0,
+            0.745,
+            0
+          ]
+        }
+      ],
+      "textures": [
+        {
+          "role": "badge",
+          "file": "assets/vehicle/rotterdamchaos/_shared/badges/fiat.webp"
+        },
+        {
+          "role": "tire_tread",
+          "file": "assets/vehicle/rotterdamchaos/_shared/tire_tread.webp"
+        },
+        {
+          "role": "fabric",
+          "file": "assets/vehicle/rotterdamchaos/_shared/fabric.webp"
+        },
+        {
+          "role": "atlas_diffuse",
+          "file": "assets/vehicle/rotterdamchaos/fiat_500/atlas_diffuse.webp"
+        },
+        {
+          "role": "atlas_lights",
+          "file": "assets/vehicle/rotterdamchaos/fiat_500/atlas_lights.webp"
+        },
+        {
+          "role": "atlas_rm",
+          "file": "assets/vehicle/rotterdamchaos/fiat_500/atlas_rm.webp"
+        }
+      ],
+      "materials": [
+        "paint",
+        "fabric",
+        "chrome",
+        "paint_plain",
+        "glass",
+        "interior",
+        "indicator",
+        "trim",
+        "rim_dark",
+        "tire",
+        "rim",
+        "engine",
+        "cargo",
+        "engine_bay",
+        "dash",
+        "screen",
+        "plate_light",
+        "taillight",
+        "reverse",
+        "exhaust",
+        "badge"
+      ],
+      "animations": [],
+      "vehicle": {
+        "model": "fiat_500",
+        "brand": "Fiat",
+        "modelName": "500",
+        "generation": "312",
+        "year": 2007,
+        "class": "compact",
+        "dimensions": {
+          "width": 1.63,
+          "height": 1.49,
+          "depth": 3.57
+        },
+        "wheelbase": 2.3,
+        "track": 1.408,
+        "wheelRadius": 0.27,
+        "axles": {
+          "front": 1.213,
+          "rear": -1.087
+        },
+        "doors": {
+          "front": 0.91,
+          "split": 0.964,
+          "rear": -1.285,
+          "count": 3
+        },
+        "seats": 4,
+        "trunkL": 185,
+        "inventoryL": 24,
+        "commercial": false,
+        "engine": {
+          "type": "petrol",
+          "label": "1.0 68",
+          "cylinders": 3,
+          "idleHz": 34,
+          "hzPerMs": 2.9,
+          "filter": 260,
+          "torque": 0.72
+        },
+        "maxSpeed": 26,
+        "accel": 9.4,
+        "mass": 940,
+        "grip": 0.98,
+        "steerLock": 0.57,
+        "brake": 1,
+        "badge": "fiat",
+        "plate": "yellow"
+      },
+      "tags": [
+        "vehicle",
+        "voertuig",
+        "nederland",
+        "stadsauto",
+        "benzine",
+        "nederland",
+        "fiat"
+      ],
+      "cost": {
+        "triangles": 11126,
+        "drawCalls": 38,
+        "textureBytes": 30546,
+        "fileBytes": 280256
+      }
+    },
+    {
+      "id": "rc.ford_focus",
+      "category": "vehicle",
+      "name": "Ford Focus IV",
+      "source": {
+        "provider": "rotterdamchaos",
+        "url": "",
+        "author": "Rotterdamchaos (eigen parametrisch model)",
+        "retrieved": "2026-12-13"
+      },
+      "license": {
+        "id": "CC0",
+        "url": "https://creativecommons.org/publicdomain/zero/1.0/"
+      },
+      "files": {
+        "main": "assets/vehicle/rotterdamchaos/ford_focus/ford_focus.glb"
+      },
+      "dimensions": {
+        "width": 1.83,
+        "height": 1.46,
+        "depth": 4.38
+      },
+      "lods": [
+        {
+          "file": "assets/vehicle/rotterdamchaos/ford_focus/ford_focus.glb",
+          "distance": 0,
+          "triangles": 11418,
+          "drawCalls": 41
+        },
+        {
+          "file": "assets/vehicle/rotterdamchaos/ford_focus/ford_focus.lod1.glb",
+          "distance": 38,
+          "triangles": 6720,
+          "drawCalls": 31
+        },
+        {
+          "file": "assets/vehicle/rotterdamchaos/ford_focus/ford_focus.lod2.glb",
+          "distance": 95,
+          "triangles": 3164,
+          "drawCalls": 11
+        }
+      ],
+      "colliders": [
+        {
+          "type": "box",
+          "size": [
+            1.83,
+            1.46,
+            4.38
+          ],
+          "offset": [
+            0,
+            0.73,
+            0
+          ]
+        }
+      ],
+      "textures": [
+        {
+          "role": "badge",
+          "file": "assets/vehicle/rotterdamchaos/_shared/badges/ford.webp"
+        },
+        {
+          "role": "tire_tread",
+          "file": "assets/vehicle/rotterdamchaos/_shared/tire_tread.webp"
+        },
+        {
+          "role": "fabric",
+          "file": "assets/vehicle/rotterdamchaos/_shared/fabric.webp"
+        },
+        {
+          "role": "atlas_diffuse",
+          "file": "assets/vehicle/rotterdamchaos/ford_focus/atlas_diffuse.webp"
+        },
+        {
+          "role": "atlas_lights",
+          "file": "assets/vehicle/rotterdamchaos/ford_focus/atlas_lights.webp"
+        },
+        {
+          "role": "atlas_rm",
+          "file": "assets/vehicle/rotterdamchaos/ford_focus/atlas_rm.webp"
+        }
+      ],
+      "materials": [
+        "paint",
+        "fabric",
+        "chrome",
+        "paint_plain",
+        "glass",
+        "interior",
+        "indicator",
+        "trim",
+        "rim_dark",
+        "tire",
+        "rim",
+        "engine",
+        "cargo",
+        "engine_bay",
+        "dash",
+        "screen",
+        "plate_light",
+        "taillight",
+        "reverse",
+        "exhaust",
+        "badge"
+      ],
+      "animations": [],
+      "vehicle": {
+        "model": "ford_focus",
+        "brand": "Ford",
+        "modelName": "Focus",
+        "generation": "IV",
+        "year": 2018,
+        "class": "hatch",
+        "dimensions": {
+          "width": 1.83,
+          "height": 1.46,
+          "depth": 4.38
+        },
+        "wheelbase": 2.7,
+        "track": 1.578,
+        "wheelRadius": 0.32,
+        "axles": {
+          "front": 1.434,
+          "rear": -1.266
+        },
+        "doors": {
+          "front": 1.029,
+          "split": -0.356,
+          "rear": -1.489,
+          "count": 5
+        },
+        "seats": 5,
+        "trunkL": 375,
+        "inventoryL": 41,
+        "commercial": false,
+        "engine": {
+          "type": "petrol",
+          "label": "1.0 TSI 95",
+          "cylinders": 3,
+          "idleHz": 36,
+          "hzPerMs": 3.1,
+          "filter": 280,
+          "torque": 0.82
+        },
+        "maxSpeed": 31,
+        "accel": 12,
+        "mass": 1320,
+        "grip": 1.01,
+        "steerLock": 0.52,
+        "brake": 1.1,
+        "badge": "ford",
+        "plate": "yellow"
+      },
+      "tags": [
+        "vehicle",
+        "voertuig",
+        "nederland",
+        "hatchback",
+        "benzine",
+        "nederland",
+        "ford"
+      ],
+      "cost": {
+        "triangles": 11418,
+        "drawCalls": 41,
+        "textureBytes": 31828,
+        "fileBytes": 291712
+      }
+    },
+    {
+      "id": "rc.kia_picanto",
+      "category": "vehicle",
+      "name": "Kia Picanto JA",
+      "source": {
+        "provider": "rotterdamchaos",
+        "url": "",
+        "author": "Rotterdamchaos (eigen parametrisch model)",
+        "retrieved": "2026-12-13"
+      },
+      "license": {
+        "id": "CC0",
+        "url": "https://creativecommons.org/publicdomain/zero/1.0/"
+      },
+      "files": {
+        "main": "assets/vehicle/rotterdamchaos/kia_picanto/kia_picanto.glb"
+      },
+      "dimensions": {
+        "width": 1.6,
+        "height": 1.49,
+        "depth": 3.6
+      },
+      "lods": [
+        {
+          "file": "assets/vehicle/rotterdamchaos/kia_picanto/kia_picanto.glb",
+          "distance": 0,
+          "triangles": 11418,
+          "drawCalls": 41
+        },
+        {
+          "file": "assets/vehicle/rotterdamchaos/kia_picanto/kia_picanto.lod1.glb",
+          "distance": 38,
+          "triangles": 6720,
+          "drawCalls": 31
+        },
+        {
+          "file": "assets/vehicle/rotterdamchaos/kia_picanto/kia_picanto.lod2.glb",
+          "distance": 95,
+          "triangles": 3164,
+          "drawCalls": 11
+        }
+      ],
+      "colliders": [
+        {
+          "type": "box",
+          "size": [
+            1.6,
+            1.49,
+            3.6
+          ],
+          "offset": [
+            0,
+            0.745,
+            0
+          ]
+        }
+      ],
+      "textures": [
+        {
+          "role": "badge",
+          "file": "assets/vehicle/rotterdamchaos/_shared/badges/kia.webp"
+        },
+        {
+          "role": "tire_tread",
+          "file": "assets/vehicle/rotterdamchaos/_shared/tire_tread.webp"
+        },
+        {
+          "role": "fabric",
+          "file": "assets/vehicle/rotterdamchaos/_shared/fabric.webp"
+        },
+        {
+          "role": "atlas_diffuse",
+          "file": "assets/vehicle/rotterdamchaos/kia_picanto/atlas_diffuse.webp"
+        },
+        {
+          "role": "atlas_lights",
+          "file": "assets/vehicle/rotterdamchaos/kia_picanto/atlas_lights.webp"
+        },
+        {
+          "role": "atlas_rm",
+          "file": "assets/vehicle/rotterdamchaos/kia_picanto/atlas_rm.webp"
+        }
+      ],
+      "materials": [
+        "paint",
+        "fabric",
+        "chrome",
+        "paint_plain",
+        "glass",
+        "interior",
+        "indicator",
+        "trim",
+        "rim_dark",
+        "tire",
+        "rim",
+        "engine",
+        "cargo",
+        "engine_bay",
+        "dash",
+        "screen",
+        "plate_light",
+        "taillight",
+        "reverse",
+        "exhaust",
+        "badge"
+      ],
+      "animations": [],
+      "vehicle": {
+        "model": "kia_picanto",
+        "brand": "Kia",
+        "modelName": "Picanto",
+        "generation": "JA",
+        "year": 2017,
+        "class": "compact",
+        "dimensions": {
+          "width": 1.6,
+          "height": 1.49,
+          "depth": 3.6
+        },
+        "wheelbase": 2.4,
+        "track": 1.372,
+        "wheelRadius": 0.28,
+        "axles": {
+          "front": 1.26,
+          "rear": -1.14
+        },
+        "doors": {
+          "front": 0.918,
+          "split": -0.289,
+          "rear": -1.296,
+          "count": 5
+        },
+        "seats": 5,
+        "trunkL": 255,
+        "inventoryL": 28,
+        "commercial": false,
+        "engine": {
+          "type": "petrol",
+          "label": "1.0 68",
+          "cylinders": 3,
+          "idleHz": 34,
+          "hzPerMs": 2.9,
+          "filter": 260,
+          "torque": 0.72
+        },
+        "maxSpeed": 27,
+        "accel": 9.8,
+        "mass": 980,
+        "grip": 0.98,
+        "steerLock": 0.56,
+        "brake": 1.02,
+        "badge": "kia",
+        "plate": "yellow"
+      },
+      "tags": [
+        "vehicle",
+        "voertuig",
+        "nederland",
+        "stadsauto",
+        "benzine",
+        "nederland",
+        "kia"
+      ],
+      "cost": {
+        "triangles": 11418,
+        "drawCalls": 41,
+        "textureBytes": 30398,
+        "fileBytes": 293928
+      }
+    },
+    {
+      "id": "rc.mercedes_b",
+      "category": "vehicle",
+      "name": "Mercedes-Benz B-Klasse W247",
+      "source": {
+        "provider": "rotterdamchaos",
+        "url": "",
+        "author": "Rotterdamchaos (eigen parametrisch model)",
+        "retrieved": "2026-12-13"
+      },
+      "license": {
+        "id": "CC0",
+        "url": "https://creativecommons.org/publicdomain/zero/1.0/"
+      },
+      "files": {
+        "main": "assets/vehicle/rotterdamchaos/mercedes_b/mercedes_b.glb"
+      },
+      "dimensions": {
+        "width": 1.8,
+        "height": 1.56,
+        "depth": 4.42
+      },
+      "lods": [
+        {
+          "file": "assets/vehicle/rotterdamchaos/mercedes_b/mercedes_b.glb",
+          "distance": 0,
+          "triangles": 11418,
+          "drawCalls": 41
+        },
+        {
+          "file": "assets/vehicle/rotterdamchaos/mercedes_b/mercedes_b.lod1.glb",
+          "distance": 38,
+          "triangles": 6720,
+          "drawCalls": 31
+        },
+        {
+          "file": "assets/vehicle/rotterdamchaos/mercedes_b/mercedes_b.lod2.glb",
+          "distance": 95,
+          "triangles": 3164,
+          "drawCalls": 11
+        }
+      ],
+      "colliders": [
+        {
+          "type": "box",
+          "size": [
+            1.8,
+            1.56,
+            4.42
+          ],
+          "offset": [
+            0,
+            0.78,
+            0
+          ]
+        }
+      ],
+      "textures": [
+        {
+          "role": "badge",
+          "file": "assets/vehicle/rotterdamchaos/_shared/badges/mercedes.webp"
+        },
+        {
+          "role": "tire_tread",
+          "file": "assets/vehicle/rotterdamchaos/_shared/tire_tread.webp"
+        },
+        {
+          "role": "fabric",
+          "file": "assets/vehicle/rotterdamchaos/_shared/fabric.webp"
+        },
+        {
+          "role": "atlas_diffuse",
+          "file": "assets/vehicle/rotterdamchaos/mercedes_b/atlas_diffuse.webp"
+        },
+        {
+          "role": "atlas_lights",
+          "file": "assets/vehicle/rotterdamchaos/mercedes_b/atlas_lights.webp"
+        },
+        {
+          "role": "atlas_rm",
+          "file": "assets/vehicle/rotterdamchaos/mercedes_b/atlas_rm.webp"
+        }
+      ],
+      "materials": [
+        "paint",
+        "fabric",
+        "chrome",
+        "paint_plain",
+        "glass",
+        "interior",
+        "indicator",
+        "trim",
+        "rim_dark",
+        "tire",
+        "rim",
+        "engine",
+        "cargo",
+        "engine_bay",
+        "dash",
+        "screen",
+        "plate_light",
+        "taillight",
+        "reverse",
+        "exhaust",
+        "badge"
+      ],
+      "animations": [],
+      "vehicle": {
+        "model": "mercedes_b",
+        "brand": "Mercedes-Benz",
+        "modelName": "B-Klasse",
+        "generation": "W247",
+        "year": 2019,
+        "class": "mpv",
+        "dimensions": {
+          "width": 1.8,
+          "height": 1.56,
+          "depth": 4.42
+        },
+        "wheelbase": 2.73,
+        "track": 1.554,
+        "wheelRadius": 0.31,
+        "axles": {
+          "front": 1.45,
+          "rear": -1.28
+        },
+        "doors": {
+          "front": 1.171,
+          "split": -0.332,
+          "rear": -1.591,
+          "count": 5
+        },
+        "seats": 5,
+        "trunkL": 455,
+        "inventoryL": 46,
+        "commercial": false,
+        "engine": {
+          "type": "petrol",
+          "label": "1.5 TSI 150",
+          "cylinders": 4,
+          "idleHz": 42,
+          "hzPerMs": 3.6,
+          "filter": 310,
+          "torque": 1
+        },
+        "maxSpeed": 32,
+        "accel": 11,
+        "mass": 1490,
+        "grip": 1,
+        "steerLock": 0.5,
+        "brake": 1.1,
+        "badge": "mercedes",
+        "plate": "yellow"
+      },
+      "tags": [
+        "vehicle",
+        "voertuig",
+        "nederland",
+        "mpv",
+        "benzine",
+        "nederland",
+        "mercedes"
+      ],
+      "cost": {
+        "triangles": 11418,
+        "drawCalls": 41,
+        "textureBytes": 29264,
+        "fileBytes": 289948
+      }
+    },
+    {
+      "id": "rc.mercedes_sprinter",
+      "category": "vehicle",
+      "name": "Mercedes-Benz Sprinter W907",
+      "source": {
+        "provider": "rotterdamchaos",
+        "url": "",
+        "author": "Rotterdamchaos (eigen parametrisch model)",
+        "retrieved": "2026-12-13"
+      },
+      "license": {
+        "id": "CC0",
+        "url": "https://creativecommons.org/publicdomain/zero/1.0/"
+      },
+      "files": {
+        "main": "assets/vehicle/rotterdamchaos/mercedes_sprinter/mercedes_sprinter.glb"
+      },
+      "dimensions": {
+        "width": 2.02,
+        "height": 2.44,
+        "depth": 5.93
+      },
+      "lods": [
+        {
+          "file": "assets/vehicle/rotterdamchaos/mercedes_sprinter/mercedes_sprinter.glb",
+          "distance": 0,
+          "triangles": 11262,
+          "drawCalls": 41
+        },
+        {
+          "file": "assets/vehicle/rotterdamchaos/mercedes_sprinter/mercedes_sprinter.lod1.glb",
+          "distance": 38,
+          "triangles": 6516,
+          "drawCalls": 31
+        },
+        {
+          "file": "assets/vehicle/rotterdamchaos/mercedes_sprinter/mercedes_sprinter.lod2.glb",
+          "distance": 95,
+          "triangles": 3164,
+          "drawCalls": 11
+        }
+      ],
+      "colliders": [
+        {
+          "type": "box",
+          "size": [
+            2.02,
+            2.44,
+            5.93
+          ],
+          "offset": [
+            0,
+            1.22,
+            0
+          ]
+        }
+      ],
+      "textures": [
+        {
+          "role": "badge",
+          "file": "assets/vehicle/rotterdamchaos/_shared/badges/mercedes.webp"
+        },
+        {
+          "role": "tire_tread",
+          "file": "assets/vehicle/rotterdamchaos/_shared/tire_tread.webp"
+        },
+        {
+          "role": "fabric",
+          "file": "assets/vehicle/rotterdamchaos/_shared/fabric.webp"
+        },
+        {
+          "role": "atlas_diffuse",
+          "file": "assets/vehicle/rotterdamchaos/mercedes_sprinter/atlas_diffuse.webp"
+        },
+        {
+          "role": "atlas_lights",
+          "file": "assets/vehicle/rotterdamchaos/mercedes_sprinter/atlas_lights.webp"
+        },
+        {
+          "role": "atlas_rm",
+          "file": "assets/vehicle/rotterdamchaos/mercedes_sprinter/atlas_rm.webp"
+        }
+      ],
+      "materials": [
+        "paint",
+        "fabric",
+        "chrome",
+        "paint_plain",
+        "glass",
+        "interior",
+        "indicator",
+        "trim",
+        "rim_dark",
+        "tire",
+        "rim",
+        "engine",
+        "engine_bay",
+        "cargo",
+        "dash",
+        "screen",
+        "plate_light",
+        "taillight",
+        "reverse",
+        "exhaust",
+        "badge"
+      ],
+      "animations": [],
+      "vehicle": {
+        "model": "mercedes_sprinter",
+        "brand": "Mercedes-Benz",
+        "modelName": "Sprinter",
+        "generation": "W907",
+        "year": 2018,
+        "class": "vanXL",
+        "dimensions": {
+          "width": 2.02,
+          "height": 2.44,
+          "depth": 5.93
+        },
+        "wheelbase": 3.67,
+        "track": 1.744,
+        "wheelRadius": 0.36,
+        "axles": {
+          "front": 2.084,
+          "rear": -1.586
+        },
+        "doors": {
+          "front": 2.224,
+          "split": -0.164,
+          "rear": -2.253,
+          "count": 4
+        },
+        "seats": 3,
+        "trunkL": 0,
+        "inventoryL": 11000,
+        "commercial": true,
+        "engine": {
+          "type": "diesel",
+          "label": "2.1 CDI 170",
+          "cylinders": 4,
+          "idleHz": 30,
+          "hzPerMs": 2.7,
+          "filter": 190,
+          "torque": 1.22
+        },
+        "maxSpeed": 28,
+        "accel": 8.2,
+        "mass": 2550,
+        "grip": 0.9,
+        "steerLock": 0.44,
+        "brake": 0.98,
+        "badge": "mercedes",
+        "plate": "yellow"
+      },
+      "tags": [
+        "vehicle",
+        "voertuig",
+        "nederland",
+        "bestelbus",
+        "diesel",
+        "nederland",
+        "mercedes"
+      ],
+      "cost": {
+        "triangles": 11262,
+        "drawCalls": 41,
+        "textureBytes": 24692,
+        "fileBytes": 280280
+      }
+    },
+    {
+      "id": "rc.mercedes_vito",
+      "category": "vehicle",
+      "name": "Mercedes-Benz Vito W447",
+      "source": {
+        "provider": "rotterdamchaos",
+        "url": "",
+        "author": "Rotterdamchaos (eigen parametrisch model)",
+        "retrieved": "2026-12-13"
+      },
+      "license": {
+        "id": "CC0",
+        "url": "https://creativecommons.org/publicdomain/zero/1.0/"
+      },
+      "files": {
+        "main": "assets/vehicle/rotterdamchaos/mercedes_vito/mercedes_vito.glb"
+      },
+      "dimensions": {
+        "width": 1.94,
+        "height": 2.08,
+        "depth": 5.14
+      },
+      "lods": [
+        {
+          "file": "assets/vehicle/rotterdamchaos/mercedes_vito/mercedes_vito.glb",
+          "distance": 0,
+          "triangles": 11262,
+          "drawCalls": 41
+        },
+        {
+          "file": "assets/vehicle/rotterdamchaos/mercedes_vito/mercedes_vito.lod1.glb",
+          "distance": 38,
+          "triangles": 6516,
+          "drawCalls": 31
+        },
+        {
+          "file": "assets/vehicle/rotterdamchaos/mercedes_vito/mercedes_vito.lod2.glb",
+          "distance": 95,
+          "triangles": 3164,
+          "drawCalls": 11
+        }
+      ],
+      "colliders": [
+        {
+          "type": "box",
+          "size": [
+            1.94,
+            2.08,
+            5.14
+          ],
+          "offset": [
+            0,
+            1.04,
+            0
+          ]
+        }
+      ],
+      "textures": [
+        {
+          "role": "badge",
+          "file": "assets/vehicle/rotterdamchaos/_shared/badges/mercedes.webp"
+        },
+        {
+          "role": "tire_tread",
+          "file": "assets/vehicle/rotterdamchaos/_shared/tire_tread.webp"
+        },
+        {
+          "role": "fabric",
+          "file": "assets/vehicle/rotterdamchaos/_shared/fabric.webp"
+        },
+        {
+          "role": "atlas_diffuse",
+          "file": "assets/vehicle/rotterdamchaos/mercedes_vito/atlas_diffuse.webp"
+        },
+        {
+          "role": "atlas_lights",
+          "file": "assets/vehicle/rotterdamchaos/mercedes_vito/atlas_lights.webp"
+        },
+        {
+          "role": "atlas_rm",
+          "file": "assets/vehicle/rotterdamchaos/mercedes_vito/atlas_rm.webp"
+        }
+      ],
+      "materials": [
+        "paint",
+        "fabric",
+        "chrome",
+        "paint_plain",
+        "glass",
+        "interior",
+        "indicator",
+        "trim",
+        "rim_dark",
+        "tire",
+        "rim",
+        "engine",
+        "engine_bay",
+        "cargo",
+        "dash",
+        "screen",
+        "plate_light",
+        "taillight",
+        "reverse",
+        "exhaust",
+        "badge"
+      ],
+      "animations": [],
+      "vehicle": {
+        "model": "mercedes_vito",
+        "brand": "Mercedes-Benz",
+        "modelName": "Vito",
+        "generation": "W447",
+        "year": 2015,
+        "class": "vanL",
+        "dimensions": {
+          "width": 1.94,
+          "height": 2.08,
+          "depth": 5.14
+        },
+        "wheelbase": 3.2,
+        "track": 1.67,
+        "wheelRadius": 0.35,
+        "axles": {
+          "front": 1.813,
+          "rear": -1.387
+        },
+        "doors": {
+          "front": 1.876,
+          "split": -0.169,
+          "rear": -1.953,
+          "count": 4
+        },
+        "seats": 3,
+        "trunkL": 0,
+        "inventoryL": 6100,
+        "commercial": true,
+        "engine": {
+          "type": "diesel",
+          "label": "2.1 CDI 170",
+          "cylinders": 4,
+          "idleHz": 30,
+          "hzPerMs": 2.7,
+          "filter": 190,
+          "torque": 1.22
+        },
+        "maxSpeed": 29,
+        "accel": 9.2,
+        "mass": 2080,
+        "grip": 0.93,
+        "steerLock": 0.47,
+        "brake": 1,
+        "badge": "mercedes",
+        "plate": "yellow"
+      },
+      "tags": [
+        "vehicle",
+        "voertuig",
+        "nederland",
+        "bestelbus",
+        "diesel",
+        "nederland",
+        "mercedes"
+      ],
+      "cost": {
+        "triangles": 11262,
+        "drawCalls": 41,
+        "textureBytes": 25550,
+        "fileBytes": 282100
+      }
+    },
+    {
+      "id": "rc.nissan_qashqai",
+      "category": "vehicle",
+      "name": "Nissan Qashqai J12",
+      "source": {
+        "provider": "rotterdamchaos",
+        "url": "",
+        "author": "Rotterdamchaos (eigen parametrisch model)",
+        "retrieved": "2026-12-13"
+      },
+      "license": {
+        "id": "CC0",
+        "url": "https://creativecommons.org/publicdomain/zero/1.0/"
+      },
+      "files": {
+        "main": "assets/vehicle/rotterdamchaos/nissan_qashqai/nissan_qashqai.glb"
+      },
+      "dimensions": {
+        "width": 1.84,
+        "height": 1.63,
+        "depth": 4.43
+      },
+      "lods": [
+        {
+          "file": "assets/vehicle/rotterdamchaos/nissan_qashqai/nissan_qashqai.glb",
+          "distance": 0,
+          "triangles": 11466,
+          "drawCalls": 41
+        },
+        {
+          "file": "assets/vehicle/rotterdamchaos/nissan_qashqai/nissan_qashqai.lod1.glb",
+          "distance": 38,
+          "triangles": 6720,
+          "drawCalls": 31
+        },
+        {
+          "file": "assets/vehicle/rotterdamchaos/nissan_qashqai/nissan_qashqai.lod2.glb",
+          "distance": 95,
+          "triangles": 3164,
+          "drawCalls": 11
+        }
+      ],
+      "colliders": [
+        {
+          "type": "box",
+          "size": [
+            1.84,
+            1.63,
+            4.43
+          ],
+          "offset": [
+            0,
+            0.815,
+            0
+          ]
+        }
+      ],
+      "textures": [
+        {
+          "role": "badge",
+          "file": "assets/vehicle/rotterdamchaos/_shared/badges/nissan.webp"
+        },
+        {
+          "role": "tire_tread",
+          "file": "assets/vehicle/rotterdamchaos/_shared/tire_tread.webp"
+        },
+        {
+          "role": "fabric",
+          "file": "assets/vehicle/rotterdamchaos/_shared/fabric.webp"
+        },
+        {
+          "role": "atlas_diffuse",
+          "file": "assets/vehicle/rotterdamchaos/nissan_qashqai/atlas_diffuse.webp"
+        },
+        {
+          "role": "atlas_lights",
+          "file": "assets/vehicle/rotterdamchaos/nissan_qashqai/atlas_lights.webp"
+        },
+        {
+          "role": "atlas_rm",
+          "file": "assets/vehicle/rotterdamchaos/nissan_qashqai/atlas_rm.webp"
+        }
+      ],
+      "materials": [
+        "paint",
+        "fabric",
+        "chrome",
+        "paint_plain",
+        "glass",
+        "interior",
+        "indicator",
+        "trim",
+        "rim_dark",
+        "tire",
+        "rim",
+        "engine",
+        "cargo",
+        "engine_bay",
+        "dash",
+        "screen",
+        "plate_light",
+        "taillight",
+        "reverse",
+        "exhaust",
+        "badge"
+      ],
+      "animations": [],
+      "vehicle": {
+        "model": "nissan_qashqai",
+        "brand": "Nissan",
+        "modelName": "Qashqai",
+        "generation": "J12",
+        "year": 2021,
+        "class": "suv",
+        "dimensions": {
+          "width": 1.84,
+          "height": 1.63,
+          "depth": 4.43
+        },
+        "wheelbase": 2.67,
+        "track": 1.564,
+        "wheelRadius": 0.36,
+        "axles": {
+          "front": 1.423,
+          "rear": -1.247
+        },
+        "doors": {
+          "front": 0.997,
+          "split": -0.383,
+          "rear": -1.506,
+          "count": 5
+        },
+        "seats": 5,
+        "trunkL": 504,
+        "inventoryL": 54,
+        "commercial": false,
+        "engine": {
+          "type": "hybrid",
+          "label": "1.8 Hybrid 122",
+          "cylinders": 4,
+          "idleHz": 38,
+          "hzPerMs": 3.2,
+          "filter": 300,
+          "torque": 0.95
+        },
+        "maxSpeed": 31,
+        "accel": 10.8,
+        "mass": 1570,
+        "grip": 1,
+        "steerLock": 0.49,
+        "brake": 1.1,
+        "badge": "nissan",
+        "plate": "yellow"
+      },
+      "tags": [
+        "vehicle",
+        "voertuig",
+        "nederland",
+        "suv",
+        "hybride",
+        "nederland",
+        "nissan"
+      ],
+      "cost": {
+        "triangles": 11466,
+        "drawCalls": 41,
+        "textureBytes": 31954,
+        "fileBytes": 291668
+      }
+    },
+    {
+      "id": "rc.opel_astra",
+      "category": "vehicle",
+      "name": "Opel Astra K",
+      "source": {
+        "provider": "rotterdamchaos",
+        "url": "",
+        "author": "Rotterdamchaos (eigen parametrisch model)",
+        "retrieved": "2026-12-13"
+      },
+      "license": {
+        "id": "CC0",
+        "url": "https://creativecommons.org/publicdomain/zero/1.0/"
+      },
+      "files": {
+        "main": "assets/vehicle/rotterdamchaos/opel_astra/opel_astra.glb"
+      },
+      "dimensions": {
+        "width": 1.81,
+        "height": 1.46,
+        "depth": 4.37
+      },
+      "lods": [
+        {
+          "file": "assets/vehicle/rotterdamchaos/opel_astra/opel_astra.glb",
+          "distance": 0,
+          "triangles": 11418,
+          "drawCalls": 41
+        },
+        {
+          "file": "assets/vehicle/rotterdamchaos/opel_astra/opel_astra.lod1.glb",
+          "distance": 38,
+          "triangles": 6720,
+          "drawCalls": 31
+        },
+        {
+          "file": "assets/vehicle/rotterdamchaos/opel_astra/opel_astra.lod2.glb",
+          "distance": 95,
+          "triangles": 3164,
+          "drawCalls": 11
+        }
+      ],
+      "colliders": [
+        {
+          "type": "box",
+          "size": [
+            1.81,
+            1.46,
+            4.37
+          ],
+          "offset": [
+            0,
+            0.73,
+            0
+          ]
+        }
+      ],
+      "textures": [
+        {
+          "role": "badge",
+          "file": "assets/vehicle/rotterdamchaos/_shared/badges/opel.webp"
+        },
+        {
+          "role": "tire_tread",
+          "file": "assets/vehicle/rotterdamchaos/_shared/tire_tread.webp"
+        },
+        {
+          "role": "fabric",
+          "file": "assets/vehicle/rotterdamchaos/_shared/fabric.webp"
+        },
+        {
+          "role": "atlas_diffuse",
+          "file": "assets/vehicle/rotterdamchaos/opel_astra/atlas_diffuse.webp"
+        },
+        {
+          "role": "atlas_lights",
+          "file": "assets/vehicle/rotterdamchaos/opel_astra/atlas_lights.webp"
+        },
+        {
+          "role": "atlas_rm",
+          "file": "assets/vehicle/rotterdamchaos/opel_astra/atlas_rm.webp"
+        }
+      ],
+      "materials": [
+        "paint",
+        "fabric",
+        "chrome",
+        "paint_plain",
+        "glass",
+        "interior",
+        "indicator",
+        "trim",
+        "rim_dark",
+        "tire",
+        "rim",
+        "engine",
+        "cargo",
+        "engine_bay",
+        "dash",
+        "screen",
+        "plate_light",
+        "taillight",
+        "reverse",
+        "exhaust",
+        "badge"
+      ],
+      "animations": [],
+      "vehicle": {
+        "model": "opel_astra",
+        "brand": "Opel",
+        "modelName": "Astra",
+        "generation": "K",
+        "year": 2015,
+        "class": "hatch",
+        "dimensions": {
+          "width": 1.81,
+          "height": 1.46,
+          "depth": 4.37
+        },
+        "wheelbase": 2.66,
+        "track": 1.558,
+        "wheelRadius": 0.32,
+        "axles": {
+          "front": 1.416,
+          "rear": -1.244
+        },
+        "doors": {
+          "front": 1.027,
+          "split": -0.355,
+          "rear": -1.486,
+          "count": 5
+        },
+        "seats": 5,
+        "trunkL": 370,
+        "inventoryL": 40,
+        "commercial": false,
+        "engine": {
+          "type": "petrol",
+          "label": "1.0 TSI 95",
+          "cylinders": 3,
+          "idleHz": 36,
+          "hzPerMs": 3.1,
+          "filter": 280,
+          "torque": 0.82
+        },
+        "maxSpeed": 31,
+        "accel": 11.8,
+        "mass": 1280,
+        "grip": 1,
+        "steerLock": 0.52,
+        "brake": 1.1,
+        "badge": "opel",
+        "plate": "yellow"
+      },
+      "tags": [
+        "vehicle",
+        "voertuig",
+        "nederland",
+        "hatchback",
+        "benzine",
+        "nederland",
+        "opel"
+      ],
+      "cost": {
+        "triangles": 11418,
+        "drawCalls": 41,
+        "textureBytes": 31956,
+        "fileBytes": 291120
+      }
+    },
+    {
+      "id": "rc.peugeot_208",
+      "category": "vehicle",
+      "name": "Peugeot 208 II",
+      "source": {
+        "provider": "rotterdamchaos",
+        "url": "",
+        "author": "Rotterdamchaos (eigen parametrisch model)",
+        "retrieved": "2026-12-13"
+      },
+      "license": {
+        "id": "CC0",
+        "url": "https://creativecommons.org/publicdomain/zero/1.0/"
+      },
+      "files": {
+        "main": "assets/vehicle/rotterdamchaos/peugeot_208/peugeot_208.glb"
+      },
+      "dimensions": {
+        "width": 1.75,
+        "height": 1.43,
+        "depth": 4.06
+      },
+      "lods": [
+        {
+          "file": "assets/vehicle/rotterdamchaos/peugeot_208/peugeot_208.glb",
+          "distance": 0,
+          "triangles": 11418,
+          "drawCalls": 41
+        },
+        {
+          "file": "assets/vehicle/rotterdamchaos/peugeot_208/peugeot_208.lod1.glb",
+          "distance": 38,
+          "triangles": 6720,
+          "drawCalls": 31
+        },
+        {
+          "file": "assets/vehicle/rotterdamchaos/peugeot_208/peugeot_208.lod2.glb",
+          "distance": 95,
+          "triangles": 3164,
+          "drawCalls": 11
+        }
+      ],
+      "colliders": [
+        {
+          "type": "box",
+          "size": [
+            1.75,
+            1.43,
+            4.06
+          ],
+          "offset": [
+            0,
+            0.715,
+            0
+          ]
+        }
+      ],
+      "textures": [
+        {
+          "role": "badge",
+          "file": "assets/vehicle/rotterdamchaos/_shared/badges/peugeot.webp"
+        },
+        {
+          "role": "tire_tread",
+          "file": "assets/vehicle/rotterdamchaos/_shared/tire_tread.webp"
+        },
+        {
+          "role": "fabric",
+          "file": "assets/vehicle/rotterdamchaos/_shared/fabric.webp"
+        },
+        {
+          "role": "atlas_diffuse",
+          "file": "assets/vehicle/rotterdamchaos/peugeot_208/atlas_diffuse.webp"
+        },
+        {
+          "role": "atlas_lights",
+          "file": "assets/vehicle/rotterdamchaos/peugeot_208/atlas_lights.webp"
+        },
+        {
+          "role": "atlas_rm",
+          "file": "assets/vehicle/rotterdamchaos/peugeot_208/atlas_rm.webp"
+        }
+      ],
+      "materials": [
+        "paint",
+        "fabric",
+        "chrome",
+        "paint_plain",
+        "glass",
+        "interior",
+        "indicator",
+        "trim",
+        "rim_dark",
+        "tire",
+        "rim",
+        "engine",
+        "cargo",
+        "engine_bay",
+        "dash",
+        "screen",
+        "plate_light",
+        "taillight",
+        "reverse",
+        "exhaust",
+        "badge"
+      ],
+      "animations": [],
+      "vehicle": {
+        "model": "peugeot_208",
+        "brand": "Peugeot",
+        "modelName": "208",
+        "generation": "II",
+        "year": 2019,
+        "class": "compact",
+        "dimensions": {
+          "width": 1.75,
+          "height": 1.43,
+          "depth": 4.06
+        },
+        "wheelbase": 2.54,
+        "track": 1.51,
+        "wheelRadius": 0.3,
+        "axles": {
+          "front": 1.346,
+          "rear": -1.194
+        },
+        "doors": {
+          "front": 1.035,
+          "split": -0.326,
+          "rear": -1.462,
+          "count": 5
+        },
+        "seats": 5,
+        "trunkL": 311,
+        "inventoryL": 34,
+        "commercial": false,
+        "engine": {
+          "type": "petrol",
+          "label": "1.0 68",
+          "cylinders": 3,
+          "idleHz": 34,
+          "hzPerMs": 2.9,
+          "filter": 260,
+          "torque": 0.72
+        },
+        "maxSpeed": 30,
+        "accel": 11,
+        "mass": 1150,
+        "grip": 1,
+        "steerLock": 0.54,
+        "brake": 1.08,
+        "badge": "peugeot",
+        "plate": "yellow"
+      },
+      "tags": [
+        "vehicle",
+        "voertuig",
+        "nederland",
+        "stadsauto",
+        "benzine",
+        "nederland",
+        "peugeot"
+      ],
+      "cost": {
+        "triangles": 11418,
+        "drawCalls": 41,
+        "textureBytes": 31526,
+        "fileBytes": 292396
+      }
+    },
+    {
+      "id": "rc.renault_clio",
+      "category": "vehicle",
+      "name": "Renault Clio V",
+      "source": {
+        "provider": "rotterdamchaos",
+        "url": "",
+        "author": "Rotterdamchaos (eigen parametrisch model)",
+        "retrieved": "2026-12-13"
+      },
+      "license": {
+        "id": "CC0",
+        "url": "https://creativecommons.org/publicdomain/zero/1.0/"
+      },
+      "files": {
+        "main": "assets/vehicle/rotterdamchaos/renault_clio/renault_clio.glb"
+      },
+      "dimensions": {
+        "width": 1.8,
+        "height": 1.44,
+        "depth": 4.05
+      },
+      "lods": [
+        {
+          "file": "assets/vehicle/rotterdamchaos/renault_clio/renault_clio.glb",
+          "distance": 0,
+          "triangles": 11418,
+          "drawCalls": 41
+        },
+        {
+          "file": "assets/vehicle/rotterdamchaos/renault_clio/renault_clio.lod1.glb",
+          "distance": 38,
+          "triangles": 6720,
+          "drawCalls": 31
+        },
+        {
+          "file": "assets/vehicle/rotterdamchaos/renault_clio/renault_clio.lod2.glb",
+          "distance": 95,
+          "triangles": 3164,
+          "drawCalls": 11
+        }
+      ],
+      "colliders": [
+        {
+          "type": "box",
+          "size": [
+            1.8,
+            1.44,
+            4.05
+          ],
+          "offset": [
+            0,
+            0.72,
+            0
+          ]
+        }
+      ],
+      "textures": [
+        {
+          "role": "badge",
+          "file": "assets/vehicle/rotterdamchaos/_shared/badges/renault.webp"
+        },
+        {
+          "role": "tire_tread",
+          "file": "assets/vehicle/rotterdamchaos/_shared/tire_tread.webp"
+        },
+        {
+          "role": "fabric",
+          "file": "assets/vehicle/rotterdamchaos/_shared/fabric.webp"
+        },
+        {
+          "role": "atlas_diffuse",
+          "file": "assets/vehicle/rotterdamchaos/renault_clio/atlas_diffuse.webp"
+        },
+        {
+          "role": "atlas_lights",
+          "file": "assets/vehicle/rotterdamchaos/renault_clio/atlas_lights.webp"
+        },
+        {
+          "role": "atlas_rm",
+          "file": "assets/vehicle/rotterdamchaos/renault_clio/atlas_rm.webp"
+        }
+      ],
+      "materials": [
+        "paint",
+        "fabric",
+        "chrome",
+        "paint_plain",
+        "glass",
+        "interior",
+        "indicator",
+        "trim",
+        "rim_dark",
+        "tire",
+        "rim",
+        "engine",
+        "cargo",
+        "engine_bay",
+        "dash",
+        "screen",
+        "plate_light",
+        "taillight",
+        "reverse",
+        "exhaust",
+        "badge"
+      ],
+      "animations": [],
+      "vehicle": {
+        "model": "renault_clio",
+        "brand": "Renault",
+        "modelName": "Clio",
+        "generation": "V",
+        "year": 2019,
+        "class": "compact",
+        "dimensions": {
+          "width": 1.8,
+          "height": 1.44,
+          "depth": 4.05
+        },
+        "wheelbase": 2.58,
+        "track": 1.56,
+        "wheelRadius": 0.3,
+        "axles": {
+          "front": 1.364,
+          "rear": -1.216
+        },
+        "doors": {
+          "front": 1.033,
+          "split": -0.326,
+          "rear": -1.458,
+          "count": 5
+        },
+        "seats": 5,
+        "trunkL": 391,
+        "inventoryL": 36,
+        "commercial": false,
+        "engine": {
+          "type": "petrol",
+          "label": "1.0 TCe 90",
+          "cylinders": 3,
+          "idleHz": 36,
+          "hzPerMs": 3,
+          "filter": 275,
+          "torque": 0.8
+        },
+        "maxSpeed": 30,
+        "accel": 11.4,
+        "mass": 1180,
+        "grip": 1,
+        "steerLock": 0.53,
+        "brake": 1.08,
+        "badge": "renault",
+        "plate": "yellow"
+      },
+      "tags": [
+        "vehicle",
+        "voertuig",
+        "nederland",
+        "stadsauto",
+        "benzine",
+        "nederland",
+        "renault"
+      ],
+      "cost": {
+        "triangles": 11418,
+        "drawCalls": 41,
+        "textureBytes": 31822,
+        "fileBytes": 291464
+      }
+    },
+    {
+      "id": "rc.skoda_octavia",
+      "category": "vehicle",
+      "name": "Skoda Octavia IV",
+      "source": {
+        "provider": "rotterdamchaos",
+        "url": "",
+        "author": "Rotterdamchaos (eigen parametrisch model)",
+        "retrieved": "2026-12-13"
+      },
+      "license": {
+        "id": "CC0",
+        "url": "https://creativecommons.org/publicdomain/zero/1.0/"
+      },
+      "files": {
+        "main": "assets/vehicle/rotterdamchaos/skoda_octavia/skoda_octavia.glb"
+      },
+      "dimensions": {
+        "width": 1.83,
+        "height": 1.46,
+        "depth": 4.69
+      },
+      "lods": [
+        {
+          "file": "assets/vehicle/rotterdamchaos/skoda_octavia/skoda_octavia.glb",
+          "distance": 0,
+          "triangles": 11366,
+          "drawCalls": 40
+        },
+        {
+          "file": "assets/vehicle/rotterdamchaos/skoda_octavia/skoda_octavia.lod1.glb",
+          "distance": 38,
+          "triangles": 6680,
+          "drawCalls": 31
+        },
+        {
+          "file": "assets/vehicle/rotterdamchaos/skoda_octavia/skoda_octavia.lod2.glb",
+          "distance": 95,
+          "triangles": 3176,
+          "drawCalls": 12
+        }
+      ],
+      "colliders": [
+        {
+          "type": "box",
+          "size": [
+            1.83,
+            1.46,
+            4.69
+          ],
+          "offset": [
+            0,
+            0.73,
+            0
+          ]
+        }
+      ],
+      "textures": [
+        {
+          "role": "badge",
+          "file": "assets/vehicle/rotterdamchaos/_shared/badges/skoda.webp"
+        },
+        {
+          "role": "tire_tread",
+          "file": "assets/vehicle/rotterdamchaos/_shared/tire_tread.webp"
+        },
+        {
+          "role": "fabric",
+          "file": "assets/vehicle/rotterdamchaos/_shared/fabric.webp"
+        },
+        {
+          "role": "atlas_diffuse",
+          "file": "assets/vehicle/rotterdamchaos/skoda_octavia/atlas_diffuse.webp"
+        },
+        {
+          "role": "atlas_lights",
+          "file": "assets/vehicle/rotterdamchaos/skoda_octavia/atlas_lights.webp"
+        },
+        {
+          "role": "atlas_rm",
+          "file": "assets/vehicle/rotterdamchaos/skoda_octavia/atlas_rm.webp"
+        }
+      ],
+      "materials": [
+        "paint",
+        "fabric",
+        "chrome",
+        "paint_plain",
+        "interior",
+        "indicator",
+        "trim",
+        "rim_dark",
+        "tire",
+        "rim",
+        "engine",
+        "cargo",
+        "engine_bay",
+        "dash",
+        "screen",
+        "plate_light",
+        "taillight",
+        "reverse",
+        "exhaust",
+        "badge"
+      ],
+      "animations": [],
+      "vehicle": {
+        "model": "skoda_octavia",
+        "brand": "Skoda",
+        "modelName": "Octavia",
+        "generation": "IV",
+        "year": 2020,
+        "class": "liftback",
+        "dimensions": {
+          "width": 1.83,
+          "height": 1.46,
+          "depth": 4.69
+        },
+        "wheelbase": 2.69,
+        "track": 1.578,
+        "wheelRadius": 0.32,
+        "axles": {
+          "front": 1.445,
+          "rear": -1.245
+        },
+        "doors": {
+          "front": 1.055,
+          "split": -0.135,
+          "rear": -1.032,
+          "count": 5
+        },
+        "seats": 5,
+        "trunkL": 600,
+        "inventoryL": 58,
+        "commercial": false,
+        "engine": {
+          "type": "diesel",
+          "label": "2.0 TDI 150",
+          "cylinders": 4,
+          "idleHz": 32,
+          "hzPerMs": 2.9,
+          "filter": 210,
+          "torque": 1.18
+        },
+        "maxSpeed": 33,
+        "accel": 11.6,
+        "mass": 1440,
+        "grip": 1.02,
+        "steerLock": 0.51,
+        "brake": 1.14,
+        "badge": "skoda",
+        "plate": "yellow"
+      },
+      "tags": [
+        "vehicle",
+        "voertuig",
+        "nederland",
+        "liftback",
+        "diesel",
+        "nederland",
+        "skoda"
+      ],
+      "cost": {
+        "triangles": 11366,
+        "drawCalls": 40,
+        "textureBytes": 31230,
+        "fileBytes": 289020
+      }
+    },
+    {
+      "id": "rc.tesla_model3",
+      "category": "vehicle",
+      "name": "Tesla Model 3 Refresh",
+      "source": {
+        "provider": "rotterdamchaos",
+        "url": "",
+        "author": "Rotterdamchaos (eigen parametrisch model)",
+        "retrieved": "2026-12-13"
+      },
+      "license": {
+        "id": "CC0",
+        "url": "https://creativecommons.org/publicdomain/zero/1.0/"
+      },
+      "files": {
+        "main": "assets/vehicle/rotterdamchaos/tesla_model3/tesla_model3.glb"
+      },
+      "dimensions": {
+        "width": 1.85,
+        "height": 1.44,
+        "depth": 4.69
+      },
+      "lods": [
+        {
+          "file": "assets/vehicle/rotterdamchaos/tesla_model3/tesla_model3.glb",
+          "distance": 0,
+          "triangles": 11366,
+          "drawCalls": 40
+        },
+        {
+          "file": "assets/vehicle/rotterdamchaos/tesla_model3/tesla_model3.lod1.glb",
+          "distance": 38,
+          "triangles": 6680,
+          "drawCalls": 31
+        },
+        {
+          "file": "assets/vehicle/rotterdamchaos/tesla_model3/tesla_model3.lod2.glb",
+          "distance": 95,
+          "triangles": 3176,
+          "drawCalls": 12
+        }
+      ],
+      "colliders": [
+        {
+          "type": "box",
+          "size": [
+            1.85,
+            1.44,
+            4.69
+          ],
+          "offset": [
+            0,
+            0.72,
+            0
+          ]
+        }
+      ],
+      "textures": [
+        {
+          "role": "badge",
+          "file": "assets/vehicle/rotterdamchaos/_shared/badges/tesla.webp"
+        },
+        {
+          "role": "tire_tread",
+          "file": "assets/vehicle/rotterdamchaos/_shared/tire_tread.webp"
+        },
+        {
+          "role": "fabric",
+          "file": "assets/vehicle/rotterdamchaos/_shared/fabric.webp"
+        },
+        {
+          "role": "atlas_diffuse",
+          "file": "assets/vehicle/rotterdamchaos/tesla_model3/atlas_diffuse.webp"
+        },
+        {
+          "role": "atlas_lights",
+          "file": "assets/vehicle/rotterdamchaos/tesla_model3/atlas_lights.webp"
+        },
+        {
+          "role": "atlas_rm",
+          "file": "assets/vehicle/rotterdamchaos/tesla_model3/atlas_rm.webp"
+        }
+      ],
+      "materials": [
+        "paint",
+        "fabric",
+        "chrome",
+        "paint_plain",
+        "interior",
+        "indicator",
+        "trim",
+        "rim_dark",
+        "tire",
+        "rim",
+        "engine",
+        "cargo",
+        "engine_bay",
+        "dash",
+        "screen",
+        "plate_light",
+        "taillight",
+        "reverse",
+        "exhaust",
+        "badge"
+      ],
+      "animations": [],
+      "vehicle": {
+        "model": "tesla_model3",
+        "brand": "Tesla",
+        "modelName": "Model 3",
+        "generation": "Refresh",
+        "year": 2021,
+        "class": "sedan",
+        "dimensions": {
+          "width": 1.85,
+          "height": 1.44,
+          "depth": 4.69
+        },
+        "wheelbase": 2.88,
+        "track": 1.592,
+        "wheelRadius": 0.33,
+        "axles": {
+          "front": 1.53,
+          "rear": -1.349
+        },
+        "doors": {
+          "front": 1.008,
+          "split": -0.182,
+          "rear": -1.079,
+          "count": 4
+        },
+        "seats": 5,
+        "trunkL": 425,
+        "inventoryL": 50,
+        "commercial": false,
+        "engine": {
+          "type": "ev",
+          "label": "Elektrisch 283",
+          "cylinders": 0,
+          "idleHz": 900,
+          "hzPerMs": 26,
+          "filter": 2800,
+          "torque": 1.35
+        },
+        "maxSpeed": 37,
+        "accel": 16.8,
+        "mass": 1760,
+        "grip": 1.08,
+        "steerLock": 0.5,
+        "brake": 1.24,
+        "badge": "tesla",
+        "plate": "yellow"
+      },
+      "tags": [
+        "vehicle",
+        "voertuig",
+        "nederland",
+        "sedan",
+        "elektrisch",
+        "nederland",
+        "tesla"
+      ],
+      "cost": {
+        "triangles": 11366,
+        "drawCalls": 40,
+        "textureBytes": 30516,
+        "fileBytes": 289688
+      }
+    },
+    {
+      "id": "rc.toyota_yaris",
+      "category": "vehicle",
+      "name": "Toyota Yaris XP210",
+      "source": {
+        "provider": "rotterdamchaos",
+        "url": "",
+        "author": "Rotterdamchaos (eigen parametrisch model)",
+        "retrieved": "2026-12-13"
+      },
+      "license": {
+        "id": "CC0",
+        "url": "https://creativecommons.org/publicdomain/zero/1.0/"
+      },
+      "files": {
+        "main": "assets/vehicle/rotterdamchaos/toyota_yaris/toyota_yaris.glb"
+      },
+      "dimensions": {
+        "width": 1.75,
+        "height": 1.51,
+        "depth": 3.94
+      },
+      "lods": [
+        {
+          "file": "assets/vehicle/rotterdamchaos/toyota_yaris/toyota_yaris.glb",
+          "distance": 0,
+          "triangles": 11418,
+          "drawCalls": 41
+        },
+        {
+          "file": "assets/vehicle/rotterdamchaos/toyota_yaris/toyota_yaris.lod1.glb",
+          "distance": 38,
+          "triangles": 6720,
+          "drawCalls": 31
+        },
+        {
+          "file": "assets/vehicle/rotterdamchaos/toyota_yaris/toyota_yaris.lod2.glb",
+          "distance": 95,
+          "triangles": 3164,
+          "drawCalls": 11
+        }
+      ],
+      "colliders": [
+        {
+          "type": "box",
+          "size": [
+            1.75,
+            1.51,
+            3.94
+          ],
+          "offset": [
+            0,
+            0.755,
+            0
+          ]
+        }
+      ],
+      "textures": [
+        {
+          "role": "badge",
+          "file": "assets/vehicle/rotterdamchaos/_shared/badges/toyota.webp"
+        },
+        {
+          "role": "tire_tread",
+          "file": "assets/vehicle/rotterdamchaos/_shared/tire_tread.webp"
+        },
+        {
+          "role": "fabric",
+          "file": "assets/vehicle/rotterdamchaos/_shared/fabric.webp"
+        },
+        {
+          "role": "atlas_diffuse",
+          "file": "assets/vehicle/rotterdamchaos/toyota_yaris/atlas_diffuse.webp"
+        },
+        {
+          "role": "atlas_lights",
+          "file": "assets/vehicle/rotterdamchaos/toyota_yaris/atlas_lights.webp"
+        },
+        {
+          "role": "atlas_rm",
+          "file": "assets/vehicle/rotterdamchaos/toyota_yaris/atlas_rm.webp"
+        }
+      ],
+      "materials": [
+        "paint",
+        "fabric",
+        "chrome",
+        "paint_plain",
+        "glass",
+        "interior",
+        "indicator",
+        "trim",
+        "rim_dark",
+        "tire",
+        "rim",
+        "engine",
+        "cargo",
+        "engine_bay",
+        "dash",
+        "screen",
+        "plate_light",
+        "taillight",
+        "reverse",
+        "exhaust",
+        "badge"
+      ],
+      "animations": [],
+      "vehicle": {
+        "model": "toyota_yaris",
+        "brand": "Toyota",
+        "modelName": "Yaris",
+        "generation": "XP210",
+        "year": 2020,
+        "class": "compact",
+        "dimensions": {
+          "width": 1.75,
+          "height": 1.51,
+          "depth": 3.94
+        },
+        "wheelbase": 2.51,
+        "track": 1.51,
+        "wheelRadius": 0.3,
+        "axles": {
+          "front": 1.326,
+          "rear": -1.183
+        },
+        "doors": {
+          "front": 1.005,
+          "split": -0.317,
+          "rear": -1.418,
+          "count": 5
+        },
+        "seats": 5,
+        "trunkL": 286,
+        "inventoryL": 32,
+        "commercial": false,
+        "engine": {
+          "type": "hybrid",
+          "label": "1.8 Hybrid 122",
+          "cylinders": 4,
+          "idleHz": 38,
+          "hzPerMs": 3.2,
+          "filter": 300,
+          "torque": 0.95
+        },
+        "maxSpeed": 30,
+        "accel": 11.8,
+        "mass": 1195,
+        "grip": 1.02,
+        "steerLock": 0.54,
+        "brake": 1.1,
+        "badge": "toyota",
+        "plate": "yellow"
+      },
+      "tags": [
+        "vehicle",
+        "voertuig",
+        "nederland",
+        "stadsauto",
+        "hybride",
+        "nederland",
+        "toyota"
+      ],
+      "cost": {
+        "triangles": 11418,
+        "drawCalls": 41,
+        "textureBytes": 31172,
+        "fileBytes": 291924
+      }
+    },
+    {
+      "id": "rc.volvo_v60",
+      "category": "vehicle",
+      "name": "Volvo V60 II",
+      "source": {
+        "provider": "rotterdamchaos",
+        "url": "",
+        "author": "Rotterdamchaos (eigen parametrisch model)",
+        "retrieved": "2026-12-13"
+      },
+      "license": {
+        "id": "CC0",
+        "url": "https://creativecommons.org/publicdomain/zero/1.0/"
+      },
+      "files": {
+        "main": "assets/vehicle/rotterdamchaos/volvo_v60/volvo_v60.glb"
+      },
+      "dimensions": {
+        "width": 1.85,
+        "height": 1.47,
+        "depth": 4.78
+      },
+      "lods": [
+        {
+          "file": "assets/vehicle/rotterdamchaos/volvo_v60/volvo_v60.glb",
+          "distance": 0,
+          "triangles": 11466,
+          "drawCalls": 41
+        },
+        {
+          "file": "assets/vehicle/rotterdamchaos/volvo_v60/volvo_v60.lod1.glb",
+          "distance": 38,
+          "triangles": 6720,
+          "drawCalls": 31
+        },
+        {
+          "file": "assets/vehicle/rotterdamchaos/volvo_v60/volvo_v60.lod2.glb",
+          "distance": 95,
+          "triangles": 3164,
+          "drawCalls": 11
+        }
+      ],
+      "colliders": [
+        {
+          "type": "box",
+          "size": [
+            1.85,
+            1.47,
+            4.78
+          ],
+          "offset": [
+            0,
+            0.735,
+            0
+          ]
+        }
+      ],
+      "textures": [
+        {
+          "role": "badge",
+          "file": "assets/vehicle/rotterdamchaos/_shared/badges/volvo.webp"
+        },
+        {
+          "role": "tire_tread",
+          "file": "assets/vehicle/rotterdamchaos/_shared/tire_tread.webp"
+        },
+        {
+          "role": "fabric",
+          "file": "assets/vehicle/rotterdamchaos/_shared/fabric.webp"
+        },
+        {
+          "role": "atlas_diffuse",
+          "file": "assets/vehicle/rotterdamchaos/volvo_v60/atlas_diffuse.webp"
+        },
+        {
+          "role": "atlas_lights",
+          "file": "assets/vehicle/rotterdamchaos/volvo_v60/atlas_lights.webp"
+        },
+        {
+          "role": "atlas_rm",
+          "file": "assets/vehicle/rotterdamchaos/volvo_v60/atlas_rm.webp"
+        }
+      ],
+      "materials": [
+        "paint",
+        "fabric",
+        "chrome",
+        "paint_plain",
+        "glass",
+        "interior",
+        "indicator",
+        "trim",
+        "rim_dark",
+        "tire",
+        "rim",
+        "engine",
+        "cargo",
+        "engine_bay",
+        "dash",
+        "screen",
+        "plate_light",
+        "taillight",
+        "reverse",
+        "exhaust",
+        "badge"
+      ],
+      "animations": [],
+      "vehicle": {
+        "model": "volvo_v60",
+        "brand": "Volvo",
+        "modelName": "V60",
+        "generation": "II",
+        "year": 2018,
+        "class": "estate",
+        "dimensions": {
+          "width": 1.85,
+          "height": 1.47,
+          "depth": 4.78
+        },
+        "wheelbase": 2.84,
+        "track": 1.592,
+        "wheelRadius": 0.33,
+        "axles": {
+          "front": 1.517,
+          "rear": -1.323
+        },
+        "doors": {
+          "front": 1.075,
+          "split": -0.436,
+          "rear": -1.673,
+          "count": 5
+        },
+        "seats": 5,
+        "trunkL": 529,
+        "inventoryL": 52,
+        "commercial": false,
+        "engine": {
+          "type": "petrol",
+          "label": "1.5 TSI 150",
+          "cylinders": 4,
+          "idleHz": 42,
+          "hzPerMs": 3.6,
+          "filter": 310,
+          "torque": 1
+        },
+        "maxSpeed": 34,
+        "accel": 12.2,
+        "mass": 1660,
+        "grip": 1.04,
+        "steerLock": 0.5,
+        "brake": 1.15,
+        "badge": "volvo",
+        "plate": "yellow"
+      },
+      "tags": [
+        "vehicle",
+        "voertuig",
+        "nederland",
+        "stationwagen",
+        "benzine",
+        "nederland",
+        "volvo"
+      ],
+      "cost": {
+        "triangles": 11466,
+        "drawCalls": 41,
+        "textureBytes": 31014,
+        "fileBytes": 291920
+      }
+    },
+    {
+      "id": "rc.vw_golf",
+      "category": "vehicle",
+      "name": "Volkswagen Golf Mk8",
+      "source": {
+        "provider": "rotterdamchaos",
+        "url": "",
+        "author": "Rotterdamchaos (eigen parametrisch model)",
+        "retrieved": "2026-12-13"
+      },
+      "license": {
+        "id": "CC0",
+        "url": "https://creativecommons.org/publicdomain/zero/1.0/"
+      },
+      "files": {
+        "main": "assets/vehicle/rotterdamchaos/vw_golf/vw_golf.glb"
+      },
+      "dimensions": {
+        "width": 1.79,
+        "height": 1.46,
+        "depth": 4.3
+      },
+      "lods": [
+        {
+          "file": "assets/vehicle/rotterdamchaos/vw_golf/vw_golf.glb",
+          "distance": 0,
+          "triangles": 11418,
+          "drawCalls": 41
+        },
+        {
+          "file": "assets/vehicle/rotterdamchaos/vw_golf/vw_golf.lod1.glb",
+          "distance": 38,
+          "triangles": 6720,
+          "drawCalls": 31
+        },
+        {
+          "file": "assets/vehicle/rotterdamchaos/vw_golf/vw_golf.lod2.glb",
+          "distance": 95,
+          "triangles": 3164,
+          "drawCalls": 11
+        }
+      ],
+      "colliders": [
+        {
+          "type": "box",
+          "size": [
+            1.79,
+            1.46,
+            4.3
+          ],
+          "offset": [
+            0,
+            0.73,
+            0
+          ]
+        }
+      ],
+      "textures": [
+        {
+          "role": "badge",
+          "file": "assets/vehicle/rotterdamchaos/_shared/badges/vw.webp"
+        },
+        {
+          "role": "tire_tread",
+          "file": "assets/vehicle/rotterdamchaos/_shared/tire_tread.webp"
+        },
+        {
+          "role": "fabric",
+          "file": "assets/vehicle/rotterdamchaos/_shared/fabric.webp"
+        },
+        {
+          "role": "atlas_diffuse",
+          "file": "assets/vehicle/rotterdamchaos/vw_golf/atlas_diffuse.webp"
+        },
+        {
+          "role": "atlas_lights",
+          "file": "assets/vehicle/rotterdamchaos/vw_golf/atlas_lights.webp"
+        },
+        {
+          "role": "atlas_rm",
+          "file": "assets/vehicle/rotterdamchaos/vw_golf/atlas_rm.webp"
+        }
+      ],
+      "materials": [
+        "paint",
+        "fabric",
+        "chrome",
+        "paint_plain",
+        "glass",
+        "interior",
+        "indicator",
+        "trim",
+        "rim_dark",
+        "tire",
+        "rim",
+        "engine",
+        "cargo",
+        "engine_bay",
+        "dash",
+        "screen",
+        "plate_light",
+        "taillight",
+        "reverse",
+        "exhaust",
+        "badge"
+      ],
+      "animations": [],
+      "vehicle": {
+        "model": "vw_golf",
+        "brand": "Volkswagen",
+        "modelName": "Golf",
+        "generation": "Mk8",
+        "year": 2020,
+        "class": "hatch",
+        "dimensions": {
+          "width": 1.79,
+          "height": 1.46,
+          "depth": 4.3
+        },
+        "wheelbase": 2.64,
+        "track": 1.538,
+        "wheelRadius": 0.32,
+        "axles": {
+          "front": 1.403,
+          "rear": -1.237
+        },
+        "doors": {
+          "front": 1.01,
+          "split": -0.349,
+          "rear": -1.462,
+          "count": 5
+        },
+        "seats": 5,
+        "trunkL": 381,
+        "inventoryL": 42,
+        "commercial": false,
+        "engine": {
+          "type": "petrol",
+          "label": "1.5 TSI 150",
+          "cylinders": 4,
+          "idleHz": 42,
+          "hzPerMs": 3.6,
+          "filter": 310,
+          "torque": 1
+        },
+        "maxSpeed": 33,
+        "accel": 12.6,
+        "mass": 1320,
+        "grip": 1.02,
+        "steerLock": 0.52,
+        "brake": 1.12,
+        "badge": "vw",
+        "plate": "yellow"
+      },
+      "tags": [
+        "vehicle",
+        "voertuig",
+        "nederland",
+        "hatchback",
+        "benzine",
+        "nederland",
+        "volkswagen"
+      ],
+      "cost": {
+        "triangles": 11418,
+        "drawCalls": 41,
+        "textureBytes": 32096,
+        "fileBytes": 292012
+      }
+    },
+    {
+      "id": "rc.vw_polo",
+      "category": "vehicle",
+      "name": "Volkswagen Polo AW",
+      "source": {
+        "provider": "rotterdamchaos",
+        "url": "",
+        "author": "Rotterdamchaos (eigen parametrisch model)",
+        "retrieved": "2026-12-13"
+      },
+      "license": {
+        "id": "CC0",
+        "url": "https://creativecommons.org/publicdomain/zero/1.0/"
+      },
+      "files": {
+        "main": "assets/vehicle/rotterdamchaos/vw_polo/vw_polo.glb"
+      },
+      "dimensions": {
+        "width": 1.75,
+        "height": 1.45,
+        "depth": 4.05
+      },
+      "lods": [
+        {
+          "file": "assets/vehicle/rotterdamchaos/vw_polo/vw_polo.glb",
+          "distance": 0,
+          "triangles": 11418,
+          "drawCalls": 41
+        },
+        {
+          "file": "assets/vehicle/rotterdamchaos/vw_polo/vw_polo.lod1.glb",
+          "distance": 38,
+          "triangles": 6720,
+          "drawCalls": 31
+        },
+        {
+          "file": "assets/vehicle/rotterdamchaos/vw_polo/vw_polo.lod2.glb",
+          "distance": 95,
+          "triangles": 3164,
+          "drawCalls": 11
+        }
+      ],
+      "colliders": [
+        {
+          "type": "box",
+          "size": [
+            1.75,
+            1.45,
+            4.05
+          ],
+          "offset": [
+            0,
+            0.725,
+            0
+          ]
+        }
+      ],
+      "textures": [
+        {
+          "role": "badge",
+          "file": "assets/vehicle/rotterdamchaos/_shared/badges/vw.webp"
+        },
+        {
+          "role": "tire_tread",
+          "file": "assets/vehicle/rotterdamchaos/_shared/tire_tread.webp"
+        },
+        {
+          "role": "fabric",
+          "file": "assets/vehicle/rotterdamchaos/_shared/fabric.webp"
+        },
+        {
+          "role": "atlas_diffuse",
+          "file": "assets/vehicle/rotterdamchaos/vw_polo/atlas_diffuse.webp"
+        },
+        {
+          "role": "atlas_lights",
+          "file": "assets/vehicle/rotterdamchaos/vw_polo/atlas_lights.webp"
+        },
+        {
+          "role": "atlas_rm",
+          "file": "assets/vehicle/rotterdamchaos/vw_polo/atlas_rm.webp"
+        }
+      ],
+      "materials": [
+        "paint",
+        "fabric",
+        "chrome",
+        "paint_plain",
+        "glass",
+        "interior",
+        "indicator",
+        "trim",
+        "rim_dark",
+        "tire",
+        "rim",
+        "engine",
+        "cargo",
+        "engine_bay",
+        "dash",
+        "screen",
+        "plate_light",
+        "taillight",
+        "reverse",
+        "exhaust",
+        "badge"
+      ],
+      "animations": [],
+      "vehicle": {
+        "model": "vw_polo",
+        "brand": "Volkswagen",
+        "modelName": "Polo",
+        "generation": "AW",
+        "year": 2018,
+        "class": "compact",
+        "dimensions": {
+          "width": 1.75,
+          "height": 1.45,
+          "depth": 4.05
+        },
+        "wheelbase": 2.55,
+        "track": 1.51,
+        "wheelRadius": 0.3,
+        "axles": {
+          "front": 1.35,
+          "rear": -1.2
+        },
+        "doors": {
+          "front": 1.033,
+          "split": -0.326,
+          "rear": -1.458,
+          "count": 5
+        },
+        "seats": 5,
+        "trunkL": 351,
+        "inventoryL": 36,
+        "commercial": false,
+        "engine": {
+          "type": "petrol",
+          "label": "1.0 TSI 95",
+          "cylinders": 3,
+          "idleHz": 36,
+          "hzPerMs": 3.1,
+          "filter": 280,
+          "torque": 0.82
+        },
+        "maxSpeed": 30,
+        "accel": 11.2,
+        "mass": 1130,
+        "grip": 1,
+        "steerLock": 0.53,
+        "brake": 1.08,
+        "badge": "vw",
+        "plate": "yellow"
+      },
+      "tags": [
+        "vehicle",
+        "voertuig",
+        "nederland",
+        "stadsauto",
+        "benzine",
+        "nederland",
+        "volkswagen"
+      ],
+      "cost": {
+        "triangles": 11418,
+        "drawCalls": 41,
+        "textureBytes": 31308,
+        "fileBytes": 291048
+      }
+    },
+    {
+      "id": "rc.vw_transporter",
+      "category": "vehicle",
+      "name": "Volkswagen Transporter T6.1",
+      "source": {
+        "provider": "rotterdamchaos",
+        "url": "",
+        "author": "Rotterdamchaos (eigen parametrisch model)",
+        "retrieved": "2026-12-13"
+      },
+      "license": {
+        "id": "CC0",
+        "url": "https://creativecommons.org/publicdomain/zero/1.0/"
+      },
+      "files": {
+        "main": "assets/vehicle/rotterdamchaos/vw_transporter/vw_transporter.glb"
+      },
+      "dimensions": {
+        "width": 1.9,
+        "height": 1.97,
+        "depth": 4.9
+      },
+      "lods": [
+        {
+          "file": "assets/vehicle/rotterdamchaos/vw_transporter/vw_transporter.glb",
+          "distance": 0,
+          "triangles": 11262,
+          "drawCalls": 41
+        },
+        {
+          "file": "assets/vehicle/rotterdamchaos/vw_transporter/vw_transporter.lod1.glb",
+          "distance": 38,
+          "triangles": 6516,
+          "drawCalls": 31
+        },
+        {
+          "file": "assets/vehicle/rotterdamchaos/vw_transporter/vw_transporter.lod2.glb",
+          "distance": 95,
+          "triangles": 3164,
+          "drawCalls": 11
+        }
+      ],
+      "colliders": [
+        {
+          "type": "box",
+          "size": [
+            1.9,
+            1.97,
+            4.9
+          ],
+          "offset": [
+            0,
+            0.985,
+            0
+          ]
+        }
+      ],
+      "textures": [
+        {
+          "role": "badge",
+          "file": "assets/vehicle/rotterdamchaos/_shared/badges/vw.webp"
+        },
+        {
+          "role": "tire_tread",
+          "file": "assets/vehicle/rotterdamchaos/_shared/tire_tread.webp"
+        },
+        {
+          "role": "fabric",
+          "file": "assets/vehicle/rotterdamchaos/_shared/fabric.webp"
+        },
+        {
+          "role": "atlas_diffuse",
+          "file": "assets/vehicle/rotterdamchaos/vw_transporter/atlas_diffuse.webp"
+        },
+        {
+          "role": "atlas_lights",
+          "file": "assets/vehicle/rotterdamchaos/vw_transporter/atlas_lights.webp"
+        },
+        {
+          "role": "atlas_rm",
+          "file": "assets/vehicle/rotterdamchaos/vw_transporter/atlas_rm.webp"
+        }
+      ],
+      "materials": [
+        "paint",
+        "fabric",
+        "chrome",
+        "paint_plain",
+        "glass",
+        "interior",
+        "indicator",
+        "trim",
+        "rim_dark",
+        "tire",
+        "rim",
+        "engine",
+        "engine_bay",
+        "cargo",
+        "dash",
+        "screen",
+        "plate_light",
+        "taillight",
+        "reverse",
+        "exhaust",
+        "badge"
+      ],
+      "animations": [],
+      "vehicle": {
+        "model": "vw_transporter",
+        "brand": "Volkswagen",
+        "modelName": "Transporter",
+        "generation": "T6.1",
+        "year": 2019,
+        "class": "vanS",
+        "dimensions": {
+          "width": 1.9,
+          "height": 1.97,
+          "depth": 4.9
+        },
+        "wheelbase": 3,
+        "track": 1.636,
+        "wheelRadius": 0.34,
+        "axles": {
+          "front": 1.709,
+          "rear": -1.291
+        },
+        "doors": {
+          "front": 1.691,
+          "split": -0.212,
+          "rear": -1.862,
+          "count": 4
+        },
+        "seats": 3,
+        "trunkL": 0,
+        "inventoryL": 5800,
+        "commercial": true,
+        "engine": {
+          "type": "diesel",
+          "label": "2.0 TDI 150",
+          "cylinders": 4,
+          "idleHz": 32,
+          "hzPerMs": 2.9,
+          "filter": 210,
+          "torque": 1.18
+        },
+        "maxSpeed": 29,
+        "accel": 9.4,
+        "mass": 1980,
+        "grip": 0.94,
+        "steerLock": 0.48,
+        "brake": 1,
+        "badge": "vw",
+        "plate": "yellow"
+      },
+      "tags": [
+        "vehicle",
+        "voertuig",
+        "nederland",
+        "bestelbus",
+        "diesel",
+        "nederland",
+        "volkswagen"
+      ],
+      "cost": {
+        "triangles": 11262,
+        "drawCalls": 41,
+        "textureBytes": 25608,
+        "fileBytes": 283292
+      }
+    },
+    {
+      "id": "rotterdamchaos.emc_bike_rack",
+      "category": "furniture",
+      "name": "Erasmus MC bike rack",
+      "source": {
+        "provider": "rotterdamchaos",
+        "url": "tools/emc/props.mjs",
+        "retrieved": "2026-12-13",
+        "author": "Rotterdamchaos (procedureel gegenereerd)"
+      },
+      "license": {
+        "id": "CC0",
+        "url": "https://creativecommons.org/publicdomain/zero/1.0/"
+      },
+      "files": {
+        "main": "assets/furniture/rotterdamchaos/emc_bike_rack.glb"
+      },
+      "tags": [
+        "erasmusmc",
+        "furniture",
+        "procedural"
+      ],
+      "cost": {
+        "triangles": 780,
+        "drawCalls": 1,
+        "textureBytes": 0,
+        "fileBytes": 8816
+      },
+      "dimensions": {
+        "width": 6.2,
+        "height": 0.9,
+        "depth": 0.9
+      },
+      "materials": [
+        "steel"
+      ],
+      "animations": []
+    },
+    {
+      "id": "rotterdamchaos.emc_bollards",
+      "category": "furniture",
+      "name": "Erasmus MC bollards",
+      "source": {
+        "provider": "rotterdamchaos",
+        "url": "tools/emc/props.mjs",
+        "retrieved": "2026-12-13",
+        "author": "Rotterdamchaos (procedureel gegenereerd)"
+      },
+      "license": {
+        "id": "CC0",
+        "url": "https://creativecommons.org/publicdomain/zero/1.0/"
+      },
+      "files": {
+        "main": "assets/furniture/rotterdamchaos/emc_bollards.glb"
+      },
+      "tags": [
+        "erasmusmc",
+        "furniture",
+        "procedural"
+      ],
+      "cost": {
+        "triangles": 324,
+        "drawCalls": 2,
+        "textureBytes": 0,
+        "fileBytes": 5900
+      },
+      "dimensions": {
+        "width": 8.14,
+        "height": 0.95,
+        "depth": 0.14
+      },
+      "materials": [
+        "steel",
+        "white"
+      ],
+      "animations": []
+    },
+    {
+      "id": "rotterdamchaos.emc_entrance_canopy",
+      "category": "furniture",
+      "name": "Erasmus MC entrance canopy",
+      "source": {
+        "provider": "rotterdamchaos",
+        "url": "tools/emc/props.mjs",
+        "retrieved": "2026-12-13",
+        "author": "Rotterdamchaos (procedureel gegenereerd)"
+      },
+      "license": {
+        "id": "CC0",
+        "url": "https://creativecommons.org/publicdomain/zero/1.0/"
+      },
+      "files": {
+        "main": "assets/furniture/rotterdamchaos/emc_entrance_canopy.glb"
+      },
+      "tags": [
+        "erasmusmc",
+        "furniture",
+        "procedural"
+      ],
+      "cost": {
+        "triangles": 192,
+        "drawCalls": 2,
+        "textureBytes": 0,
+        "fileBytes": 4672
+      },
+      "dimensions": {
+        "width": 10,
+        "height": 4.325,
+        "depth": 5.025
+      },
+      "materials": [
+        "canopy",
+        "steel"
+      ],
+      "animations": []
+    },
+    {
+      "id": "rotterdamchaos.emc_wayfinding_pylon",
+      "category": "furniture",
+      "name": "Erasmus MC wayfinding pylon",
+      "source": {
+        "provider": "rotterdamchaos",
+        "url": "tools/emc/props.mjs",
+        "retrieved": "2026-12-13",
+        "author": "Rotterdamchaos (procedureel gegenereerd)"
+      },
+      "license": {
+        "id": "CC0",
+        "url": "https://creativecommons.org/publicdomain/zero/1.0/"
+      },
+      "files": {
+        "main": "assets/furniture/rotterdamchaos/emc_wayfinding_pylon.glb"
+      },
+      "tags": [
+        "erasmusmc",
+        "furniture",
+        "procedural"
+      ],
+      "cost": {
+        "triangles": 58,
+        "drawCalls": 3,
+        "textureBytes": 0,
+        "fileBytes": 18528
+      },
+      "dimensions": {
+        "width": 2.04,
+        "height": 3.37,
+        "depth": 0.136
+      },
+      "materials": [
+        "bord",
+        "steel",
+        "dark"
+      ],
+      "animations": []
     }
-   ]
-  },
-  {
-   "id": "polyhaven.kloppenheim_06_puresky",
-   "category": "hdri",
-   "name": "Kloppenheim 06 (Pure Sky)",
-   "source": {
-    "provider": "polyhaven",
-    "url": "https://polyhaven.com/a/kloppenheim_06_puresky",
-    "retrieved": "2026-12-13",
-    "author": "Greg Zaal, Jarod Guest"
-   },
-   "license": {
-    "id": "CC0",
-    "url": "https://polyhaven.com/license"
-   },
-   "files": {
-    "main": "assets/hdri/polyhaven/kloppenheim_06_puresky/kloppenheim_06_puresky_1k.hdr"
-   },
-   "tags": [
-    "hdri",
-    "pure skies"
-   ],
-   "cost": {
-    "triangles": 0,
-    "drawCalls": 1,
-    "textureBytes": 0,
-    "fileBytes": 1173154
-   }
-  },
-  {
-   "id": "polyhaven.street_lamp_01",
-   "category": "furniture",
-   "name": "Street Lamp 01",
-   "source": {
-    "provider": "polyhaven",
-    "url": "https://polyhaven.com/a/street_lamp_01",
-    "retrieved": "2026-12-13",
-    "author": "Josh Dean"
-   },
-   "license": {
-    "id": "CC0",
-    "url": "https://polyhaven.com/license"
-   },
-   "files": {
-    "main": "assets/furniture/polyhaven/street_lamp_01/street_lamp_01.glb"
-   },
-   "tags": [
-    "model",
-    "street",
-    "road",
-    "light",
-    "lamppost",
-    "outdoor",
-    "pole",
-    "sidewalk",
-    "night"
-   ],
-   "cost": {
-    "triangles": 30610,
-    "drawCalls": 3,
-    "textureBytes": 152614,
-    "fileBytes": 469428
-   },
-   "dimensions": {
-    "width": 0.704,
-    "height": 3.871,
-    "depth": 0.387
-   },
-   "materials": [
-    "street_lamp_01",
-    "street_lamp_01_glass"
-   ],
-   "animations": []
-  },
-  {
-   "id": "rotterdamchaos.emc_bike_rack",
-   "category": "furniture",
-   "name": "Erasmus MC bike rack",
-   "source": {
-    "provider": "rotterdamchaos",
-    "url": "tools/emc/props.mjs",
-    "retrieved": "2026-12-13",
-    "author": "Rotterdamchaos (procedureel gegenereerd)"
-   },
-   "license": {
-    "id": "CC0",
-    "url": "https://creativecommons.org/publicdomain/zero/1.0/"
-   },
-   "files": {
-    "main": "assets/furniture/rotterdamchaos/emc_bike_rack.glb"
-   },
-   "tags": [
-    "erasmusmc",
-    "furniture",
-    "procedural"
-   ],
-   "cost": {
-    "triangles": 780,
-    "drawCalls": 1,
-    "textureBytes": 0,
-    "fileBytes": 8816
-   },
-   "dimensions": {
-    "width": 6.2,
-    "height": 0.9,
-    "depth": 0.9
-   },
-   "materials": [
-    "steel"
-   ],
-   "animations": []
-  },
-  {
-   "id": "rotterdamchaos.emc_entrance_canopy",
-   "category": "furniture",
-   "name": "Erasmus MC entrance canopy",
-   "source": {
-    "provider": "rotterdamchaos",
-    "url": "tools/emc/props.mjs",
-    "retrieved": "2026-12-13",
-    "author": "Rotterdamchaos (procedureel gegenereerd)"
-   },
-   "license": {
-    "id": "CC0",
-    "url": "https://creativecommons.org/publicdomain/zero/1.0/"
-   },
-   "files": {
-    "main": "assets/furniture/rotterdamchaos/emc_entrance_canopy.glb"
-   },
-   "tags": [
-    "erasmusmc",
-    "furniture",
-    "procedural"
-   ],
-   "cost": {
-    "triangles": 192,
-    "drawCalls": 2,
-    "textureBytes": 0,
-    "fileBytes": 4672
-   },
-   "dimensions": {
-    "width": 10,
-    "height": 4.325,
-    "depth": 5.025
-   },
-   "materials": [
-    "canopy",
-    "steel"
-   ],
-   "animations": []
-  },
-  {
-   "id": "rotterdamchaos.emc_wayfinding_pylon",
-   "category": "furniture",
-   "name": "Erasmus MC wayfinding pylon",
-   "source": {
-    "provider": "rotterdamchaos",
-    "url": "tools/emc/props.mjs",
-    "retrieved": "2026-12-13",
-    "author": "Rotterdamchaos (procedureel gegenereerd)"
-   },
-   "license": {
-    "id": "CC0",
-    "url": "https://creativecommons.org/publicdomain/zero/1.0/"
-   },
-   "files": {
-    "main": "assets/furniture/rotterdamchaos/emc_wayfinding_pylon.glb"
-   },
-   "tags": [
-    "erasmusmc",
-    "furniture",
-    "procedural"
-   ],
-   "cost": {
-    "triangles": 58,
-    "drawCalls": 3,
-    "textureBytes": 0,
-    "fileBytes": 18528
-   },
-   "dimensions": {
-    "width": 2.04,
-    "height": 3.37,
-    "depth": 0.136
-   },
-   "materials": [
-    "bord",
-    "steel",
-    "dark"
-   ],
-   "animations": []
-  },
-  {
-   "id": "rotterdamchaos.emc_bollards",
-   "category": "furniture",
-   "name": "Erasmus MC bollards",
-   "source": {
-    "provider": "rotterdamchaos",
-    "url": "tools/emc/props.mjs",
-    "retrieved": "2026-12-13",
-    "author": "Rotterdamchaos (procedureel gegenereerd)"
-   },
-   "license": {
-    "id": "CC0",
-    "url": "https://creativecommons.org/publicdomain/zero/1.0/"
-   },
-   "files": {
-    "main": "assets/furniture/rotterdamchaos/emc_bollards.glb"
-   },
-   "tags": [
-    "erasmusmc",
-    "furniture",
-    "procedural"
-   ],
-   "cost": {
-    "triangles": 324,
-    "drawCalls": 2,
-    "textureBytes": 0,
-    "fileBytes": 5900
-   },
-   "dimensions": {
-    "width": 8.14,
-    "height": 0.95,
-    "depth": 0.14
-   },
-   "materials": [
-    "steel",
-    "white"
-   ],
-   "animations": []
-  }
- ]
+  ]
 }

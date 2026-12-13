@@ -19,6 +19,8 @@ export const CSS=`
 #rc-editor .log{white-space:pre-wrap;word-break:break-word}#rc-editor .err{color:#ff8b8b}#rc-editor .warn{color:#ffd277}
 #rc-editor canvas{background:#111;border:1px solid #333}
 #rc-editor .spacer{flex:1}
+#rc-editor .vstudio-title{padding:4px 0 6px;color:#9fc2ff;font-weight:700}
+#rc-editor input[type=range]{padding:0}
 `;
 export function el(tag,attrs={},...kids){
   const e=document.createElement(tag);

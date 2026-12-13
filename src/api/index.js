@@ -46,6 +46,25 @@ export function createApi(ctx){
       loadStats:()=>assetLoader.stats(),
       validate:()=>assets.validate()
     },
+    vehicles:{
+      list:()=>ctx.vehicles?.list?.()||[],
+      pipeline:()=>ctx.vehicles?.pipeline?.()||{models:0},
+      instances:()=>ctx.vehicles?.instances?.()||[],
+      state:id=>ctx.vehicles?.state?.(id)||null,
+      spawn:(modelId,opts)=>ctx.vehicles?.spawn?.(modelId,opts),
+      studio:(modelId,opts)=>ctx.vehicles?.studio?.(modelId,opts),
+      remove:id=>ctx.vehicles?.remove?.(id),
+      setPart:(id,part,open)=>ctx.vehicles?.setPart?.(id,part,open),
+      setColor:(id,hex)=>ctx.vehicles?.setColor?.(id,hex),
+      setLights:(id,on)=>ctx.vehicles?.setLights?.(id,on),
+      setIndicator:(id,side)=>ctx.vehicles?.setIndicator?.(id,side),
+      setDamage:(id,zone,v)=>ctx.vehicles?.setDamage?.(id,zone,v),
+      setHandling:(id,patch)=>ctx.vehicles?.setHandling?.(id,patch),
+      setLOD:(id,level)=>ctx.vehicles?.setLOD?.(id,level),
+      repair:id=>ctx.vehicles?.repair?.(id),
+      inventory:(id,op,arg)=>ctx.vehicles?.inventory?.(id,op,arg),
+      modelInfo:id=>ctx.vehicles?.modelInfo?.(id)||null,
+    },
     materials:{
       create:cfg=>materials.create(cfg).id,
       apply:(objectId,materialId)=>{
