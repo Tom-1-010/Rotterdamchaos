@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import {TransformControls} from 'three/examples/jsm/controls/TransformControls.js';
 import {FlyCam} from './flycam.js';
 import {el,mountShell} from './ui.js';
+import {renderStreetRef} from './streetref-panel.js';
 
 /* Geïntegreerde World Editor (dev-modus). F2 of ?editor=1 of rc.editor.enable().
    Alles wat de UI doet loopt via rc.world.* / registry — Claude kan dus alles ook zonder UI (zie CLAUDE.md). */
@@ -119,10 +120,11 @@ export function createEditor(ctx){
     S.fps.forEach((v,i)=>{const y=60-Math.min(60,v);i?g.lineTo(i*3,y):g.moveTo(0,y);});g.stroke();
   }
   function renderBottom(){
-    const B=S.shell.bottom,tabs=[['assets','Assetbibliotheek'],['console','Console'],['profiler','Profiler'],['errors',`Fouten (${S.errors.length})`],['io','Import / Export']];
+    const B=S.shell.bottom,tabs=[['assets','Assetbibliotheek'],['console','Console'],['profiler','Profiler'],['errors',`Fouten (${S.errors.length})`],['io','Import / Export'],['streetref','Street Reference']];
     const body=el('div',{class:'body'});
     B.replaceChildren(el('div',{class:'tabs'},...tabs.map(([k,l])=>el('button',{class:S.tab===k?'on':'',onclick:()=>{S.tab=k;renderBottom();}},l))),body);
     if(S.tab==='assets')renderAssets(body);
+    else if(S.tab==='streetref')renderStreetRef(body,{ctx,S,log,fail,rerender:renderBottom});
     else if(S.tab==='console'){
       body.append(...S.logs.slice(-80).map(l=>el('div',{class:'log'},new Date(l.t).toLocaleTimeString()+' '+l.m)),
         el('div',{class:'row'},el('input',{id:'rc-cmd',style:'width:100%',placeholder:'JS, bv. rc.world.listObjects().length  (Enter)',onkeydown:async e=>{if(e.key!=='Enter')return;const c=e.target.value;e.target.value='';log('> '+c);try{const r=await (0,eval)(c);log('←',r===undefined?'ok':r);}catch(x){fail(x.message);log('FOUT',x.message);}renderBottom();document.getElementById('rc-cmd')?.focus();}})));

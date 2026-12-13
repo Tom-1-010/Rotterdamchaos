@@ -14,7 +14,8 @@
       "projection": {"originRD":{"x":92960,"y":436066}},
       "seed": 20261213,
       "districts": {
-        "erasmusbrug": {"name":"Erasmusbrug / Kop van Zuid / Wilhelminapier","bounds":{"x1":-500,"z1":-500,"x2":500,"z2":500},"file":"config/worlds/rotterdam-dev/erasmusbrug.json","spawn":[20,-20,0]}
+        "erasmusbrug": {"name":"Erasmusbrug / Kop van Zuid / Wilhelminapier","bounds":{"x1":-500,"z1":-500,"x2":500,"z2":500},"file":"config/worlds/rotterdam-dev/erasmusbrug.json","spawn":[20,-20,0]},
+        "kopvanzuid": {"name":"Kop van Zuid / Wilhelminakade (teststraat Street Reference)","bounds":{"x1":0,"z1":250,"x2":500,"z2":500},"file":"config/worlds/rotterdam-dev/kopvanzuid.json","spawn":[250,0,300]}
       }
     }
   }

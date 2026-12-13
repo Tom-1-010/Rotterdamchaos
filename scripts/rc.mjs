@@ -18,6 +18,7 @@ const HELP=`rc — Rotterdamchaos CLI
   world list [--district id] | validate | export     (leest config/worlds/**/*.json)
   geo fetch <overpass|3dbag|pdok> --bbox south,west,north,east --out <bestand>    (echte data, zie scripts/lib/geo.mjs)
   geo build <districtId>                              (ruwe data -> config/worlds/<wereld>/<district>.json)
+  streetref <sources|points|collect|download|analyze|aerial|propose|proposals|accept|reject|apply|revert|images|coverage|report|qa>   (straatfoto's → wereldverbetering; zie docs/streetref.md)
   eval "<js>"                                         (voert JS uit tegen window.rc in headless game, zie CLAUDE.md)
   qa run [--scene naam] [--update-baseline] | qa compare | qa list`;
 try{
@@ -44,6 +45,7 @@ try{
     else out(HELP);
   }
   else if(group==='geo'){const g=await import('./lib/geo.mjs');out(await g.run(cmd,pos,flags));}
+  else if(group==='streetref'){const g=await import('./lib/streetref/cli.mjs');out(await g.run(cmd,pos,flags));}
   else if(group==='eval'||group==='qa'){const m=await import('./lib/browser-cli.mjs');out(await m.run(group,cmd,pos,flags));}
   else out(HELP);
 }catch(e){console.error('FOUT:',e.message);process.exit(1);}
