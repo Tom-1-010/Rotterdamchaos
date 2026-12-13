@@ -36,14 +36,18 @@ export async function analyzeLocal(im,buildings){
   if(equirect){
     // 360°-panorama zonder kijkrichting: schat yaw via skyline-correlatie met de gebouwgeometrie
     const est=estimateYaw(observeSkyline(raw),predictSkyline(cam,buildings));res.pano={...est,accepted:accept(est)};
+    if(heading!=null&&(hs==='sensor'||hs==='exif')){ // sensor-kijkrichting: middenkolom = heading; skyline dient als controle
+      const sShift=(((180-heading)%360)+360)%360,d=Math.abs(((est.shift-sShift+540)%360)-180);
+      Object.assign(est,{shift:sShift,sensor:true,skylineAgrees:d<=12&&est.r>=0.4,skylineShift:res.pano.shift});res.pano={...est,accepted:true};
+    }
     if(!res.pano.accepted){res.notes.push(`panorama niet georiënteerd (r=${est.r}, marge=${est.margin}) → geen gebouwkoppeling`);return res;}
-    res.headingSource='skyline-match';
+    res.headingSource=res.pano.sensor?'sensor':'skyline-match';
     for(const sp of azimuthSpans(cam,buildings,{maxDist:140}).slice(0,10)){
       const top=Math.min(38,Math.atan2(Math.max(0,sp.building.h-2.5),sp.distance)*180/Math.PI-3);if(top<8)continue;
       const rs=columnRanges(sp.from,sp.from+sp.width,est.shift).sort((a,b)=>(b[1]-b[0])-(a[1]-a[0]))[0];
       const rect={x0:rs[0],x1:rs[1],y0:0.5-top/180,y1:0.5+2/180};if((rect.x1-rect.x0)*raw.width<40)continue;
       const a=analyzeImage(raw,rect,{band:[0,1]});if(!a.facade)continue;
-      const w=Math.min(1,sp.width/25);let conf=a.facade.confidence*Math.min(1,0.4+w*0.6)/(1+Math.max(0,sp.distance-40)/120)*Math.min(1,est.r+0.15);
+      const w=Math.min(1,sp.width/25);let conf=a.facade.confidence*Math.min(1,0.4+w*0.6)/(1+Math.max(0,sp.distance-40)/120)*(res.pano.sensor?(res.pano.skylineAgrees?1:0.75):Math.min(1,est.r+0.15));
       res.targets.push({featureId:sp.building.featureId,objectId:sp.building.objectId,distance:sp.distance,share:+(sp.width/360).toFixed(3),azimuth:[sp.from,sp.from+sp.width],facade:{hex:a.facade.hex,confidence:+Math.min(MAX_CV_CONF,conf).toFixed(3)},openings:a.openings,palette:a.palette.slice(0,3)});
     }
     return res;
