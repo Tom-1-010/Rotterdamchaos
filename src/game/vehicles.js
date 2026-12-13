@@ -13,6 +13,8 @@
 // lak-materialen zijn per voertuig (kleur + lampintensiteit).
 import * as THREE from 'three';
 import {mergeGeometries} from 'three/examples/jsm/utils/BufferGeometryUtils.js';
+import {snapPanels} from './vehicle-panels.js';
+import {panelGeometry} from './planes.js';
 
 const rnd = (a, b) => a + Math.random() * (b - a);
 const pick = a => a[Math.floor(Math.random() * a.length)];
@@ -33,11 +35,11 @@ export const SPECS = {
   // stationwagon (bv. VW Passat Variant)
   estate: {L: 4.77, W: 1.83, H: 1.50, wb: 2.79, r: .33, sill: .31, belt: .97, hoodF: .66, hoodR: .91, cowl: .72, roofF: .58, roofR: .07, tailTop: 1.04, tail: .025, bootLen: 0, glassF: .74, glassR: .05, kind: 'estate', max: 32, acc: 12},
   // SUV/crossover (bv. VW Tiguan/Kia Sportage)
-  suv: {L: 4.51, W: 1.86, H: 1.66, wb: 2.68, r: .36, sill: .40, belt: 1.10, hoodF: .82, hoodR: 1.06, cowl: .70, roofF: .56, roofR: .10, tailTop: 1.16, tail: .03, bootLen: 0, glassF: .72, glassR: .06, kind: 'estate', max: 31, acc: 12},
+  suv: {L: 4.51, W: 1.86, H: 1.66, wb: 2.68, r: .36, sill: .40, belt: 1.10, hoodF: .82, hoodR: 1.06, cowl: .70, roofF: .56, roofR: .10, tailTop: 1.16, tail: .03, bootLen: 0, glassF: .72, glassR: .06, trunkHinge: 1.1, kind: 'estate', max: 31, acc: 12},
   // elektrische liftback (taxi; bv. Tesla Model 3/Toyota Prius-silhouet)
-  taxi: {L: 4.70, W: 1.85, H: 1.44, wb: 2.88, r: .33, sill: .29, belt: .95, hoodF: .64, hoodR: .86, cowl: .70, roofF: .55, roofR: .25, tailTop: .99, tail: .035, bootLen: .12, glassF: .73, glassR: .16, kind: 'sedan', max: 32, acc: 14},
+  taxi: {L: 4.70, W: 1.85, H: 1.44, wb: 2.88, r: .33, sill: .29, belt: .95, hoodF: .64, hoodR: .86, cowl: .70, roofF: .55, roofR: .25, tailTop: .99, tail: .035, bootLen: .12, glassF: .73, glassR: .16, trunkHinge: 1.0, kind: 'sedan', max: 32, acc: 14},
   // sportcoupé (missiewagen)
-  sports: {L: 4.52, W: 1.90, H: 1.30, wb: 2.45, r: .34, sill: .26, belt: .82, hoodF: .58, hoodR: .76, cowl: .66, roofF: .50, roofR: .22, tailTop: .90, tail: .04, bootLen: .14, glassF: .68, glassR: .20, kind: 'sedan', max: 44, acc: 19},
+  sports: {L: 4.52, W: 1.90, H: 1.30, wb: 2.45, r: .34, sill: .26, belt: .82, hoodF: .58, hoodR: .76, cowl: .66, roofF: .50, roofR: .22, tailTop: .90, tail: .04, bootLen: .14, glassF: .68, glassR: .20, trunkHinge: .92, kind: 'sedan', max: 44, acc: 19},
   // bestelbus (bv. VW Transporter/Mercedes Vito)
   van: {L: 5.00, W: 1.93, H: 1.97, wb: 3.00, r: .34, sill: .38, belt: 1.12, hoodF: .80, hoodR: 1.06, cowl: .83, roofF: .74, roofR: .02, tailTop: 1.90, tail: .02, bootLen: 0, glassF: .85, glassR: .02, kind: 'van', max: 27, acc: 10},
   // bakwagen (cabover, bv. DAF LF met laadbak)
@@ -265,14 +267,15 @@ function makeAtlas(s) {
   d.save();
   d.beginPath();
   const steps = 60;
-  for (let i = 0; i <= steps; i++) { const z = lerp(glassR, glassF, i / steps), f = (z + L / 2) / L; const y = Math.max(beltY, topLine(s, f) - .055); i ? d.lineTo(sx(z), sy(y)) : d.moveTo(sx(z), sy(y)); }
+  const glassTopAt = z => { const f = (z + L / 2) / L; return Math.max(beltY, topLine(s, f) - .055); };
+  for (let i = 0; i <= steps; i++) { const z = lerp(glassR, glassF, i / steps); i ? d.lineTo(sx(z), sy(glassTopAt(z))) : d.moveTo(sx(z), sy(glassTopAt(z))); }
   d.lineTo(sx(glassF), sy(beltY)); d.lineTo(sx(glassR), sy(beltY)); d.closePath();
   d.fillStyle = 'rgba(16,22,28,1)'; d.fill();
   // zwarte rubberrand/chroomlijst rond het glas
   d.lineWidth = 5; d.strokeStyle = s.kind === 'sports' ? 'rgba(20,20,22,1)' : 'rgba(150,154,158,1)'; d.stroke();
   d.restore();
   m.save(); m.beginPath();
-  for (let i = 0; i <= steps; i++) { const z = lerp(glassR, glassF, i / steps), f = (z + L / 2) / L; const y = Math.max(beltY, topLine(s, f) - .055); i ? m.lineTo(sx(z), sy(y)) : m.moveTo(sx(z), sy(y)); }
+  for (let i = 0; i <= steps; i++) { const z = lerp(glassR, glassF, i / steps); i ? m.lineTo(sx(z), sy(glassTopAt(z))) : m.moveTo(sx(z), sy(glassTopAt(z))); }
   m.lineTo(sx(glassF), sy(beltY)); m.lineTo(sx(glassR), sy(beltY)); m.closePath();
   m.fillStyle = 'rgb(0,12,0)'; m.fill(); m.restore();
   // stijlen: B-stijl (zwart, glanzend), C/D-stijl in lakkleur bij hatch/estate
@@ -292,9 +295,12 @@ function makeAtlas(s) {
   }
   // deurnaden (donkere lijn, 2 px), dorpel, handgrepen, tankklep, zijknipper
   d.strokeStyle = 'rgba(10,10,10,.85)'; d.lineWidth = 2.2;
-  const doors = s.kind === 'van' ? [zAt(.80), zAt(.66), zAt(.18)] : s.kind === 'sports' ? [zAt(s.glassF - .01), zAt(lerp(s.glassR, s.glassF, .35))] :
-    (s.L < 3.8 ? [zAt(s.glassF - .015), doorSplit + .02, zAt(s.glassR + .1)] : [zAt(s.glassF - .015), doorSplit + .02, zAt(s.glassR + .06)]);
+  const doors = doorEdges(s);
   for (const z of doors) { d.beginPath(); d.moveTo(sx(z), sy(s.sill + .02)); d.quadraticCurveTo(sx(z + .04), sy((s.sill + beltY) / 2), sx(z), sy(beltY)); d.stroke(); }
+  if (s.kind === 'van') { // schuifdeur: verticale naad achter de passagiersdeur
+    const zsm = zAt(.36);
+    d.beginPath(); d.moveTo(sx(zsm), sy(s.sill + .02)); d.lineTo(sx(zsm), sy(beltY)); d.stroke();
+  }
   // onderste deurrand
   d.beginPath(); d.moveTo(sx(doors[0]), sy(s.sill + .06)); d.lineTo(sx(doors[doors.length - 1]), sy(s.sill + .06)); d.stroke();
   // dorpel/side skirt kunststof
@@ -449,10 +455,88 @@ function paintMaterial(atlas, color, opts = {}) {
 }
 // proxy zodat de bestaande game-code 'headMat.emissiveIntensity = x' kan blijven gebruiken
 function lampProxy(u, key) { return {get emissiveIntensity() { return u[key].value; }, set emissiveIntensity(v) { u[key].value = v; }}; }
+function glassPaneMat() {
+  if (!shared.glassPanel) shared.glassPanel = new THREE.MeshPhysicalMaterial({color: 0x0b1117, roughness: .05, metalness: 0, clearcoat: 1, clearcoatRoughness: .02, envMapIntensity: 1.35, transparent: true, opacity: .55});
+  return shared.glassPanel;
+}
+function interiorMat(color = 0x1c1e21) {
+  const k = 'int' + color;
+  return shared[k] || (shared[k] = new THREE.MeshStandardMaterial({color, roughness: .92, metalness: 0, envMapIntensity: .25}));
+}
+
+/* ------------------------------------------------------------------ */
+/* Panelen met draaipunt (deuren, kap, klep, ruiten, vakken)           */
+/* ------------------------------------------------------------------ */
+// Panelen: de omtrek staat in (t, y), t langs de auto vanaf het midden (-L/2..L/2) en y de hoogte
+// boven de as. De dikte zit in de andere richting (x voor deuren/ruiten, z voor kap en klep). De vlakke
+// UV's verwijzen rechtstreeks naar het zij- of bovenaanzicht in de gedeelde lak-atlas, zodat lak, naden
+// en het donkere dorpelband precies doorlopen op de draaiende panelen (dezelfde atlas = zelfde materiaal).
+const PANEL_SHELL = .026;
+function sideUv(s, z, y) {
+  const H = s.H * 1.02, L = s.L;
+  return [Math.min(.999, Math.max(.001, (z + L / 2) / L)), Math.min(.495, Math.max(.001, y / H * .5))];
+}
+// vlakke UV's: per hoekpunt het aanzicht dat bij de richting van de normaal hoort (three.js-flipY meegerekend)
+function paneUv(geo, s, mode) {
+  const pos = geo.attributes.position, nrm = geo.attributes.normal, uv = new Float32Array(pos.count * 2);
+  const H = s.H * 1.02, L = s.L, W = s.W;
+  for (let i = 0; i < pos.count; i++) {
+    const x = pos.getX(i), y = pos.getY(i), z = pos.getZ(i);
+    const ny = nrm.getY(i);
+    if (mode === 'side') {
+      // zijaanzicht (u 0-1 over de lengte, v 0-.5 over de hoogte), horizontale randen iets donkerder
+      const u = Math.min(.999, Math.max(.001, (z + L / 2) / L));
+      const v = Math.min(.495, Math.max(.001, ny > .8 ? .004 : ny < -.8 ? .09 : y / H * .5));
+      uv[i * 2] = u; uv[i * 2 + 1] = v;
+    } else if (mode === 'top') {
+      // bovenaanzicht (u 0-.5 over de breedte, v .5-1 over de lengte)
+      const u = Math.min(.499, Math.max(.001, (x / W + .5) * .5));
+      const v = Math.min(.999, Math.max(.501, .5 + (z / L + .5) * .5));
+      uv[i * 2] = u; uv[i * 2 + 1] = v;
+    } else {
+      // achteraanzicht (u .5-1 over de breedte, v .75-1 over de hoogte)
+      const u = Math.min(.999, Math.max(.501, .5 + (x / W + .5) * .5));
+      const v = Math.min(.999, Math.max(.751, .75 + Math.min(1, y / H) * .25));
+      uv[i * 2] = u; uv[i * 2 + 1] = v;
+    }
+  }
+  geo.setAttribute('uv', new THREE.BufferAttribute(uv, 2));
+  return geo;
+}
+// ruitpaneel langs de flank (tussen gordellijn en dakrand), met dezelfde UV's als het glas in de atlas
+function windowGeo(s, z0, z1) {
+  const segs = 6, P = [], U = [], I = [];
+  for (let i = 0; i <= segs; i++) {
+    const tt = lerp(z0, z1, i / segs), f = (tt + s.L / 2) / s.L;
+    P.push(0, s.belt + .02, tt, 0, topLine(s, f) - .045, tt);
+    const u = (tt + s.L / 2) / s.L;
+    U.push(u, (s.belt + .02) / (s.H * 1.02) * .5, u, (topLine(s, f) - .045) / (s.H * 1.02) * .5);
+  }
+  for (let i = 0; i < segs; i++) { const a = i * 2; I.push(a, a + 1, a + 2, a + 1, a + 3, a + 2); }
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3));
+  g.setAttribute('uv', new THREE.Float32BufferAttribute(U, 2));
+  g.setIndex(I); g.computeVertexNormals();
+  return g;
+}
+// deuren: de vaste breuklijnen van de deurnaden (t = z), zodat naad en draaiend blad exact samenvallen
+export function doorEdges(s) {
+  const zAt = f => f * s.L - s.L / 2;
+  const split = zAt(lerp(s.glassR, s.glassF, .52));
+  if (s.kind === 'van') return [zAt(.80), zAt(.51), zAt(.18)];
+  if (s.kind === 'sports') return [zAt(s.glassF - .04), split];
+  if (s.L < 3.8) return [zAt(s.glassF - .04), split, zAt(s.glassR + .1)];
+  return [zAt(s.glassF - .04), split, zAt(s.glassR + .06)];
+}
+// draaiende bladen: sleutel + t-bereik (achter → voor)
+function doorRanges(s) {
+  const e = doorEdges(s);
+  if (s.kind === 'sports') return [{key: 'doorFL', t0: e[0], t1: e[0] + s.L * .16}];
+  return [{key: 'doorRL', t0: e[2] + .02, t1: e[1] - .02}, {key: 'doorFL', t0: e[1] + .02, t1: e[0] - .02}];
+}
 
 /* ------------------------------------------------------------------ */
 /* Wielen                                                              */
-/* ------------------------------------------------------------------ */
 const shared = {};
 function wheelParts(r, width, style) {
   const key = `${r}_${width}_${style}`;
@@ -566,7 +650,7 @@ function archLiners(s) {
   const R = s.r + .06, parts = [];
   for (const az of [s.axF, s.axR]) {
     // half-cilinder (as langs X) over de bovenkant van het wiel
-    const g = new THREE.CylinderGeometry(R, R, s.W * .8, 20, 1, true, -.25, Math.PI + .5);
+    const g = new THREE.CylinderGeometry(R, R, s.W * .8, 20, 1, true, 0, Math.PI);
     g.rotateZ(Math.PI / 2);
     g.translate(0, s.r, az);
     parts.push(g.toNonIndexed());
@@ -589,6 +673,19 @@ function carAssets(type) {
   const atlas = makeAtlas(s);
   return (shared[k] = {s, body, atlas, liners: archLiners(s)});
 }
+// ---- beweegbare panelen (deuren, kap, klep, ruiten, interieurvakken) ----
+// Elk paneel: een scharniergroep (positie = draaipunt) met daarin het vlak. Alleen vehicle-panels.js
+// wijzigt rotatie/hoogte; physics en besturing raken deze groepen nooit aan.
+function partPivot(g, key, pos, axis, maxAngle) {
+  const pivot = new THREE.Group();
+  pivot.name = 'part:' + key;
+  pivot.position.set(...pos);
+  pivot.userData.part = key;
+  pivot.userData.axis = axis;
+  pivot.userData.max = maxAngle;
+  g.add(pivot);
+  return pivot;
+}
 function buildCar(type, color, opts) {
   const A = carAssets(type), s = A.s;
   const g = new THREE.Group();
@@ -608,7 +705,7 @@ function buildCar(type, color, opts) {
   // ruitenwissers
   const wy = topLine(s, s.cowl) + .015, wz = s.L * s.cowl - s.L / 2 - .04;
   for (const wx of [-.25, .35]) {
-    const wiper = new THREE.Mesh(shared.wiper || (shared.wiper = new THREE.BoxGeometry(.55, .015, .02)), darkMat());
+    const wiper = new THREE.Mesh(shared.wiper || (shared.wiper = new THREE.BoxGeometry(.5, .012, .014)), darkMat());
     wiper.position.set(wx, wy, wz); wiper.rotation.y = .12; g.add(wiper);
   }
   // dakrails bij stationwagon/SUV
@@ -621,18 +718,151 @@ function buildCar(type, color, opts) {
   }
   // wielen
   const wheels = [], style = type === 'sports' ? 'sport' : 'std';
-  const rimMat = type === 'sports' || opts.police ? shared.rimMats?.dark : pick(['alloy', 'alloy', 'dark', 'steel']);
+  const rimMat = type === 'sports' || opts.police ? (shared.rimMats?.dark || 'dark') : pick(['alloy', 'alloy', 'dark', 'steel']);
   wheelParts(s.r, s.r * .64, style);
   const rm = typeof rimMat === 'string' ? shared.rimMats[rimMat] : (rimMat || shared.rimMats.alloy);
   const track = s.W / 2 - s.r * .32 - .03;
   for (const [wx, wz, front] of [[-track, s.axF, true], [track, s.axF, true], [-track, s.axR, false], [track, s.axR, false]]) wheels.push(makeWheel(g, wx, s.r, wz, front, s.r, s.r * .64, style, rm));
+  const panels = buildPanels(g, s, A, type, color);
   // taxi: daklicht
   if (type === 'taxi') g.add(taxiSign(s));
   let lightbar = null;
   if (opts.police) lightbar = policeKit(g, s);
   const u = paint.userData.u;
-  g.userData.parts = {wheels, headMat: lampProxy(u, 'headI'), tailMat: lampProxy(u, 'tailI'), blink: lampProxy(u, 'blinkI'), lightbar, cabZ: 0, wheelR: s.r, paint};
+  g.userData.parts = {wheels, headMat: lampProxy(u, 'headI'), tailMat: lampProxy(u, 'tailI'), blink: lampProxy(u, 'blinkI'), lightbar, cabZ: 0, wheelR: s.r, paint, panels, panelKind: 'car', spec: s};
+  snapPanels(g.userData.parts, null);
   return g;
+}
+function buildPanels(g, s, A, type) {
+  const panels = {};
+  const hwMid = s.W / 2 - .012;
+  const paint = A.paintMat || (A.paintMat = paintMaterial(A.atlas, 0xffffff));
+  // ---- deuren (voor de derde stijl; achter bij 4/5-deurs) ----
+  const edges = doorEdges(s);
+  const ranges = doorRanges(s);
+  const four = type !== 'sports';
+  for (const r of ranges) {
+    const rear = r.key === 'doorRL';
+    if (rear && !four) continue;
+    const z0 = rear ? edges[2] + .02 : edges[1] + .02, z1 = rear ? edges[1] - .02 : edges[0] - .02;
+    for (const side of [1, -1]) {
+      const key = rear ? (side > 0 ? 'doorRL' : 'doorRR') : (side > 0 ? 'doorFL' : 'doorFR');
+      const fh = halfWidth(s, (z1 + s.L / 2) / s.L);
+      const hinge = [side * (fh - .012), s.belt - .05, z1];
+      const pivot = partPivot(g, key, hinge, 'y', side > 0 ? (rear ? 1.15 : 1.22) : -(rear ? 1.15 : 1.22));
+      const topY = s.belt - .005, botY = s.sill + .015;
+      // omtrek in paneelruimte: t vanaf het anker (voorste rand), y boven de as; y eerst
+      const outline = [[0, botY], [0, topY]];
+      for (let i = 1; i <= 6; i++) { const tt = lerp(z1, z0, i / 6); outline.push([tt - z1, topY]); }
+      outline.push([z0 - z1, botY]);
+      outline.push([0, botY]);
+      const geo = panelGeometry(outline, PANEL_SHELL, (tt, yy) => sideUv(s, z1 + tt, yy));
+      // van (t,y) naar het vlak: lengte-as -> z, hoogte -> y, dikte -> x, anker op de deurnaad
+      geo.rotateY(-Math.PI / 2);
+      geo.translate(side * hwMid, 0, z1 - s.L / 2);
+      const mesh = new THREE.Mesh(geo, paint);
+      mesh.castShadow = false; mesh.receiveShadow = true; pivot.add(mesh);
+      panels[key] = {pivot, kind: 'door', open: 0};
+    }
+  }
+  // ---- motorkap ----
+  {
+    const zh = s.L * s.cowl - s.L / 2 + .03, nose = s.L / 2 - .012;
+    const hy = topLine(s, s.cowl) - .015;
+    const pivot = partPivot(g, 'hood', [0, hy, zh], 'x', .8);
+    const segs = 8, P = [], I = [];
+    for (let i = 0; i <= segs; i++) {
+      const z = lerp(nose, zh, i / segs), f = (z + s.L / 2) / s.L;
+      const xw = halfWidth(s, f) * .84, y = topLine(s, f) - hy + .008;
+      P.push(-xw, y, z - zh, xw, y, z - zh);
+    }
+    for (let i = 0; i < segs; i++) { const a = i * 2; I.push(a, a + 2, a + 1, a + 1, a + 2, a + 3); }
+    const geo = new THREE.BufferGeometry();
+    geo.setAttribute('position', new THREE.Float32BufferAttribute(P, 3));
+    geo.setIndex(I); geo.computeVertexNormals();
+    paneUv(geo, s, 'top');
+    pivot.add(new THREE.Mesh(geo, paint));
+    panels.hood = {pivot, kind: 'hood', open: 0};
+  }
+  // ---- kofferklep ----
+  {
+    const lidOnly = s.kind === 'sedan';
+    const hingeY = lidOnly ? Math.min(s.tailTop, s.H) - .03 : (s.trunkHinge || s.H) - .02;
+    const zBack = -s.L / 2 + .012;
+    const pivot = partPivot(g, 'trunk', [0, hingeY, zBack], 'x', lidOnly ? 1.0 : 1.45);
+    const hw = s.W / 2 * (lidOnly ? .84 : .9);
+    const len = lidOnly ? Math.max(.2, (s.belt - hingeY) * 1.5) : Math.max(.3, (s.H - hingeY) * .92);
+    const h = lidOnly ? -.02 : .06;
+    const geo = new THREE.BoxGeometry(hw * 2, .026, len);
+    paneUv(geo, s, lidOnly ? 'top' : 'rear');
+    const plate = new THREE.Mesh(geo, paint);
+    plate.rotation.x = 0;
+    plate.position.set(0, h, len / 2);
+    plate.castShadow = true; plate.receiveShadow = true;
+    pivot.add(plate);
+    if (!lidOnly) {  // achterruit in de klep, beweegt mee
+      const glass = new THREE.Mesh(windowGeo(s, zBack + len * .3, zBack + len * .98), glassPaneMat());
+      glass.rotation.y = Math.PI; glass.position.set(0, .03, 0); glass.userData.glass = true; pivot.add(glass);
+    }
+    panels.trunk = {pivot, kind: 'trunk', open: 0};
+  }
+  // ---- zijruiten (een per deur; glijden verticaal in de deur) ----
+  for (const r of ranges) {
+    const rear = r.key === 'doorRL';
+    if (rear && !four) continue;
+    const z0 = rear ? edges[2] + .05 : edges[1] + .05, z1 = rear ? edges[1] - .05 : edges[0] - .05;
+    for (const side of [1, -1]) {
+      const key = rear ? (side > 0 ? 'windowRL' : 'windowRR') : (side > 0 ? 'windowFL' : 'windowFR');
+      const fh = halfWidth(s, (z1 + s.L / 2) / s.L) * .955;
+      const pivot = partPivot(g, key, [side * (fh - .03), s.belt + .03, 0], 'y', .02);
+      const geo = windowGeo(s, z0, z1);
+      if (side < 0) { geo.scale(-1, 1, 1); geo.index.array.reverse(); geo.computeVertexNormals(); }
+      const glass = new THREE.Mesh(geo, glassPaneMat());
+      glass.userData.glass = true;
+      glass.castShadow = false;
+      pivot.add(glass);
+      panels[key] = {pivot, kind: 'window', open: 0, drop: .4, baseY: pivot.position.y};
+    }
+  }
+  buildInterior(g, s, panels);
+  return panels;
+}
+function buildInterior(g, s, panels) {
+  const seatMat = interiorMat(0x24262a), dashMat = interiorMat(0x17181a);
+  const floor = new THREE.Mesh(new THREE.BoxGeometry(s.W * .84, .06, s.L * .62), seatMat);
+  floor.position.set(0, s.sill + .08, 0); g.add(floor);
+  for (const side of [1, -1]) {
+    const seat = new THREE.Mesh(new THREE.BoxGeometry(.5, .12, .52), seatMat);
+    seat.position.set(side * s.W * .24, s.belt - .18, s.L * .12); g.add(seat);
+    const back = new THREE.Mesh(new THREE.BoxGeometry(.5, .52, .12), seatMat);
+    back.position.set(side * s.W * .24, s.belt + .1, s.L * .12 - .3); back.rotation.x = .14; g.add(back);
+  }
+  if (s.L > 3.7) {
+    const bench = new THREE.Mesh(new THREE.BoxGeometry(s.W * .78, .12, .46), seatMat);
+    bench.position.set(0, s.belt - .2, -s.L * .17); g.add(bench);
+    const bb = new THREE.Mesh(new THREE.BoxGeometry(s.W * .78, .42, .1), seatMat);
+    bb.position.set(0, s.belt + .02, -s.L * .17 - .26); g.add(bb);
+  }
+  const dash = new THREE.Mesh(new THREE.BoxGeometry(s.W * .88, .16, .34), dashMat);
+  dash.position.set(0, s.belt - .08, s.L * .3); g.add(dash);
+  const sw = new THREE.Mesh(new THREE.TorusGeometry(.16, .022, 6, 16), dashMat);
+  sw.position.set(-s.W * .27, s.belt + .06, s.L * .24); sw.rotation.x = -.35; g.add(sw);
+  const boxCol = new THREE.Mesh(new THREE.BoxGeometry(.24, .16, .6), dashMat);
+  boxCol.position.set(0, s.belt - .2, s.L * .08); g.add(boxCol);
+  // handschoenenkastje in het dashboard, met een klepje dat opent
+  const glPos = [s.W * .24, s.belt - .09, s.L * .3 + .17];
+  const pocket = new THREE.Mesh(new THREE.BoxGeometry(.42, .19, .05), interiorMat(0x0d0e10));
+  pocket.position.set(...glPos); g.add(pocket);
+  const gb = partPivot(g, 'glovebox', [glPos[0] + .2, glPos[1] + .09, glPos[2]], 'z', -1.9);
+  const lid = new THREE.Mesh(new THREE.BoxGeometry(.4, .18, .018), dashMat);
+  lid.position.set(-.2, -.09, 0); gb.add(lid);
+  panels.glovebox = {pivot: gb, kind: 'compartment', open: 0};
+  // middenconsole met een deksel dat achterover klapt
+  const cPos = [0, s.belt - .12, s.L * .08];
+  const cb = partPivot(g, 'consoleLid', [0, cPos[1] + .05, cPos[2] + .25], 'x', 1.2);
+  const cl = new THREE.Mesh(new THREE.BoxGeometry(.24, .02, .5), dashMat);
+  cl.position.set(0, 0, -.25); cb.add(cl);
+  panels.consoleLid = {pivot: cb, kind: 'compartment', open: 0};
 }
 function taxiSign(s) {
   if (!shared.taxiSign) {
