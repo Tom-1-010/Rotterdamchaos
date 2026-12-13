@@ -27,6 +27,11 @@ await step('kaart opent en sluit (M)',async()=>{
   await page.keyboard.press('m');await advance(page,200);assert.equal((await state(page)).mode,'foot');});
 await step('inventaris/slow-motion wiel (Tab)',async()=>{
   const s0=await state(page);assert.ok(s0.inventory);});
+await step('metroborden bij de echte RET-stations (OSM)',async()=>{
+  const st=await page.evaluate(()=>window.__stats());
+  if(!st.plein?.built)return;
+  const missing=await page.evaluate(()=>['Beurs','Dijkzigt','Eendrachtsplein','Leuvehaven','Oostplein','Rijnhaven','Rotterdam Centraal','Stadhuis','Wilhelminaplein'].filter(n=>!window.__stopPose('Metro '+n)));
+  assert.deepEqual(missing,[]);});
 await step('De Après Skihut is begaanbaar (Stadhuisplein)',async()=>{
   const st=await page.evaluate(()=>window.__stats());
   if(!st.plein?.built)return; // ontwikkelwereld/zonder echte stad
