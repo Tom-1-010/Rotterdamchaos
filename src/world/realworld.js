@@ -289,8 +289,25 @@ function worldUV(geo, size) {
 
 // uitschieters in het brugdekraster (een laag vlak gekozen i.p.v. het rijdek) vervangen door de mediaan van de buren
 function cleanDeck() {
-  const W = T.width, H = T.height, out = deck.slice();
+  const W = T.width, H = T.height;
   let fixed = 0;
+  // 1) dek onder of op het maaiveld is onzin (naad/voeg in het brugmodel): markeren als gat
+  const hole = new Uint8Array(W * H);
+  for (let k = 0; k < W * H; k++) if (!isNaN(deck[k]) && deck[k] <= ground[k] + .25) { deck[k] = NaN; hole[k] = 1; }
+  // 2) gaten (en smalle naden) vullen vanuit valide buren, een paar rondes
+  for (let pass = 0; pass < 4; pass++) {
+    const upd = [];
+    for (let j = 1; j < H - 1; j++) for (let i = 1; i < W - 1; i++) {
+      const k = j * W + i;
+      if (!isNaN(deck[k])) continue;
+      let s = 0, n = 0;
+      for (let dj = -1; dj <= 1; dj++) for (let di = -1; di <= 1; di++) { const u = deck[k + dj * W + di]; if (!isNaN(u)) { s += u; n++; } }
+      if (n >= (hole[k] ? 2 : 5)) upd.push(k, s / n);
+    }
+    for (let q = 0; q < upd.length; q += 2) { deck[upd[q]] = upd[q + 1]; fixed++; }
+  }
+  // 3) resterende uitschieters: mediaan van 5x5
+  const out = deck.slice();
   for (let j = 2; j < H - 2; j++) for (let i = 2; i < W - 2; i++) {
     const k = j * W + i, v = deck[k];
     if (isNaN(v)) continue;
