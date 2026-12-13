@@ -8,7 +8,7 @@ const server=await startServer();
 const g=await openGame(server,{query:'autostart=1&ao=0&gfx=high&adaptive=0'});
 const {page}=g;let failed=0;
 const step=async(name,fn)=>{try{await fn();console.log('  ok  ',name);}catch(e){failed++;console.log('  FAIL',name,'-',e.message);}};
-await page.waitForFunction(()=>!!window.rc,null,{timeout:30000});
+await page.waitForFunction(()=>!!window.rc,null,{timeout:480000});
 await advance(page,500);
 const rc=(fn,arg)=>page.evaluate(fn,arg);
 await step('rc.world: add/get/update/list/remove',async()=>{

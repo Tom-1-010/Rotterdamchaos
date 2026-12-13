@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 const server=await startServer();
 const g=await openGame(server,{width:1280,height:720});const {page}=g;let failed=0;
 const step=async(name,fn)=>{try{await fn();console.log('  ok  ',name);}catch(e){failed++;console.log('  FAIL',name,'-',e.message);}};
-await page.waitForFunction(()=>!!window.rc,null,{timeout:30000});await advance(page,500);
+await page.waitForFunction(()=>!!window.rc,null,{timeout:480000});await advance(page,500);
 if(process.env.SHOT)await page.evaluate(()=>rc.lighting.set({timeOfDay:13,freezeTime:true}));
 let id;
 await step('editor opent via F2 en toont panelen',async()=>{

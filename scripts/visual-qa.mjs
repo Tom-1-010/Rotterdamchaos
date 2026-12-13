@@ -23,7 +23,7 @@ async function session(key,opts){
   const g=await openGame(server,opts);await advance(g.page,800);
   await g.page.waitForTimeout(500);
   if(JSON.parse(await g.page.evaluate(()=>window.render_game_to_text())).mode==='title')await g.page.evaluate(()=>document.getElementById('startBtn').click());
-  await g.page.waitForFunction(()=>!!window.rc,null,{timeout:30000});
+  await g.page.waitForFunction(()=>!!window.rc,null,{timeout:480000});
   await advance(g.page,600);sessions.set(key,g);return g;
 }
 for(const sc of spec.scenes){

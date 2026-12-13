@@ -1,12 +1,13 @@
+/* 2D AABB-colliders (x/z-vlak). De pandcontouren van de echte wereld (RW) zitten in main.js: collideCircle = RW + collideAABBs. */
 import {clamp} from './math.js';
-
-/* 2D AABB-colliders (x/z-vlak) en cirkel-botsing. */
-export const colliders=[];           // {x1,x2,z1,z2}
-export function addCollider(x1,z1,x2,z2){
-  const c={x1:Math.min(x1,x2),x2:Math.max(x1,x2),z1:Math.min(z1,z2),z2:Math.max(z1,z2)};
+export const colliders=[];           // {x1,x2,z1,z2,low}
+export function addCollider(x1,z1,x2,z2,low=false){
+  const c={x1:Math.min(x1,x2),x2:Math.max(x1,x2),z1:Math.min(z1,z2),z2:Math.max(z1,z2),low};
   colliders.push(c);return c;
 }
-export function collideCircle(pos,r){
+export function removeCollider(c){const i=colliders.indexOf(c);if(i>=0)colliders.splice(i,1);return i>=0;}
+// pandcontouren (RW) + losse obstakels (AABB)
+export function collideAABBs(pos,r){
   let hit=false;
   for(const c of colliders){
     if(pos.x<c.x1-r||pos.x>c.x2+r||pos.z<c.z1-r||pos.z>c.z2+r)continue;
@@ -28,5 +29,3 @@ export function collideCircle(pos,r){
 }
 export function rectsOverlap(a,b){return a.x1<b.x2&&a.x2>b.x1&&a.z1<b.z2&&a.z2>b.z1;}
 
-
-export function removeCollider(c){const i=colliders.indexOf(c);if(i>=0)colliders.splice(i,1);return i>=0;}

@@ -1,7 +1,7 @@
 import districtsConfig from '../../config/districts.json';
 import {WorldRegistry} from './registry.js';
 import {AssetRegistry} from '../assets/registry.js';
-import {createProjection} from './geo.js';
+import {createProjection} from './geo-rd.js';
 
 /* Bouwt registry + districtdata uit config/districts.json en config/worlds/**.json (gebundeld door Vite, HMR in dev). */
 const files=import.meta.glob('../../config/worlds/**/*.json',{import:'default'});   // lazy: alleen de gekozen wereld wordt geladen

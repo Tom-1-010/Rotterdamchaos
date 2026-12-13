@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {wgs84ToRD,rdToWgs84,createProjection} from '../../src/world/geo.js';
+import {wgs84ToRD,rdToWgs84,createProjection} from '../../src/world/geo-rd.js';
 import {chunkKey,chunksInRadius,ChunkStreamer} from '../../src/world/chunks.js';
 import {rngFor,hashString} from '../../src/engine/random.js';
 

@@ -8,7 +8,7 @@ import fs from 'node:fs/promises';
 import path from 'node:path';
 import {ROOT,loadRegistry} from './assets.mjs';
 import {loadDistrictsConfig} from './world.mjs';
-import {createProjection} from '../../src/world/geo.js';
+import {createProjection} from '../../src/world/geo-rd.js';
 import {WorldRegistry} from '../../src/world/registry.js';
 import {buildGeoLayers} from '../../src/world/geo-layers.js';
 

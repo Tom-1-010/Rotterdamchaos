@@ -1,0 +1,18 @@
+{
+  "comment": "Gedeeld lokaal coördinatenstelsel: ENU-raakvlak in de oorsprong (WGS84). x = oost (m), y = omhoog (m, NAP), z = zuid (m) (three.js: -z = noord).",
+  "origin": { "lat": 51.9090, "lon": 4.4860 },
+  "napOffset": 0,
+  "areas": {
+    "core": { "comment": "Eerste gebied: Erasmusbrug, Boompjes, Kop van Zuid", "x": [-700, 700], "z": [-700, 700] },
+    "city": { "comment": "Uitbreiding: Centraal, Coolsingel, Markthal, Blaak, Euromast, Willemsbrug", "x": [-1600, 1100], "z": [-1850, 900] }
+  },
+  "area": "city",
+  "chunkSize": 250,
+  "tilesets": {
+    "buildings": "https://www.3drotterdam.nl/datasource-data/a6aee273-9406-41c4-a504-de2a59f7d514/tileset.json",
+    "bridges": "https://www.3drotterdam.nl/datasource-data/69926a30-444d-46bb-995e-bb14b151d3ab/tileset.json",
+    "topography": "https://www.3drotterdam.nl/datasource-data/0025cb58-e0f5-4169-bb4c-5339a3bc2a7e/tileset.json"
+  },
+  "overpass": "https://overpass-api.de/api/interpreter",
+  "ahnWcs": "https://service.pdok.nl/rws/ahn/wcs/v1_0"
+}

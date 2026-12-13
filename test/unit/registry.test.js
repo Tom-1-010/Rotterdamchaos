@@ -44,7 +44,7 @@ test('asset-schema: licentie, afmetingen en budget',()=>{
 });
 
 import {buildGeoLayers,simplifyRing} from '../../src/world/geo-layers.js';
-import {createProjection} from '../../src/world/geo.js';
+import {createProjection} from '../../src/world/geo-rd.js';
 test('geo-layers: deterministisch, permanente id\'s, ringvereenvoudiging',()=>{
   const proj=createProjection({x:1000,y:2000});
   const raw={pand:[{id:'p1',bag:'1',ring:[[1010,2010],[1030,2010],[1030,2030],[1010,2030],[1010,2010]]}],buildings:[{id:'NL.IMBAG.Pand.1',footprint:[[1010,2010],[1030,2010],[1030,2030]],hGround:2,hRoof:22}],

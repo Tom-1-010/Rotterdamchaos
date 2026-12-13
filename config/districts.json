@@ -2,11 +2,11 @@
   "version": 1,
   "worlds": {
     "legacy": {
-      "description": "Huidige speelbare (fictieve + procedurele) Rotterdam-kaart. Blijft ongewijzigd tot de dev-wereld volledig is gemigreerd.",
+      "description": "Hoofdspel: echte Rotterdam-wereld (realworld.js, 3D Rotterdam + BGT + NWB). Het wereldbestand bevat alleen handmatig/via rc toegevoegde objecten.",
       "projection": null,
       "seed": 1,
       "districts": {
-        "legacy-all": {"name":"Volledige legacy-stad","bounds":{"x1":-460,"z1":-340,"x2":460,"z2":580},"file":"config/worlds/legacy/legacy-all.json"}
+        "legacy-all": {"name":"Hoofdspel Rotterdam (echte wereld; handmatig geplaatste objecten)","bounds":{"x1":-1600,"z1":-1850,"x2":1100,"z2":900},"file":"config/worlds/legacy/legacy-all.json"}
       }
     },
     "rotterdam-dev": {
