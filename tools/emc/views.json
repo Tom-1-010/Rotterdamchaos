@@ -1,0 +1,6 @@
+{"width":1280,"height":720,"views":[
+ {"name":"lucht-zuidoost","position":[-950,160,70],"target":[-1139,35,-170],"fov":55,"settle":10},
+ {"name":"lucht-noordwest","position":[-1330,150,-380],"target":[-1139,35,-170],"fov":55,"settle":10},
+ {"name":"straat-zuid","position":[-1139,3.8,-60],"target":[-1139,45,-170],"fov":65,"settle":10},
+ {"name":"straat-oost","position":[-1000,3.8,-170],"target":[-1139,45,-170],"fov":65,"settle":10}
+]}

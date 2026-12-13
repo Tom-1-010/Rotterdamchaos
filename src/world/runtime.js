@@ -72,7 +72,7 @@ export class WorldRuntime{
   }
   _onUpdate(o,before){
     const e=this.live.get(o.id);if(!e){if(this._wanted(o))this.queue.push(o.id);return;}
-    const structural=before.asset!==o.asset||before.proc!==o.proc||before.source!==o.source||JSON.stringify(before.primitive)!==JSON.stringify(o.primitive)||JSON.stringify(before.light)!==JSON.stringify(o.light)||before.material!==o.material||JSON.stringify(before.collider)!==JSON.stringify(o.collider)||before.scale.some((v,i)=>v!==o.scale[i])||before.position.some((v,i)=>v!==o.position[i])&&o.collider;
+    const structural=before.asset!==o.asset||before.proc!==o.proc||before.source!==o.source||JSON.stringify(before.primitive)!==JSON.stringify(o.primitive)||JSON.stringify(before.light)!==JSON.stringify(o.light)||before.material!==o.material||(o.source==='procedural'&&JSON.stringify(before.props)!==JSON.stringify(o.props))||JSON.stringify(before.collider)!==JSON.stringify(o.collider)||before.scale.some((v,i)=>v!==o.scale[i])||before.position.some((v,i)=>v!==o.position[i])&&o.collider;
     if(structural){this.despawn(o.id);if(this._wanted(o))this.spawn(o);}
     else this._applyTransform(e.obj,o);
   }

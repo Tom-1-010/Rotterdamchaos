@@ -7,6 +7,7 @@ import {canvasTex,speckle,darkMat,signTexture,textPlane} from './assets/textures
 import {addCollider,removeCollider,collideAABBs,colliders,rectsOverlap} from './engine/collision.js';
 import {createWorld} from './world/loader.js';
 import {WorldRuntime} from './world/runtime.js';
+import {registerEmc,updateEmc,setEmcNight} from './world/emc.js';
 import {MaterialLibrary} from './assets/materials.js';
 import {PerformanceController,detectProfile,PROFILES} from './engine/performance.js';
 import {cranes,dynamicProps,flags,lampPools,peds,pickups,ships,vehicles} from './entities/registry.js';
@@ -2103,6 +2104,7 @@ function updateDayCycle(dt){
   updateDeckNight(nightFactor);
   setTramNight(nightFactor);
   setBikeNight(nightFactor);
+  setEmcNight(nightFactor);
   if(RW.setFacadeGlow)RW.setFacadeGlow(.1+.32*(1-nightFactor)*clamp(sunLight.intensity/2.6,.4,1));
   for(const v of vehicles){
     const parts=v.group.userData.parts;
@@ -2938,7 +2940,7 @@ function simulate(nowMs,step,render=true){
     for(const v of vehicles)v.group.visible=v.group.position.distanceToSquared(camera.position)<450*450;
     for(let pi=0;pi<peds.length;pi++){const ped=peds[pi];ped.group.visible=pi<PERF.pedLimit&&ped.group.position.distanceToSquared(camera.position)<180*180;}
     if(worldEngine)worldEngine.runtime.update(player.group.position.x,player.group.position.z,camera.position);
-    if(!IS_DEV_WORLD)updateRealWorld(camera,dt,t,nightFactor);
+    if(!IS_DEV_WORLD){updateRealWorld(camera,dt,t,nightFactor);updateEmc(camera);}
     renderer.render(scene,camera);
     if(adaptivePerf)perf.sample(dtRaw);
   }
@@ -2995,6 +2997,7 @@ async function initWorldEngine(){
   const materials=new MaterialLibrary(assetLoader);
   const runtime=new WorldRuntime({scene,registry:world.registry,loader:assetLoader,materials,collision:{addCollider,removeCollider},
     loadRadius:perf.profile.viewDistance*.9,unloadRadius:perf.profile.viewDistance*1.15});
+  registerEmc(runtime);   // Erasmus MC-gebouwen (procedural 'emc.building')
   if(IS_DEV_WORLD)(await import('./world/geo-builder.js')).registerGeoBuilders(runtime);   // alleen nodig voor geodata-werelden
   const firstDistrict=Object.keys(world.config.districts)[0];
   runtime.loadDistrict(firstDistrict);

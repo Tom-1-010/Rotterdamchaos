@@ -1,0 +1,25 @@
+{
+ "sources": {
+  "3dbag": {
+   "url": "https://api.3dbag.nl",
+   "license": "CC BY 4.0"
+  },
+  "bgt": {
+   "url": "https://api.pdok.nl/kadaster/bgt/ogc/v1",
+   "license": "CC0 1.0"
+  }
+ },
+ "bbox": [
+  91450,
+  435950,
+  92100,
+  436500
+ ],
+ "crs": "EPSG:28992",
+ "fetched": "2026-12-13",
+ "count3dbag": 135,
+ "count_pand": 1770,
+ "count_wegdeel": 1914,
+ "count_straatmeubilair": 185,
+ "count_vegetatieobject_punt": 968
+}
