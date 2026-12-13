@@ -2,3 +2,6 @@ node_modules/
 dist/
 *.log
 .env*
+test/visual/current/
+test/visual/diff/
+test/visual/report.json

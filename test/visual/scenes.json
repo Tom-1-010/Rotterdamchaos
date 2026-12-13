@@ -184,6 +184,46 @@
    },
    "fov": 70,
    "hud": true
+  },
+  {
+   "name": "dev-overzicht",
+   "desc": "Ontwikkelwereld Erasmusbrug-gebied, luchtfoto (BGT/3D BAG-data)",
+   "world": "rotterdam-dev",
+   "camera": {
+    "position": [
+     0,
+     170,
+     140
+    ],
+    "target": [
+     0,
+     0,
+     -10
+    ]
+   },
+   "fov": 60,
+   "settleMs": 1500,
+   "query": "world=rotterdam-dev&autostart=1&ao=0&gfx=high&adaptive=0"
+  },
+  {
+   "name": "dev-straat",
+   "desc": "Ontwikkelwereld op straatniveau langs de brug",
+   "world": "rotterdam-dev",
+   "camera": {
+    "position": [
+     -60,
+     20,
+     170
+    ],
+    "target": [
+     0,
+     5,
+     0
+    ]
+   },
+   "fov": 62,
+   "settleMs": 1500,
+   "query": "world=rotterdam-dev&autostart=1&ao=0&gfx=high&adaptive=0"
   }
  ]
 }

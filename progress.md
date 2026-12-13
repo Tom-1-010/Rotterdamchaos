@@ -47,3 +47,11 @@ De wereld is van Maassluis naar Rotterdam omgebouwd en naar het zuiden uitgebrei
 - Bomen: instanced bladkaart-bomen (3 varianten).
 - Voertuigen: wielkasten, velgen, banden, spiegels, deurnaden, NL-kentekens (taxi blauw), realistische kleuren, politie-striping.
 - Camera: framerate-onafhankelijke demping, schouder-offset, realistischere FOV. HUD: meedraaiende radar, subtielere meldingen.
+
+## Herinrichting naar modulair framework, 13 december 2026
+
+Zie CLAUDE.md voor architectuur, API, CLI, procedures en de faseringstabel (sectie 13). Samenvatting van deze stap:
+- main.js (4702 → ±4000 regels): utils, audio, stage, texturen, wereldconfig, geometrie, navgraph, collision, entiteitenlijsten naar eigen modules; ESLint no-undef als vangnet.
+- Nieuw: World Engine (geo-projectie RD, chunks, registry met permanente id's, runtime met streaming), Asset Manager (schema, registry, loader, providers Poly Haven/ambientCG/Sketchfab, import+optimalisatie CLI), `window.rc` AI-API + `scripts/rc.mjs`, Performance Engine (profielen + adaptieve regelaar), editor, visuele QA met baselines, geodata-pijplijn (BGT + 3D BAG) en ontwikkelwereld `?world=rotterdam-dev`.
+- Legacy-wereld, savegames (maassluisViceSaveV1), missies, verkeer, minimap en inventaris ongewijzigd; smoke-test groen.
+- Bekende beperkingen: zie CLAUDE.md §13 (Fase 4 begonnen maar niet af; Fase 5 en 6 niet gestart).

@@ -42,3 +42,20 @@ test('asset-schema: licentie, afmetingen en budget',()=>{
   assert.ok(validateAsset({...ok,cost:{triangles:999999}}).warnings.length);
   const r=new AssetRegistry([ok]);assert.equal(r.search('polyhaven').length,0+r.search('a_b').length);
 });
+
+import {buildGeoLayers,simplifyRing} from '../../src/world/geo-layers.js';
+import {createProjection} from '../../src/world/geo.js';
+test('geo-layers: deterministisch, permanente id\'s, ringvereenvoudiging',()=>{
+  const proj=createProjection({x:1000,y:2000});
+  const raw={pand:[{id:'p1',bag:'1',ring:[[1010,2010],[1030,2010],[1030,2030],[1010,2030],[1010,2010]]}],buildings:[{id:'NL.IMBAG.Pand.1',footprint:[[1010,2010],[1030,2010],[1030,2030]],hGround:2,hRoof:22}],
+    wegdeel:[{id:'w1',function:'fietspad',ring:[[1000,2000],[1050,2000],[1050,2005],[1000,2005],[1000,2000]]}],vegetatieobject_punt:[{id:'t1',point:[1100,2100]}]};
+  const mk=()=>{const r=new WorldRegistry({districts:{d:{name:'d',bounds:{x1:-1e4,z1:-1e4,x2:1e4,z2:1e4}}}});const n=buildGeoLayers(r,'d',raw,proj,{seed:3});return {r,n};};
+  const a=mk(),b=mk();
+  assert.equal(JSON.stringify(a.r.export('d')),JSON.stringify(b.r.export('d')));
+  const bl=a.r.listObjects({tag:'buildings'})[0];assert.match(bl.id,/^d\.geo\.buildings\.\d+_-?\d+$/);
+  assert.equal(bl.props.features[0].h,20);assert.equal(bl.props.features[0].hs,'3dbag');
+  assert.equal(a.r.listObjects({tag:'roads'})[0].props.features[0].cls,'bike');
+  assert.ok(a.r.validate().ok);
+  const ring=[];for(let i=0;i<=40;i++)ring.push([i,0]);ring.push([40,10],[0,10],[0,0]);
+  assert.ok(simplifyRing(ring).length<=6);
+});

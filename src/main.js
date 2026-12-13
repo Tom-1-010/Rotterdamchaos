@@ -17,10 +17,7 @@ import {$,pad} from './engine/dom.js';
 import {AudioSys} from './systems/audio.js';
 import {createWorld} from './world/loader.js';
 import {WorldRuntime} from './world/runtime.js';
-import {AssetLoader} from './assets/loader.js';
 import {MaterialLibrary} from './assets/materials.js';
-import {createApi} from './api/index.js';
-import {createEditor} from './editor/index.js';
 import {PerformanceController,detectProfile,PROFILES} from './engine/performance.js';
 import {amb,camera,container,glowSprite,headSpot,hemi,moonSprite,renderer,scene,skyDome,skyMat,sunLight,sunSprite} from './engine/stage.js';
 import {asphaltMat,asphaltTex,barkTex,brickTex,canvasTex,chimneyMat,concreteMat,darkMat,dutchFlag,facadeMats,facadePalettes,facadeTextures,flags,gableGeo,gableMats,goldMat,grassMat,grassTex,harborWaterMat,intMat,intTex,lampHeadMat,leafMats,leaves,makeWaterMat,metalMat,palmLeafMat,pavementMat,pavementTex,paving,plinthMat,plinthTex,roadMatBase,roadTex,roofMat,roofMats,roofTex,seaWaterMat,shopMat,shopTex,signTexture,speckle,textPlane,tileRoofTex,trunkMat,waterCanvasTex,waterMat,waterTexClone,waterTexs,windowMats} from './assets/textures.js';
@@ -31,6 +28,7 @@ import {buildGraph,findPath,nearestNode,nodeList,nodes} from './world/navgraph.j
 import {cranes,dynamicProps,lampPools,peds,pickups,ships,vehicles} from './entities/registry.js';
 
 let train=null,lighthouseHead=null;
+const SPAWN={x:start.x,z:start.z,yaw:Math.PI};   // nieuw-spel-startpunt; de ontwikkelwereld overschrijft dit met districts.json spawn
 
 /* ================= TERREIN / WATER / WEGEN ================= */
 function buildTerrain(){
@@ -2107,6 +2105,7 @@ addEventListener('resize',()=>{
 const GFX={composer:null,ao:null,on:false,slowT:0,aoScale:.6,param:new URLSearchParams(location.search).get('ao')};
 /* ---- Performance Engine (src/engine/performance.js) ----
    ?gfx=low|medium|high|ultra forceert een profiel; ?adaptive=0 schakelt de automatische regeling uit (reproduceerbare tests). */
+const IS_DEV_WORLD=!!new URLSearchParams(location.search).get('world')&&new URLSearchParams(location.search).get('world')!=='legacy';
 const BASE_PIXEL_RATIO=Math.min(devicePixelRatio,innerWidth<820?1.5:2);
 const PERF={viewScale:1,pedLimit:99,dynamicRes:1};
 const gfxParam=new URLSearchParams(location.search).get('gfx');
@@ -2121,7 +2120,7 @@ function applyPerf(s){
   if(Math.abs(renderer.getPixelRatio()-pr)>.01){renderer.setPixelRatio(pr);renderer.setSize(innerWidth,innerHeight);if(GFX.composer){GFX.composer.setPixelRatio?.(pr);GFX.composer.setSize(innerWidth,innerHeight);}}
   sunLight.castShadow=s.shadowOn;
   if(s.shadowOn&&sunLight.shadow.mapSize.x!==s.shadowSize){sunLight.shadow.mapSize.set(s.shadowSize,s.shadowSize);if(sunLight.shadow.map){sunLight.shadow.map.dispose();sunLight.shadow.map=null;}}
-  PERF.viewScale=s.viewDistance/330*s.viewScale;PERF.pedLimit=s.pedLimit;trafficTarget=s.trafficTarget;
+  PERF.viewScale=s.viewDistance/330*s.viewScale;PERF.pedLimit=IS_DEV_WORLD?0:s.pedLimit;trafficTarget=IS_DEV_WORLD?0:s.trafficTarget;
   if(GFX.param==null&&GFX.composer)GFX.on=s.ao&&!document.body.classList.contains('touch');
 }
 applyPerf(perf.state);
@@ -3817,7 +3816,7 @@ function resetGame(){
   $('wastedText').classList.remove('show');
   $('fade').classList.remove('on');
   G.timeMinutes=14*60+12;
-  teleportPlayer(start.x,start.z,Math.PI);
+  teleportPlayer(SPAWN.x,SPAWN.z,SPAWN.yaw);
   resetFollow(CAM,player.yaw);
   startMission(0);
   saveGame();
@@ -3859,6 +3858,10 @@ function initWorld(){
   initDetails({scene,lampHeadMat});
   setupAO();
   buildGraph();
+  if(IS_DEV_WORLD){
+    // Ontwikkelwereld: geen legacy-stad; geografische wereld komt uit config/worlds via de WorldRuntime.
+    createPlayer();createMissionMarker();updateDayCycle(0);return;
+  }
   buildTerrain();
   buildRoads();
   buildBridges();
@@ -4008,13 +4011,18 @@ const WORLD_ID=URLQ.get('world')||'legacy';
 async function initWorldEngine(){
   let records=[];
   try{records=(await (await fetch(import.meta.env.BASE_URL+'assets/registry.json')).json()).assets||[];}catch(e){console.warn('assetregister niet geladen',e);}
-  const world=createWorld(WORLD_ID,records);
+  const world=await createWorld(WORLD_ID,records);
+  const {AssetLoader}=await import('./assets/loader.js');
   const assetLoader=new AssetLoader({registry:world.assets,renderer});
   const materials=new MaterialLibrary(assetLoader);
   const runtime=new WorldRuntime({scene,registry:world.registry,loader:assetLoader,materials,collision:{addCollider,removeCollider},
     loadRadius:perf.profile.viewDistance*.9,unloadRadius:perf.profile.viewDistance*1.15});
+  if(IS_DEV_WORLD)(await import('./world/geo-builder.js')).registerGeoBuilders(runtime);   // alleen nodig voor geodata-werelden
   const firstDistrict=Object.keys(world.config.districts)[0];
   runtime.loadDistrict(firstDistrict);
+  const spawn=world.config.districts[firstDistrict].spawn;
+  if(IS_DEV_WORLD&&spawn){SPAWN.x=spawn[0];SPAWN.z=spawn[1];SPAWN.yaw=spawn[2]||0;}
+  if(IS_DEV_WORLD&&spawn&&player.group){player.group.position.set(spawn[0],0,spawn[1]);player.yaw=spawn[2]||0;CAM.init=false;CAM.yaw=(spawn[2]||0)+Math.PI;}
   worldEngine={world,runtime,assetLoader,materials,firstDistrict};
   if(import.meta.env.DEV||URLQ.has('rc')){
     const ctx={registry:world.registry,runtime,assets:world.assets,assetLoader,materials,perf,renderer,scene,camera,THREE,activeDistrict:firstDistrict,projection:world.projection,
@@ -4033,6 +4041,7 @@ async function initWorldEngine(){
         entities:()=>({vehicles:vehicles.map((v,i)=>({i,driver:v.driver,police:!!v.isPolice,x:+v.group.position.x.toFixed(2),y:+v.group.position.y.toFixed(2),z:+v.group.position.z.toFixed(2),yaw:+v.yaw.toFixed(3)})),peds:peds.map((p,i)=>({i,x:+p.group.position.x.toFixed(2),y:+p.group.position.y.toFixed(2),z:+p.group.position.z.toFixed(2)}))}),
         teleport:(x,z)=>{player.group.position.set(x,groundHeight(x,z),z);CAM.init=false;return true;}
       }};
+    const [{createApi},{createEditor}]=await Promise.all([import('./api/index.js'),import('./editor/index.js')]);   // dev-only chunks: niet in het speelpad
     window.rc=createApi(ctx);window.rc._ctx=ctx;ctx.api=window.rc;
     ctx.editor=createEditor(ctx);
     if(URLQ.has('editor'))setTimeout(()=>ctx.editor.enable(),0);

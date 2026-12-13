@@ -43,7 +43,7 @@ export class WorldRuntime{
     const group=new THREE.Group();group.name=o.name||o.id;group.userData.objectId=o.id;
     const entry={obj:group,colliders:[],asset:null,maxDistance:o.lod?.maxDistance||0};
     this._applyTransform(group,o);this.root.add(group);this.live.set(o.id,entry);this.stats.spawned++;
-    const done=obj=>{if(!this.live.has(o.id)||this.live.get(o.id)!==entry){return;}group.add(obj);if(o.material&&this.materials?.get(o.material))this.materials.apply(group,o.material);this._collider(o,entry,group);};
+    const done=obj=>{if(!this.live.has(o.id)||this.live.get(o.id)!==entry){return;}group.add(obj);if(o.material&&this.materials?.get(o.material))this.materials.apply(group,o.material);this._collider(o,entry,group);if(this.collision&&obj.userData.colliders)for(const c of obj.userData.colliders)entry.colliders.push(this.collision.addCollider(...c));};
     try{
       if(o.source==='asset'){
         if(!this.loader){return entry;}

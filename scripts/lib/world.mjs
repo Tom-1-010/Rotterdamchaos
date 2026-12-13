@@ -1,4 +1,5 @@
 /* Node-kant van de World Engine-bestanden: config/districts.json + config/worlds/<wereld>/<district>.json */
+import {formatDistrictJSON} from '../../src/world/format.js';
 import fs from 'node:fs/promises';
 import path from 'node:path';
 import {ROOT,loadRegistry} from './assets.mjs';
@@ -36,7 +37,7 @@ export async function exportRuntimeWorld(){
     const {reg,config}=await loadWorld(worldId);
     for(const [id,d] of Object.entries(config.districts)){
       const data=reg.export(id);await fs.mkdir(path.dirname(path.join(ROOT,d.file)),{recursive:true});
-      await fs.writeFile(path.join(ROOT,d.file),JSON.stringify(data,null,1)+'\n');written.push(d.file);
+      await fs.writeFile(path.join(ROOT,d.file),formatDistrictJSON(data));written.push(d.file);
     }
   }
   return {written};

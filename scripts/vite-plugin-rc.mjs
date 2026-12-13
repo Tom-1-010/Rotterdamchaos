@@ -1,5 +1,6 @@
 /* Dev-only Vite-plugin: laat de browser-API (rc.world.save, rc.assets.import) permanent naar de repository schrijven.
    Alleen actief in `vite dev`; schrijft uitsluitend naar config/worlds/** en public/assets/**. Niet aanwezig in productiebuilds. */
+import {formatDistrictJSON} from '../src/world/format.js';
 import fs from 'node:fs/promises';
 import path from 'node:path';
 import {ROOT,importAsset,loadRegistry,saveRegistry,optimizeModel} from './lib/assets.mjs';
@@ -21,7 +22,7 @@ export default function rcPlugin(){
             const target=path.resolve(ROOT,body.file||'');
             if(!target.startsWith(path.join(ROOT,'config/worlds')+path.sep)||!target.endsWith('.json'))return send(res,400,{error:'bestand moet config/worlds/**.json zijn'});
             await fs.mkdir(path.dirname(target),{recursive:true});
-            await fs.writeFile(target,JSON.stringify(body.data,null,1)+'\n');
+            await fs.writeFile(target,formatDistrictJSON(body.data));
             return send(res,200,{saved:path.relative(ROOT,target),objects:body.data?.objects?.length??0});
           }
           if(req.url==='/__rc/assets/import'){
