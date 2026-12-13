@@ -159,7 +159,10 @@ function makeLivery() {
       // koplampen (in de neusband) en logo
       ge.fillStyle = '#ffffff'; ge.fillRect(X(.1), Y(.86), X(.5) - X(.1), Y(.62) - Y(.86));
       g.fillStyle = '#f4f4f0'; g.fillRect(X(.1), Y(.86), X(.5) - X(.1), Y(.62) - Y(.86));
-      g.fillStyle = '#ffffff'; g.font = 'bold 22px sans-serif'; g.textBaseline = 'middle'; g.fillText('RSM', X(4.2), Y(.73));
+      // embleem: symmetrisch (beide zijden delen de u-as, tekst zou aan één kant gespiegeld staan)
+      const ex = X(4.6), ey = Y(.73);
+      g.fillStyle = '#ffffff'; g.beginPath(); g.arc(ex, ey, 11, 0, Math.PI * 2); g.fill();
+      g.fillStyle = '#c8202a'; g.fillRect(ex - 11, ey - 2.5, 22, 5);
     }
     // bovenlicht/airco-roosters op het dak
     g.fillStyle = '#b8bec3'; for (let m = 1; m < len - 1; m += 2.5) g.fillRect(X(m), 4, X(m + 1.6) - X(m), Y(3.14) - 4);
@@ -347,6 +350,7 @@ export function buildTrams(scene, RW, maxTrams = 10) {
     }
   });
   if (osmStops) buildStopSigns(RW, osmStops);
+  if (RW.osm && RW.osm.metro) buildMetroSigns(RW, RW.osm.metro);
   RW.stats && (RW.stats.trams = trams.length);
   return {routes: routes.length, trams: trams.length, meters: total};
 }
@@ -416,6 +420,40 @@ export function stopSignPose(name) {
 }
 export function tramStopsOnRoutes() { return stops.map(s => s.map(h => h.name)); }
 
+/* ---------------- metroborden (RET-stijl rode M) bij echte metrostations ---------------- */
+function buildMetroSigns(RW, stations) {
+  if (!stopSigns) { stopSigns = new THREE.Group(); stopSigns.name = 'tramhaltes'; group.add(stopSigns); }
+  const c = document.createElement('canvas'); c.width = c.height = 128;
+  const g = c.getContext('2d');
+  g.fillStyle = '#e3001b'; g.fillRect(0, 0, 128, 128);
+  g.fillStyle = '#fff'; g.font = 'bold 104px sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('M', 64, 70);
+  const tex = new THREE.CanvasTexture(c); tex.colorSpace = THREE.SRGBColorSpace;
+  const face = new THREE.MeshStandardMaterial({map: tex, roughness: .5, emissive: 0xffffff, emissiveMap: tex, emissiveIntensity: .25});
+  const dark = new THREE.MeshStandardMaterial({color: 0x2b2d30, roughness: .6, metalness: .4});
+  const pole = new THREE.CylinderGeometry(.06, .06, 3.4, 8); pole.translate(0, 1.7, 0);
+  const box = new THREE.BoxGeometry(.9, .9, .14);
+  const placed = [];
+  const SIDEWALK = new Set([2, 6, 1]); // tegels, bestrating, klinkers (SURF)
+  for (const [x, z, name] of stations) {
+    // dichtstbijzijnde stoep binnen 30 m (stationspunt ligt vaak boven de ondergrondse hal)
+    let best = null;
+    for (let d = 0; d <= 30 && !best; d += 1.5) for (let k = 0; k < (d ? 16 : 1); k++) {
+      const a = k / 16 * Math.PI * 2, px = x + Math.cos(a) * d, pz = z + Math.sin(a) * d;
+      if (SIDEWALK.has(RW.surf(px, pz))) { best = [px, pz]; break; }
+    }
+    if (!best || placed.some(p => Math.hypot(p[0] - best[0], p[1] - best[1]) < 40)) continue;
+    placed.push(best);
+    const gg = new THREE.Group();
+    gg.position.set(best[0], RW.height(best[0], best[1]), best[1]);
+    gg.rotation.y = Math.atan2(x - best[0], z - best[1]) || 0;
+    const pm = new THREE.Mesh(pole, dark); pm.castShadow = true; gg.add(pm);
+    const bm = new THREE.Mesh(box, [dark, dark, dark, dark, face, face]); bm.position.y = 3.25; bm.castShadow = true; gg.add(bm);
+    gg.userData.stop = 'Metro ' + name; gg.userData.metro = face;
+    stopSigns.add(gg);
+  }
+  metroFace = face;
+}
+let metroFace = null;
 /* ---------------- haltepalen met haltenaam ---------------- */
 let stopSigns = null;
 function stopBoard(name, lines) {
@@ -445,6 +483,7 @@ function stopBoard(name, lines) {
 }
 function buildStopSigns(RW, osmStops) {
   stopSigns = new THREE.Group(); stopSigns.name = 'tramhaltes';
+  group.add(stopSigns);
   const pole = new THREE.CylinderGeometry(.045, .045, 3.0, 8); pole.translate(0, 1.5, 0);
   const board = new THREE.PlaneGeometry(.8, .5);
   const poleMat = new THREE.MeshStandardMaterial({color: 0x6f7378, roughness: .5, metalness: .6});
@@ -486,7 +525,6 @@ function buildStopSigns(RW, osmStops) {
     g.userData.stop = name;
     stopSigns.add(g);
   }
-  group.add(stopSigns);
 }
 // cirkels langs alle trams voor botsingen (x, z, r)
 export function tramCircles(out = []) {
@@ -500,6 +538,7 @@ export function tramCircles(out = []) {
   return out;
 }
 export function setTramNight(f) {
+  if (metroFace) metroFace.emissiveIntensity = .25 + f * 1.6;
   if (lib) { lib.body.emissiveIntensity = .04 + f * 1.4; lib.body.envMapIntensity = .8 * (1 - .8 * f); lib.body.clearcoat = .6 * (1 - .7 * f); }
 }
 export function tramCount() { return trams.length; }

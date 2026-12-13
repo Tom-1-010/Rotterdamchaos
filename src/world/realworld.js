@@ -452,6 +452,12 @@ export async function loadRealWorld(ctx, onProgress = () => {}) {
   step(1, 'klaar');
 }
 
+// Alleen hemel + omgevingslicht (ontwikkelwereld zonder echte stad)
+export async function loadSkyOnly(ctx) {
+  renderer = ctx.renderer;
+  RW.texManifest = await getJSON(TURL + 'manifest.json');
+  await loadSky(ctx);
+}
 async function loadSky(ctx) {
   const m = RW.texManifest.hdri;
   try {
@@ -724,7 +730,7 @@ function unloadGroundChunk(ch) {
 }
 
 /* ---------------- per frame ---------------- */
-let checkT = 0, loading = 0;
+let checkT = 0, loading = 0, hiPending = 0;
 const GROUND_IN = 430, GROUND_OUT = 560, HI_IN = 360, HI_OUT = 480;
 export function updateRealWorld(camera, dt, t, night = 0) {
   if (!RW.ready) return;
@@ -749,11 +755,13 @@ export function updateRealWorld(camera, dt, t, night = 0) {
         ch.hiState = 1;
         for (const b of ch.bld) {
           if (b.hi) continue;
+          hiPending++;
           texLoader.load(b.hiUrl, tex => {
+            hiPending--;
             tex.flipY = false; tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = aniso;
             if (ch.hiState === 0) { tex.dispose(); return; }
             b.hi = tex; b.mat.map = tex; b.mat.needsUpdate = true; RW.stats.hiTex++;
-          });
+          }, undefined, () => { hiPending--; });
         }
       } else if (d > HI_OUT && ch.hiState === 1) {
         ch.hiState = 0;
@@ -762,6 +770,8 @@ export function updateRealWorld(camera, dt, t, night = 0) {
     }
   }
   want.sort((a, b) => a[0] - b[0]);
+  // openstaand streamwerk (testhaak: visuele QA wacht tot dit 0 is)
+  RW.stats.pending = loading + want.length + hiPending;
   for (const [, ch] of want) {
     if (loading >= 3) break;
     loading++;

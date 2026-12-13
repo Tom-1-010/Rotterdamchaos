@@ -17,7 +17,7 @@ import {destination} from './game/errands.js';
 import {clearPose,express,editor} from './game/life-view.js';
 import {createInventory} from './game/inventory.js';
 import {mountWheel} from './game/wheel.js';
-import {RW,loadRealWorld,updateRealWorld,preloadAround} from './world/realworld.js';
+import {RW,loadRealWorld,loadSkyOnly,updateRealWorld,preloadAround} from './world/realworld.js';
 import {signalJunctions,signalState} from './world/streetprops.js';
 import {ll} from './world/geo.js';
 import {nodeSpeedMS} from './world/osm-data.js';
@@ -3092,6 +3092,7 @@ window.__debugView=v=>{
   if(v.atCyclist!==undefined&&cyclists.length){const c=cyclists[v.atCyclist%cyclists.length],p=c.group.position,ry=c.group.rotation.y+(v.side||0);
     const fx=Math.sin(ry),fz=Math.cos(ry);G.debugCam={cam:[p.x-fx*4.5+fz*1.5,p.y+1.9,p.z-fz*4.5-fx*1.5],look:[p.x+fx*2,p.y+.9,p.z+fz*2],fov:50};}
 };
+window.__stopPose=name=>stopSignPose(name);
 window.__stats=()=>({calls:renderer.info.render.calls,tris:renderer.info.render.triangles,geos:renderer.info.memory.geometries,texs:renderer.info.memory.textures,
   rw:RW.stats,trams:tramInfo(),boats:boatInfo(),vehicles:vehicles.length,peds:peds.length,cyclists:cyclists.length,player:player.group.position.toArray().map(v=>+v.toFixed(1))});
 // testhaak: wat ligt er onder schermpunt (nx, ny in -1..1)?
@@ -3170,6 +3171,7 @@ async function boot(){
     // 1) echte stad: hoogtes, wegen, gebouwen (3D Rotterdam), bruggen (niet in de ontwikkelwereld)
     const focus={x:-150,z:-230};
     if(!IS_DEV_WORLD)await loadRealWorld({scene,renderer,focus},(f,label)=>say(`Rotterdam laden… ${Math.round(f*100)}%  (${label})`));
+    else await loadSkyOnly({scene,renderer}).catch(err=>console.warn('hemel',err));
     if(!IS_DEV_WORLD){
     try{buildErasmusDeck(scene,RW);}catch(err){console.warn('Erasmusbrug-dek',err);}
     try{const tr=buildTrams(scene,RW,10);console.log('trams',tr);}catch(err){console.warn('trams',err);}
