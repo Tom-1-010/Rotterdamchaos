@@ -35,7 +35,16 @@ await step('positie wijzigen in rechterpaneel schrijft naar registry',async()=>{
 });
 await step('vrije camera beweegt met W',async()=>{
   const a=await page.evaluate(()=>rc.camera.get().position);
-  await page.mouse.move(640,360);await page.keyboard.down('KeyW');await page.waitForTimeout(500);await page.keyboard.up('KeyW');
+  // Verlaat het invoerveld. De editor negeert WASD tijdens tekstinvoer.
+  await page.evaluate(()=>document.activeElement?.blur());
+  await page.mouse.move(640,360);
+  await page.keyboard.down('KeyW');
+  try {
+    await page.waitForFunction(start=>{
+      const pos=rc.camera.get().position;
+      return Math.hypot(...pos.map((v,i)=>v-start[i]))>1;
+    },a,{timeout:60000});
+  } finally { await page.keyboard.up('KeyW'); }
   const b=await page.evaluate(()=>rc.camera.get().position);assert.ok(Math.hypot(b[0]-a[0],b[1]-a[1],b[2]-a[2])>1,'camera bewoog niet');
 });
 await step('console-tab voert code uit; fouten-tab valideert',async()=>{

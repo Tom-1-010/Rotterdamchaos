@@ -2149,8 +2149,15 @@ function updateDayCycle(dt){
   skyMat.uniforms.haze.value.copy(scene.fog.color);
   _c1.setHex(a.sun);_c2.setHex(b.sun);sunLight.color.lerpColors(_c1,_c2,t);
   sunLight.intensity=lerp(a.sunI,b.sunI,t)*LIGHT.scale;
-  hemi.intensity=lerp(a.hemi,b.hemi,t);
+  hemi.intensity=lerp(a.hemi,b.hemi,t)+.48*lerp(a.env,b.env,t);
   scene.fog.near=lerp(a.fogNear,b.fogNear,t);scene.fog.far=lerp(a.fogFar,b.fogFar,t)*PERF.viewScale;
+  // Twee vochtige perioden per etmaal, zonder extra savegame-velden.
+  const damp = G.debugWet ?? Math.max(0,1-Math.abs(h-7.5)/1.8,1-Math.abs(h-17)/1.35);
+  RW.wetness.value = smoothstep(0,1,damp);
+  const cloud = RW.wetness.value;
+  sunLight.intensity *= 1-.52*cloud;
+  scene.fog.far *= 1-.42*cloud;
+  skyMat.uniforms.tint.value.multiplyScalar(1-.24*cloud);
   const envI=lerp(a.env,b.env,t);
   if(Math.abs(envI-(scene.userData.envI??-1))>.01){
     scene.userData.envI=envI;
@@ -2186,7 +2193,7 @@ function updateDayCycle(dt){
     sunLight.intensity=.22;
   }
   nightFactor=clamp(lerp(a.night,b.night,t)*1.15,0,1);
-  if(scene.userData.starMat)scene.userData.starMat.opacity=nightFactor*.9;
+  if(scene.userData.starMat)scene.userData.starMat.opacity=nightFactor*.39;
   updateDeckNight(nightFactor);
   setTramNight(nightFactor);
   setBikeNight(nightFactor);
@@ -2205,7 +2212,17 @@ function updateDayCycle(dt){
     headSpot.intensity=nightFactor*260;
   }else headSpot.intensity=0;
 }
-function updateAmbient(dt,t){}
+let ambientDelay=0;
+function updateAmbient(dt,t){
+  if(IS_DEV_WORLD || !G.started || !AudioSys.noiseBuf || (ambientDelay-=dt)>0)return;
+  const {x,z}=player.group.position;
+  const coast=RW.water(x,z)||RW.water(x+16,z)||RW.water(x-16,z)||RW.water(x,z+16)||RW.water(x,z-16);
+  const volume=player.mode==='foot'?1:.43;
+  if(coast)AudioSys.noiseHit(2.6,.049*volume,480+120*Math.sin(t));
+  else if(RW.surf(x,z)===0)AudioSys.noiseHit(1.7,.024*volume*(1-.65*nightFactor),290);
+  if(RW.wetness.value>.55)AudioSys.noiseHit(2,.012*volume*RW.wetness.value,2300);
+  ambientDelay=.85+.26*Math.sin(t*.62);
+}
 /* ================= MISIE-SYSTEEM ================= */
 const mission={active:false,idx:0,type:'',stage:'',def:null,target:new THREE.Vector3(),checkpoints:[],cpIdx:0,timeLeft:0,vehicle:null,delayT:0,hiddenT:0};
 let markerGroup=null,markerBeamMat=null,markerRingMat=null,markerIcon=null,packageMesh=null;
@@ -3024,7 +3041,12 @@ function simulate(nowMs,step,render=true){
   }
   if(render){
     for(const v of vehicles)v.group.visible=v.group.position.distanceToSquared(camera.position)<450*450;
-    for(let pi=0;pi<peds.length;pi++){const ped=peds[pi];ped.group.visible=pi<PERF.pedLimit&&ped.group.position.distanceToSquared(camera.position)<180*180;}
+    for(let pi=0;pi<peds.length;pi++){const ped=peds[pi];
+      const p=ped.group.position,c=camera.position;
+      // Vermijd een doorsnede van een hoofd wanneer de camera een passant raakt.
+      const inside=c.y>p.y && c.y<p.y+2.2 && (p.x-c.x)**2+(p.z-c.z)**2<.55**2;
+      ped.group.visible=pi<PERF.pedLimit&&!inside && p.distanceToSquared(c)<180*180;
+    }
     if(worldEngine)worldEngine.runtime.update(player.group.position.x,player.group.position.z,camera.position);
     if(!IS_DEV_WORLD){updateRealWorld(camera,dt,t,nightFactor);updateEmc(camera);}
     renderer.render(scene,camera);
@@ -3036,6 +3058,7 @@ const adaptivePerf=new URLSearchParams(location.search).get('adaptive')!=='0';
 const toggleNpcEditor=editor(()=>[...peds,...cyclists],()=>player.group.position);
 // testhaken (Playwright visuele check)
 window.__debugView=v=>{
+  if(v.wet!==undefined)G.debugWet=v.wet;
   if(v.time!==undefined)G.timeMinutes=v.time*60;
   if(v.cam){G.debugCam={cam:v.cam,look:v.look,fov:v.fov};}else G.debugCam=null;
   if(v.loc){const L=LOC[v.loc];teleportPlayer(L.x,L.z,v.yaw??L.yaw);resetFollow(CAM,player.yaw);}

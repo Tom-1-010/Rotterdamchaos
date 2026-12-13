@@ -7,6 +7,7 @@ const SURF = {ASPHALT: 0, KLINKER: 1, TILES: 2, BIKE: 3, GRASS: 4, PLANT: 5, PAV
 let buckets = null, nodeGrid = null, NG = 40, RWr = null;
 const night = {lamp: null, signal: [], f: 0};
 let lib = null;
+const windTime = {value: 0};
 
 function hash(i) { let x = (i + 1) * 2654435761 >>> 0; x ^= x >>> 13; x = Math.imul(x, 1274126177) >>> 0; return (x >>> 0) / 4294967296; }
 function colorize(geo, hex) {
@@ -189,13 +190,37 @@ function buildLib(RW) {
     const lm = new THREE.MeshStandardMaterial({map: leafTexture(leafSets[k]), alphaTest: .42, side: THREE.DoubleSide, vertexColors: true, roughness: .82, envMapIntensity: .35});
     // bladeren vlak bij de camera wegsnijden (camera kan niet in een kruin 'vastzitten')
     lm.onBeforeCompile = sh => {
-      sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vLeafW;')
+      sh.uniforms.windTime = windTime;
+      sh.vertexShader = 'uniform float windTime;\n' + sh.vertexShader.replace('#include <begin_vertex>', `#include <begin_vertex>
+        #ifdef USE_INSTANCING
+          float phase = dot(instanceMatrix[3].xz, vec2(.147,.206));
+          float gust = sin(phase + windTime*1.35 + position.y*.43);
+          float flutter = sin(windTime*3.1 + position.z*2.7 + phase);
+          transformed.xz += vec2(.083,.039) * (gust + flutter*.36) * smoothstep(2.,9.,position.y);
+        #endif`).replace('#include <common>', '#include <common>\nvarying vec3 vLeafW;')
         .replace('#include <worldpos_vertex>', '#include <worldpos_vertex>\n#ifdef USE_INSTANCING\nvLeafW = (modelMatrix * instanceMatrix * vec4(transformed, 1.0)).xyz;\n#else\nvLeafW = (modelMatrix * vec4(transformed, 1.0)).xyz;\n#endif');
       sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vLeafW;')
         .replace('#include <alphatest_fragment>', '#include <alphatest_fragment>\nif (distance(vLeafW, cameraPosition) < 4.5) discard;');
     };
     return {wood: g.wood, leaves: g.leaves, barkMat, leafMat: lm};
   });
+  // Gietijzeren boomrooster met open sleuven en verdiept grondvlak.
+  const bars = [part(new THREE.BoxGeometry(1.48,.018,1.48),0x413b30,0,.005,0)];
+  for (let i=-9;i<=9;i++) {
+    const gap = Math.abs(i)<5 ? .36 : 0;
+    for (const sign of [-1,1]) bars.push(part(new THREE.BoxGeometry(.046,.025,.74-gap),
+      0x585852,i*.078,.025,sign*(.74+gap)/2));
+  }
+  const grate = merge(bars);
+  const drain = merge([
+    part(box(.42,.022,.62),0x282825,0,.011,0),
+    ...Array.from({length:8},(_,i)=>part(box(.42,.016,.034),0x686661,0,.03,(i-3.5)*.078))
+  ]);
+  const cover = merge([
+    part(cyl(.36,.36,.027,24),0x353330,0,.012,0),
+    part(cyl(.312,.312,.013,24),0x605e58,0,.03,0),
+    ...Array.from({length:7},(_,i)=>part(box(.49-.026*(i-3)**2,.007,.018),0x403e39,0,.039,(i-3)*.07))
+  ]);
   const lamp = makeLamp();
   night.lamp = new THREE.MeshStandardMaterial({color: 0xffffff, emissive: 0xffd9a0, emissiveIntensity: 0, roughness: .3});
   {
@@ -216,7 +241,7 @@ function buildLib(RW) {
   const lineMat = new THREE.MeshStandardMaterial({color: 0xf2f2ee, roughness: .7, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2, envMapIntensity: .4});
   const railMat = new THREE.MeshStandardMaterial({color: 0xb8bcc0, roughness: .25, metalness: .95, envMapIntensity: 1});
   const grooveMat = new THREE.MeshStandardMaterial({color: 0x1c1c1c, roughness: .9, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1});
-  lib = {
+  lib = {grate, drain, cover,
     vc, trees, lamp, sig, sh, gp, tex, lineMat, railMat, grooveMat,
     metal: vc(), plastic: vc({metalness: 0, roughness: .55}),
     bollard: merge([part(cyl(.07, .08, .9, 10), 0x2a2d30, 0, .45, 0), part(cyl(.09, .09, .06, 10), 0x6d1a1a, 0, .78, 0), part(new THREE.SphereGeometry(.07, 8, 5, 0, 6.28, 0, 1.6), 0x2a2d30, 0, .9, 0)]),
@@ -255,6 +280,10 @@ function prepare(RW) {
       continue;
     }
     list.forEach((p, i) => add(key(p[0], p[1]), type, [p[0], p[1], i]));
+  }
+  // Inrichting van de noordkade op het BGT-voetgangersvlak, indicatieve posities.
+  for (const [x,z] of [[-183,-132],[-185.6,-124],[-190.8,-108]]) {
+    if (RW.surf(x,z)===SURF.TILES) add(key(x,z),'quay',[x,z]);
   }
   // wegknopen: raster voor richting-lookups, markeringen, verkeerslichten en fietsen
   nodeGrid = new Map();
@@ -311,6 +340,7 @@ function inst(geo, mat, items, {shadow = true, receive = true, colors = null} = 
     m.setMatrixAt(i, _m.compose(_p, _q, _s));
     if (colors) m.setColorAt(i, colors[i]);
   });
+  m.userData.sharedGeometry = true;
   m.instanceMatrix.needsUpdate = true;
   m.castShadow = shadow; m.receiveShadow = receive;
   m.computeBoundingSphere();
@@ -328,14 +358,49 @@ export function buildProps(ch, RW) {
   const y = (x, z) => RW.groundAt(x, z);
   const add = o => { if (o) { o.matrixAutoUpdate = false; o.updateMatrix(); g.add(o); } };
   if (b) {
+    if (b.quay) {
+      const seats=[],pots=[],bikes=[],racks=[];
+      const angle=1.255;
+      for(const [x,z] of b.quay) {
+        const at = (u,scale=1) => {
+          const px=x-Math.cos(angle)*u, pz=z+Math.sin(angle)*u;
+          return [px,y(px,pz),pz,angle,scale];
+        };
+        seats.push(at(0));
+        pots.push(at(1.8));
+        if (z===-132) {
+          for (let i=0;i<4;i++) {
+            racks.push(at(-2-i*.78));
+            if (i!==2) bikes.push(at(-1.77-i*.78));
+          }
+        }
+      }
+      add(modelInst(RW.models.bench,seats));
+      add(modelInst(RW.models.planter,pots));
+      add(inst(lib.rack,lib.metal,racks));
+      add(inst(lib.bike,lib.bikeMat,bikes,{colors:[0x30353b,0x76504a,0x405874].map(c=>new THREE.Color(c))}));
+    }
     // bomen: drie soorten, variatie in maat en draaiing
     if (b.tree) {
-      const per = [[], [], []];
+      const per = [[], [], []], grates = [], benches = [];
       for (const [x, z, i] of b.tree) {
         if (RW.solidAt(x, z) || RW.water(x, z)) continue;
         const k = Math.floor(hash(i) * 3), s = .75 + hash(i + 99) * .65;
+        const paved = (px,pz) => [SURF.TILES,SURF.PAVING,SURF.KLINKER].includes(RW.surf(px,pz));
+        if (paved(x,z)) {
+          const yaw = roadYaw(x,z).yaw;
+          grates.push([x,y(x,z),z,yaw]);
+          if (hash(i+139) < .13 && RW.models.bench) {
+            const bx = x+2.35*Math.sin(yaw), bz = z+2.35*Math.cos(yaw);
+            if ([-1,0,1].every(d => paved(bx+d*Math.sin(yaw), bz+d*Math.cos(yaw)))
+              && Math.abs(y(x,z)-y(bx,bz)) < .07 && !RW.solidAt(bx,bz))
+              benches.push([bx,y(bx,bz),bz,yaw+Math.PI/2]);
+          }
+        }
         per[k].push([x, y(x, z) - .05, z, hash(i + 5) * 6.28, s]);
       }
+      add(modelInst(RW.models.bench,benches,false));
+      add(inst(lib.grate,lib.metal,grates,{shadow:false}));
       per.forEach((items, k) => {
         const t = lib.trees[k];
         add(inst(t.wood, t.barkMat, items));
@@ -466,7 +531,7 @@ export function buildProps(ch, RW) {
     // zebrapaden + stopstreep op elke inkomende tak van een kruispunt met verkeerslichten,
     // en kantstrepen langs brede rijbanen (breedte gemeten op het BGT-oppervlakteraster)
     {
-      const Z = [];
+      const Z = [], drains = [], covers = [];
       const quad = (cx, cz, ux, uz, along0, along1, across0, across1, lift = .028) => {
         const rx = -uz, rz = ux;
         const P = [[along0, across0], [along1, across0], [along1, across1], [along0, across1]].map(([a, c]) => {
@@ -510,11 +575,23 @@ export function buildProps(ch, RW) {
           if (RW.surf(x, z) !== SURF.ASPHALT) continue;
           const [l, r] = asphaltSpan(x, z, rx, rz);
           if (l + r < 6.5) continue;
+          // Indicatieve straatkolken en inspectieputten langs brede NWB-vakken.
+          const hardware = (items,off) => {
+            const px = x+rx*off, pz = z+rz*off;
+            if (RW.surf(px,pz)!==SURF.ASPHALT || RW.water(px,pz)) return;
+            const h = RW.height(px,pz,99);
+            if (Math.abs(h-RW.groundAt(px,pz)) > .2) return;
+            items.push([px,h+.009,pz,Math.atan2(ux,uz)]);
+          };
+          if ((s0-6)%24===0) hardware(drains,r-.72);
+          if ((s0-6)%48===12) hardware(covers,1.35);
           // kantstreep 0,3 m uit de rand, 0,12 m breed, segmenten van 4 m (volgt de bochten)
           quad(x, z, ux, uz, 0, 4, -l + .25, -l + .37);
           quad(x, z, ux, uz, 0, 4, r - .37, r - .25);
         }
       }
+      add(inst(lib.drain,lib.metal,drains,{shadow:false}));
+      add(inst(lib.cover,lib.metal,covers,{shadow:false}));
       if (Z.length) {
         const geo = new THREE.BufferGeometry();
         geo.setAttribute('position', new THREE.BufferAttribute(new Float32Array(Z), 3));
@@ -524,7 +601,7 @@ export function buildProps(ch, RW) {
     }
     // tramrails: twee stalen staven (1435 mm) met groef, iets boven het wegdek
     if (b.rail) {
-      const R = [], Gr = [];
+      const R = [], Gr = [], wire = [];
       for (const [ax, az, bx, bz] of b.rail) {
         const dx = bx - ax, dz = bz - az, L = Math.hypot(dx, dz);
         if (L < .2) continue;
@@ -534,6 +611,11 @@ export function buildProps(ch, RW) {
           const t0 = k / n, t1 = (k + 1) / n;
           const x1 = ax + dx * t0, z1 = az + dz * t0, x2 = ax + dx * t1, z2 = az + dz * t1;
           const ya = RW.height(x1, z1, 99) , yb = RW.height(x2, z2, 99);
+          // Contactdraad ter hoogte van de pantograaf. Draagkabel erboven.
+          for (const lift of [4.42,5.02]) {
+            wire.push(x1,ya+lift,z1,x2,yb+lift,z2);
+          }
+          if (k===0 && L>5) wire.push(x1,ya+4.42,z1,x1,ya+5.02,z1);
           for (const g of [-.7175, .7175]) {
             const quad = (arr, off, w, h) => {
               const ox = rx * (g + off), oz = rz * (g + off);
@@ -544,6 +626,16 @@ export function buildProps(ch, RW) {
             quad(Gr, -.03, .03, .012);
           }
         }
+      }
+      if (wire.length) {
+        const geo = new THREE.BufferGeometry();
+        geo.setAttribute('position',new THREE.Float32BufferAttribute(wire,3));
+        lib.wire ??= new THREE.LineBasicMaterial({color:0x35383a,transparent:true,opacity:.59,depthWrite:false});
+        const lines = new THREE.LineSegments(geo,lib.wire);
+        geo.computeBoundingSphere();
+        lines.boundingSphere = geo.boundingSphere;
+        lines.userData.range = 120;
+        add(lines);
       }
       for (const [arr, mat] of [[R, lib.railMat], [Gr, lib.grooveMat]]) {
         if (!arr.length) continue;
@@ -569,6 +661,17 @@ export function buildProps(ch, RW) {
     }
     add(modelInst(RW.models.shrub, items, false));
   }
+  for (const mesh of g.children) {
+    if (!mesh.isInstancedMesh) continue;
+    const geo = mesh.geometry;
+    if (lib.trees.some(tree => geo === tree.leaves || geo === tree.wood)) {
+      mesh.userData.range = 345;
+      continue;
+    }
+    mesh.userData.range = [lib.grate,lib.cover,lib.drain].includes(geo) ? 58 :
+      geo === lib.bike || geo === lib.rack || geo === RW.models.bench?.geometry || geo === RW.models.shrub?.geometry ||
+      geo === RW.models.trash_can?.geometry || geo === RW.models.utility_box?.geometry ? 105 : 230;
+  }
   return g.children.length ? g : null;
 }
 
@@ -589,6 +692,7 @@ export function signalJunctions(RW) {
   return sigSet;
 }
 export function updatePropsNight(f, dt = 0) {
+  windTime.value += dt;
   night.f = f;
   SIGNAL.clock = (SIGNAL.clock + dt) % 24;
   if (night.lamp) night.lamp.emissiveIntensity = f * 3.2;

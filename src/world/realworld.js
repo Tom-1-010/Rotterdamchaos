@@ -4,6 +4,7 @@
 //  - hoogte/water/dek/daken: rasters van 2 m; botsing: BGT-pandcontouren
 //  - straatmeubilair en bomen op de echte BGT-posities (PDOK), parkeervakken uit de BGT
 import * as THREE from 'three';
+import {glazing} from './glazing.js';
 import {GLTFLoader} from 'three/examples/jsm/loaders/GLTFLoader.js';
 import {MeshoptDecoder} from 'three/examples/jsm/libs/meshopt_decoder.module.js';
 import {RGBELoader} from 'three/examples/jsm/loaders/RGBELoader.js';
@@ -17,6 +18,7 @@ const WURL = BASE + 'world/', TURL = BASE + 'textures/', MURL = BASE + 'models/p
 export const SURF = {ASPHALT: 0, KLINKER: 1, TILES: 2, BIKE: 3, GRASS: 4, PLANT: 5, PAVING: 6, RAIL: 7, WATER: 8, WALL: 9, SAND: 10, BUILDING: 11, CURB: 13};
 
 export const RW = {
+  wetness: {value:0},
   ready: false, area: null, waterLevel: 0, roads: null, parking: [], props: null, labels: [], mapImage: null,
   chunks: new Map(), stats: {buildings: 0, ground: 0, hiTex: 0, emcCulled: 0}, emcZones: null,
 };
@@ -229,7 +231,7 @@ function pbr(id, opts = {}) {
     m.aoMapIntensity = .8;
   }
   m.userData.tileSize = opts.size ?? info?.size ?? 2;
-  if (opts.anti) antiTile(m, opts.anti === 'rot');
+  if (opts.anti) antiTile(m, opts.anti === 'rot', opts.ground, id === 'road');
   if (opts.polygonOffset) { m.polygonOffset = true; m.polygonOffsetFactor = opts.polygonOffset; m.polygonOffsetUnits = opts.polygonOffset; }
   matCache[key] = m;
   return m;
@@ -243,7 +245,7 @@ float rwHash(vec2 p){ p = fract(p * vec2(123.34, 456.21)); p += dot(p, p + 45.32
 float rwNoise(vec2 p){ vec2 i = floor(p), f = fract(p); vec2 u = f * f * (3. - 2. * f);
   return mix(mix(rwHash(i), rwHash(i + vec2(1, 0)), u.x), mix(rwHash(i + vec2(0, 1)), rwHash(i + vec2(1, 1)), u.x), u.y); }
 float rwN1, rwN2;`;
-function antiTile(m, rotate) {
+function antiTile(m, rotate, groundSurface, asphalt) {
   m.onBeforeCompile = sh => {
     sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\n' + NOISE_GLSL)
       .replace('#include <map_fragment>', `#ifdef USE_MAP
@@ -256,8 +258,31 @@ function antiTile(m, rotate) {
         diffuseColor *= tA;
       #endif`)
       .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nroughnessFactor = clamp(roughnessFactor * mix(.82, 1.08, rwN1), .05, 1.);');
+    if (!groundSurface) return;
+    if (asphalt) {
+      sh.uniforms.wet = RW.wetness;
+      sh.fragmentShader = 'uniform float wet;\nfloat puddle;\n' + sh.fragmentShader
+        .replace('diffuseColor *= tA;', `
+          puddle = wet * smoothstep(.57,.71,rwN2*.59+rwN1*.41);
+          tA.rgb *= 1. - .24*wet - .21*puddle;
+          diffuseColor *= tA;`)
+        .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
+          normal = normalize(mix(normal, nonPerturbedNormal, .85*puddle));
+          roughnessFactor = mix(roughnessFactor, .105, puddle);
+        `);
+    }
+    sh.uniforms.tileMeters = {value:m.userData.tileSize};
+    sh.uniforms.contactMap = {value:RW.contactMap};
+    sh.uniforms.contactBounds = {value:new THREE.Vector4(T.x0,T.z0,T.width*T.cell,T.height*T.cell)};
+    sh.fragmentShader = 'uniform float tileMeters;\nuniform sampler2D contactMap;\nuniform vec4 contactBounds;\n' +
+      sh.fragmentShader.replace('diffuseColor *= tA;', `
+        vec2 contactUv = (vMapUv * tileMeters - contactBounds.xy) / contactBounds.zw;
+        float contact = texture2D(contactMap, contactUv).r;
+        diffuseColor *= tA;
+        diffuseColor.rgb *= contact;
+      `);
   };
-  m.customProgramCacheKey = () => 'anti' + (rotate ? 'R' : 'T');
+  m.customProgramCacheKey = () => 'anti' + (rotate ? 'R' : 'T') + (groundSurface ? 'ground' : '') + (asphalt ? 'wet' : '');
 }
 let waterMat = null, waterNormals = [];
 function makeWaterNormal(seed) {
@@ -289,15 +314,16 @@ function makeWaterMaterial() {
   const n1 = makeWaterNormal(7), n2 = makeWaterNormal(91);
   waterNormals = [];
   // rivierwater: troebel groengrijs, glad met Fresnel-reflectie van de lucht (PMREM) en zonneglinstering
-  const m = new THREE.MeshPhysicalMaterial({color: 0x253331, roughness: .06, metalness: 0, normalMap: n1, normalScale: new THREE.Vector2(.55, .55),
-    envMapIntensity: 1.0, clearcoat: .35, clearcoatRoughness: .1, ior: 1.333, reflectivity: .5});
+  const m = new THREE.MeshPhysicalMaterial({color: 0x253331, roughness: .17, metalness: 0, normalMap: n1, normalScale: new THREE.Vector2(.55, .55),
+    envMapIntensity: .42, ior: 1.333});
   const u = {wTime: {value: 0}, wDetail: {value: n2}};
   m.userData.water = true; m.userData.u = u;
   m.onBeforeCompile = sh => {
     Object.assign(sh.uniforms, u);
     sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vWaterW;')
       .replace('#include <worldpos_vertex>', '#include <worldpos_vertex>\nvWaterW = (modelMatrix * vec4(transformed, 1.0)).xyz;');
-    sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vWaterW;\nuniform float wTime;\nuniform sampler2D wDetail;')
+    sh.fragmentShader = sh.fragmentShader.replace('#include <normal_fragment_maps>', THREE.ShaderChunk.normal_fragment_maps)
+      .replace('#include <common>', '#include <common>\nvarying vec3 vWaterW;\nuniform float wTime;\nuniform sampler2D wDetail;')
       // drie golfschalen (deining 42 m, golfjes 12 m, rimpels 3 m), kleinste schalen vervagen op afstand (anti-aliasing)
       .replace('vec3 mapN = texture2D( normalMap, vNormalMapUv ).xyz * 2.0 - 1.0;', `
         vec2 wp = vWaterW.xz;
@@ -306,7 +332,7 @@ function makeWaterMaterial() {
         vec2 b = texture2D(wDetail, mat2(.8, -.6, .6, .8) * wp / 12. + wTime * vec2(-.011, .0068)).xy * 2. - 1.;
         vec2 c = texture2D(normalMap, wp / 3.1 + wTime * vec2(.021, -.027)).xy * 2. - 1.;
         float f2 = 1. - smoothstep(140., 650., wd), f3 = 1. - smoothstep(18., 70., wd);
-        vec3 mapN = normalize(vec3(a * .85 + b * .7 * f2 + c * .5 * f3, 1.));`)
+        vec3 mapN = normalize(vec3(a * 1.1 + b * .95 * f2 + c * .65 * f3, 1.));`)
       // iets diepere kleur recht naar beneden kijkend, lichter/grijzer aan de horizon (strooiing)
       .replace('#include <color_fragment>', `#include <color_fragment>
         float wv = clamp(normalize(cameraPosition - vWaterW).y, 0., 1.);
@@ -318,14 +344,14 @@ function makeWaterMaterial() {
 function surfaceMaterial(cls) {
   // kleurtinten neutraliseren de scan-belichting; tegelgrootte = werkelijke maat van het materiaal
   switch (cls) {
-    case SURF.ASPHALT: return pbr('road', {color: 0x8a8a8a, size: 4.6, normal: 1, anti: 'rot'});
-    case SURF.KLINKER: return pbr('klinker_rood', {color: 0xcdbab2, size: 1.9, anti: 'tone'});
-    case SURF.TILES: return pbr('stoep', {color: 0xa6a5a2, size: 1.2, anti: 'tone'});
-    case SURF.BIKE: return pbr('road', {color: 0xc7604f, size: 4.6, normal: .9, anti: 'rot'});
-    case SURF.GRASS: return pbr('grass', {color: 0xd0dcc0, size: 3, anti: 'rot'});
-    case SURF.PLANT: return pbr('soil', {color: 0xc8c0b0, size: 3, anti: 'rot'});
-    case SURF.PAVING: return pbr('paving', {color: 0xb4b0a8, size: 1.92, anti: 'tone'});
-    case SURF.RAIL: return pbr('gravel', {color: 0xbcb4a8, size: 2, anti: 'rot'});
+    case SURF.ASPHALT: return pbr('road', {color: 0x8a8a8a, size: 4.6, normal: 1, ground:true, anti: 'rot'});
+    case SURF.KLINKER: return pbr('klinker_rood', {color: 0xcdbab2, size: 1.9, ground:true, anti: 'tone'});
+    case SURF.TILES: return pbr('stoep', {color: 0xa6a5a2, size: 1.2, ground:true, anti: 'tone'});
+    case SURF.BIKE: return pbr('road', {color: 0xc7604f, size: 4.6, normal: .9, ground:true, anti: 'rot'});
+    case SURF.GRASS: return pbr('grass', {color: 0xd0dcc0, size: 3, ground:true, anti: 'rot'});
+    case SURF.PLANT: return pbr('soil', {color: 0xc8c0b0, size: 3, ground:true, anti: 'rot'});
+    case SURF.PAVING: return pbr('paving', {color: 0xb4b0a8, size: 1.92, ground:true, anti: 'tone'});
+    case SURF.RAIL: return pbr('gravel', {color: 0xbcb4a8, size: 2, ground:true, anti: 'rot'});
     case SURF.WALL: return pbr('granite', {color: 0x8a8782, size: 1.6, anti: 'tone'}); // kademuren: natuursteen
     case SURF.SAND: return pbr('sand', {size: 3, anti: 'rot'});
     case SURF.CURB: return pbr('granite', {color: 0xaaa7a2, size: 1.2});
@@ -411,6 +437,8 @@ export async function loadRealWorld(ctx, onProgress = () => {}) {
   RW.mapImage = await new Promise(res => { const im = new Image(); im.onload = () => res(im); im.onerror = () => res(null); im.src = WURL + 'map.webp'; });
   step(.08, 'hemel');
   await loadSky(ctx);
+  RW.contactMap = texLoader.load(WURL+'contact.webp');
+  RW.contactMap.flipY = false;
   waterMat = makeWaterMaterial();
   // chunk-administratie
   const CS = gIndex.chunkSize;
@@ -500,6 +528,7 @@ function bakeWorld(geo, matrix) {
 }
 // fotogrammetrie-gevels hebben belichting ingebakken: een deel van de textuur als 'eigen licht'
 const facadeMats = [];
+const evening = {value: 0};
 RW.setFacadeGlow = k => { for (const m of facadeMats) m.emissiveIntensity = k; };
 // Fotogevel-materiaal. De luchtfoto-texturen van glazen torens (De Rotterdam, Maastoren, ...) zijn
 // bijna zwart: het glas weerspiegelde de lucht boven de camera. Donkere texels op steile wanden
@@ -508,26 +537,60 @@ RW.setFacadeGlow = k => { for (const m of facadeMats) m.emissiveIntensity = k; }
 function facadeMaterial(map, kind) {
   const mat = new THREE.MeshStandardMaterial({map, emissiveMap: map, emissive: kind === 'bridges' ? 0xb4b4b4 : 0xffffff, emissiveIntensity: .42, color: kind === 'bridges' ? 0xc8c8c8 : 0xf2f2f2, roughness: kind === 'bridges' ? .55 : .86, metalness: 0, envMapIntensity: .55});
   mat.onBeforeCompile = sh => {
+    glazing(sh, evening, kind === 'buildings');
+    if (kind === 'bridges') {
+      sh.uniforms.castConcrete = {value:bridgeMaterials()[3].map};
+      sh.fragmentShader = 'uniform sampler2D castConcrete;\n'+sh.fragmentShader;
+    }
     sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying float vWallY;')
       .replace('#include <beginnormal_vertex>', '#include <beginnormal_vertex>\nvWallY = normalize(mat3(modelMatrix) * objectNormal).y;');
     sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying float vWallY;\nfloat glassK;')
       .replace('#include <map_fragment>', `#include <map_fragment>
         float lumF = dot(diffuseColor.rgb, vec3(.299, .587, .114));
-        glassK = smoothstep(.17, .05, lumF) * (1. - smoothstep(.45, .75, abs(vWallY)));
+        glassK = (1. - smoothstep(.032, .13, lumF)) * (1. - smoothstep(.45, .75, abs(vWallY)));
         // licht optillen van de donkerste fotodelen (ingebakken schaduw) zodat ze niet zwart 'gaten'
-        diffuseColor.rgb = mix(diffuseColor.rgb, diffuseColor.rgb * .7 + vec3(.035, .045, .055), glassK);`)
-      .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nroughnessFactor = mix(roughnessFactor, .06, glassK);')
-      .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\ntotalEmissiveRadiance *= 1. - glassK * .85;')
-      .replace('#include <lights_physical_fragment>', '#include <lights_physical_fragment>\nmaterial.specularColor = mix(material.specularColor, vec3(.15, .18, .2), glassK);\nmaterial.specularF90 = 1.;')
-      .replace('#include <lights_fragment_end>', '#include <lights_fragment_end>\nreflectedLight.indirectSpecular *= 1. + glassK * 1.1;');
+        diffuseColor.rgb = mix(diffuseColor.rgb, diffuseColor.rgb * .7 + vec3(.069, .089, .107), glassK);
+        ${kind === 'bridges' ? `
+          vec2 dir = wallNormal.xz/max(length(wallNormal.xz),.001);
+          vec2 face = vec2(dot(wallPoint.xz,vec2(dir.y,-dir.x)),wallPoint.y);
+          float base = (1.-smoothstep(8.,13.,wallPoint.y))*(1.-smoothstep(.3,.72,abs(vWallY)));
+          diffuseColor.rgb = mix(diffuseColor.rgb,texture2D(castConcrete,face/3.).rgb,base);
+          glassK *= 1.-base;` : ''}
+        applyGlazing(diffuseColor.rgb, glassK);`)
+      .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nroughnessFactor = mix(roughnessFactor, .19, glassK);')
+      .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\ntotalEmissiveRadiance *= 1. - glassK * .85; totalEmissiveRadiance += roomLight;')
+      .replace('#include <lights_physical_fragment>', '#include <lights_physical_fragment>\nmaterial.specularColor = mix(material.specularColor, vec3(.105, .135, .165), glassK);\nmaterial.specularF90 = 1.;')
+      .replace('#include <lights_fragment_end>', '#include <lights_fragment_end>\nreflectedLight.indirectSpecular *= 1. + glassK * .65;');
   };
-  mat.customProgramCacheKey = () => 'facade-glass';
+  mat.customProgramCacheKey = () => 'facade-glass-' + kind;
   return mat;
 }
 
 /* ---------------- gebouw- en brugchunks ---------------- */
 const roofMatFlat = () => pbr('roof_flat', {color: 0x9a968e, size: 4});
-const plainWallMat = () => pbr('concrete', {color: 0xa5a29b, size: 3, anti: 'tone'});
+// Alleen de ongetextureerde hoogbouw krijgt een vervangende gevel.
+let towerWall;
+function plainWallMat(tower) {
+  if (!tower) return pbr('concrete', {color: 0xb9b7b0, size: 3, anti: 'tone'});
+  if (towerWall) return towerWall;
+  towerWall = pbr('concrete', {color: 0xddd8cf, size: 3});
+  towerWall.onBeforeCompile = sh => {
+    glazing(sh, evening, true);
+    sh.fragmentShader = sh.fragmentShader
+      .replace('#include <map_fragment>', `#include <map_fragment>
+        float panel = smoothstep(5.,8.,wallPoint.y)*(1.-smoothstep(.2,.5,abs(wallNormal.y)));
+        diffuseColor.rgb = mix(diffuseColor.rgb,vec3(.064,.091,.115),panel);
+        applyGlazing(diffuseColor.rgb,panel);`)
+      .replace('#include <roughnessmap_fragment>', `#include <roughnessmap_fragment>
+        roughnessFactor = mix(roughnessFactor,.24,panel);`)
+      .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
+        normal = normalize(mix(normal,nonPerturbedNormal,panel));`)
+      .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
+        totalEmissiveRadiance += roomLight;`);
+  };
+  towerWall.customProgramCacheKey = () => 'concrete-tower';
+  return towerWall;
+}
 async function loadBuildingChunk(kind, info, ch) {
   const emcZones = kind === 'buildings' ? RW.emcZones : null;
   const g = await gltf.loadAsync(`${WURL}${kind}/${info.key}.glb`);
@@ -561,7 +624,7 @@ async function loadBuildingChunk(kind, info, ch) {
       } else {
         splitByNormal(geo);
         worldUV(geo, 3);
-        o.material = [roofMatFlat(), plainWallMat()];
+        o.material = [roofMatFlat(), plainWallMat(geo.boundingBox.max.y>30)];
       }
     }
   }
@@ -693,6 +756,16 @@ async function loadGroundChunk(ch) {
     if (props) group.add(props);
     // winkelpuien op straatniveau
     try { const sf = buildStorefronts(ch, RW); if (sf) group.add(sf); } catch (e) { console.warn('winkelpuien', ch.key, e); }
+    ch.details = [];
+    group.traverse(o => {
+      if (!o.userData.range) return;
+      ch.details.push(o);
+      // Houd bronmatrices intact bij het in- en uitlopen van het vak.
+      if (o.isInstancedMesh) {
+        o.userData.source = o.instanceMatrix.array.slice();
+        if (o.instanceColor) o.userData.colors = o.instanceColor.array.slice();
+      }
+    });
     scene.add(group);
     ch.ground = group; ch.gState = 2;
     // verre grond blijft als vangnet onder het detail (gaten in de BGT-vlakken), iets verzonken
@@ -709,11 +782,13 @@ function unloadGroundChunk(ch) {
   if (ch.ground) {
     scene.remove(ch.ground);
     ch.ground.traverse(o => {
-      if (o.isMesh || o.isInstancedMesh) {
-        o.geometry.dispose();
+      if (o.isMesh || o.isLine) {
+        if (o.isInstancedMesh) o.dispose();
+        if (!o.userData.sharedGeometry) o.geometry.dispose();
         if (o.userData.ownMaterial) (Array.isArray(o.material) ? o.material : [o.material]).forEach(m => m.dispose());
       }
     });
+    ch.details = null;
     ch.ground = null;
     RW.stats.ground--;
   }
@@ -726,6 +801,7 @@ let checkT = 0, loading = 0;
 const GROUND_IN = 430, GROUND_OUT = 560, HI_IN = 360, HI_OUT = 480;
 export function updateRealWorld(camera, dt, t, night = 0) {
   if (!RW.ready) return;
+  evening.value = night;
   updatePropsNight(night, dt);
   updateStorefrontsNight(night);
   if (waterMat) waterMat.userData.u.wTime.value = t;
@@ -736,6 +812,35 @@ export function updateRealWorld(camera, dt, t, night = 0) {
   const want = [];
   for (const ch of RW.chunks.values()) {
     const d = Math.hypot(ch.x - cx, ch.z - cz) - RW.chunkSize * .5;
+    for (const mesh of ch.details || []) {
+      const sphere = mesh.boundingSphere;
+      mesh.visible = camera.position.distanceToSquared(sphere.center) <
+        (sphere.radius + mesh.userData.range) ** 2;
+      const source = mesh.userData.source;
+      if (!mesh.visible || !source) continue;
+      const target = mesh.instanceMatrix;
+      const ids = mesh.userData.sourceIds ??= Int32Array.from({length:source.length/16},(_,i)=>i);
+      let count = 0, changed = false;
+      for (let i = 0; i < source.length; i += 16) {
+        const d2 = (source[i+12]-cx)**2 + (source[i+14]-cz)**2;
+        if (d2 > mesh.userData.range ** 2) continue;
+        const dst = count++ * 16;
+        if (ids[dst/16] === i/16) continue;
+        ids[dst/16] = i/16;
+        changed = true;
+        target.array.set(source.subarray(i,i+16), dst);
+        if (mesh.instanceColor) {
+          const c = i / 16 * 3;
+          mesh.instanceColor.array.set(mesh.userData.colors.subarray(c,c+3),dst/16*3);
+        }
+      }
+      mesh.count = count;
+      mesh.visible = count > 0;
+      if (changed) {
+        target.needsUpdate = true;
+        if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true;
+      }
+    }
     if (ch.groundFile) {
       if (d < GROUND_IN && ch.gState === 0) want.push([d, ch]);
       else if (d > GROUND_OUT && ch.gState === 2) unloadGroundChunk(ch);

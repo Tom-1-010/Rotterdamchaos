@@ -29,10 +29,15 @@ await step('collider verschijnt en verdwijnt met het object',async()=>{
 });
 await step('asset-object (echte GLB uit registry) wordt geladen',async()=>{
   const a=await rc(()=>rc.assets.get('polyhaven.street_lamp_01'));assert.ok(a,'asset ontbreekt in registry');
+  // De Erasmus MC-campus heeft al andere modellen geladen. Meet uitsluitend dit model.
+  const refs=()=>rc(()=>rc._ctx.assetLoader.models.get('polyhaven.street_lamp_01')?.refs??0);
+  const before=await refs();
   const id=await rc(()=>rc.world.addObject({kind:'furniture',asset:'polyhaven.street_lamp_01',position:[33,0,58]}));
-  await page.waitForFunction(id=>{const e=window.rc._ctx.runtime.live.get(id);return e&&e.obj.children.length>0;},id,{timeout:20000});
+  await page.waitForFunction(id=>{const e=window.rc._ctx.runtime.live.get(id);return e?.obj.children.some(o=>o.userData.assetId==='polyhaven.street_lamp_01');},id,{timeout:90000,polling:100});
   const st=await rc(()=>rc.assets.loadStats());assert.ok(st.models>=1&&st.instances>=1);
-  await rc(id=>rc.world.removeObject(id),id);assert.equal((await rc(()=>rc.assets.loadStats())).instances,0);
+  assert.equal(await refs(),before+1);
+  assert.equal(await rc(id=>rc.world.removeObject(id),id),true);
+  assert.equal(await refs(),before);
 });
 await step('materials.create + apply',async()=>{
   const m=await rc(()=>rc.materials.create({id:'test.rood',color:'#cc2222',roughness:.4}));assert.equal(m,'test.rood');

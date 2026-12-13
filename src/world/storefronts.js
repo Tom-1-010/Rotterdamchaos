@@ -226,6 +226,13 @@ export function buildStorefronts(ch, RW) {
     // u loopt langs t; zorg dat de rechterhand-regel klopt (t × up = n?)
     const F = (u, v, d) => [ox + tx * u + nx * d, g0 + v, oz + tz * u + nz * d];
     F.t = [tx, tz]; F.n = [nx, nz];
+    // Daktrim van de pui en regenpijp langs de buitenste stijl.
+    boxLocal(B.frame,F,.24,L-.24,3.6,3.69,-.02,.32);
+    if (L>7 && L<32 && roof-g0<22) {
+      const top = roof-g0-.25;
+      boxLocal(B.frame,F,.12,.215,.08,top,.09,.19);
+      for(let y=.45;y<top;y+=2.6) boxLocal(B.frame,F,.09,.245,y,y+.045,0,.215);
+    }
     const shop = Math.floor(hash(id * 7 + 3) * SHOPS.length);
     const inter = SHOPS[shop][3];
     const mods = Math.max(1, Math.round((L - .6) / 4.2)), w = (L - .6) / mods;
@@ -261,6 +268,7 @@ export function buildStorefronts(ch, RW) {
       } else panes.push([g0u, g1u, .35, H, 0]);
       for (const [p0, p1, v0, v1] of panes) {
         const Wp = p1 - p0;
+        if (v0>0) boxLocal(B.plinth,F,p0,p1,v0-.045,v0+.035,.08,.23);
         B.glass.quad(F(p0, v0, .05), F(p1, v0, .05), F(p1, v1, .05), F(p0, v1, .05), [nx, 0, nz],
           [[0, v0], [Wp, v0], [Wp, v1], [0, v1]], [tx, tz, nx, nz], [Wp, H + .45, inter, 4.5]);
       }
@@ -301,6 +309,8 @@ export function buildStorefronts(ch, RW) {
   const inst = (model, items, scale = 1) => {
     if (!model || !items.length) return;
     const m = new THREE.InstancedMesh(model.geometry, model.materials, items.length);
+    m.userData.sharedGeometry = true;
+    m.userData.range = 115;
     const M = new THREE.Matrix4(), Q = new THREE.Quaternion(), S = new THREE.Vector3(scale, scale, scale), V = new THREE.Vector3(), E = new THREE.Euler();
     items.forEach((it, i) => m.setMatrixAt(i, M.compose(V.set(it[0], it[1], it[2]), Q.setFromEuler(E.set(0, it[3], 0)), S)));
     m.castShadow = true; m.receiveShadow = true; m.computeBoundingSphere(); m.matrixAutoUpdate = false;

@@ -20,7 +20,7 @@ scene.fog=new THREE.Fog(0xc4d0da,220,2400);
 export const camera=new THREE.PerspectiveCamera(60,innerWidth/innerHeight,.25,5200);
 camera.position.set(-300,60,-300);
 
-export const hemi=new THREE.HemisphereLight(0xdfe8f2,0x8a8478,.35);scene.add(hemi);
+export const hemi=new THREE.HemisphereLight(0xdfe8f2,0xb1aaa0,.35);scene.add(hemi);
 export const sunLight=new THREE.DirectionalLight(0xfff1de,2.6);
 sunLight.castShadow=true;
 export const SHADOW_R=innerWidth<820?70:105;
@@ -65,7 +65,7 @@ export const skyDome=new THREE.Mesh(new THREE.SphereGeometry(4000,48,24),skyMat)
     pos[i*3]=r*Math.sin(ph)*Math.cos(th);pos[i*3+1]=r*Math.cos(ph);pos[i*3+2]=r*Math.sin(ph)*Math.sin(th);
   }
   const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.BufferAttribute(pos,3));
-  var starMat=new THREE.PointsMaterial({color:0xffffff,size:2.2,sizeAttenuation:false,transparent:true,opacity:0,fog:false});
+  var starMat=new THREE.PointsMaterial({color:0xffffff,size:1.15,sizeAttenuation:false,transparent:true,opacity:0,fog:false});
   const stars=new THREE.Points(g,starMat);stars.name='stars';skyDome.add(stars);scene.userData.starMat=starMat;
 }
 // zon- en maan-sprite

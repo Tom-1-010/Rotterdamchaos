@@ -27,7 +27,7 @@ export const seedScript=seed=>`(()=>{let a=${seed>>>0};Math.random=function(){a|
 
 export async function openGame(server,{width=1280,height=720,seed=1337,query='autostart=1&ao=0&gfx=high&adaptive=0',mobile=false,timeout=480000}={}){
   const {chromium}=loadPlaywright();
-  const browser=await chromium.launch({args:['--use-gl=angle','--use-angle=swiftshader','--enable-unsafe-swiftshader','--ignore-gpu-blocklist','--no-sandbox']});
+  const browser=await chromium.launch({executablePath:process.env.CHROME,args:['--use-gl=angle','--use-angle=swiftshader','--enable-unsafe-swiftshader','--ignore-gpu-blocklist','--no-sandbox']});
   const ctx=await browser.newContext({viewport:{width,height},deviceScaleFactor:1,hasTouch:mobile,isMobile:mobile});
   await ctx.addInitScript(seedScript(seed));
   const page=await ctx.newPage();
