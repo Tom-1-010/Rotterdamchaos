@@ -7,3 +7,5 @@ test/visual/current/
 test/visual/diff/
 test/visual/report.json
 test/visual/vehicle-current/
+.cache/
+data/streetref/**/queue.json

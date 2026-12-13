@@ -13,6 +13,7 @@
     "qa:visual": "node scripts/visual-qa.mjs",
     "qa:vehicles": "node scripts/vehicle-qa.mjs",
     "rc": "node scripts/rc.mjs",
+    "world:osm": "NODE_USE_ENV_PROXY=1 node tools/worldgen/overture.mjs && node tools/worldgen/osm-build.mjs",
     "test:e2e": "node test/e2e/api.mjs && node test/e2e/editor.mjs && node test/e2e/devworld.mjs && node test/e2e/vehicles.mjs",
     "assets:vehicles": "node scripts/build-vehicle-assets.mjs"
   },

@@ -1,5 +1,5 @@
 /* Dev-only Vite-plugin: laat de browser-API (rc.world.save, rc.assets.import) permanent naar de repository schrijven.
-   Alleen actief in `vite dev`; schrijft uitsluitend naar config/worlds/** en public/assets/**. Niet aanwezig in productiebuilds. */
+   Alleen actief in `vite dev`; schrijft uitsluitend naar config/worlds/**, public/assets/** en data/streetref/** (metadata); beelden worden alleen gelezen uit .cache/streetref. Niet aanwezig in productiebuilds. */
 import {formatDistrictJSON} from '../src/world/format.js';
 import fs from 'node:fs/promises';
 import path from 'node:path';
@@ -13,9 +13,11 @@ export default function rcPlugin(){
     configureServer(server){
       server.middlewares.use(async(req,res,next)=>{
         if(!req.url?.startsWith('/__rc/'))return next();
-        if(req.method!=='POST')return send(res,405,{error:'POST vereist'});
         const host=(req.headers.host||'').split(':')[0];
         if(!['localhost','127.0.0.1','[::1]'].includes(host))return send(res,403,{error:'alleen localhost'});
+        const im=req.method==='GET'&&req.url.match(/^\/__rc\/streetref\/img\/([A-Za-z0-9_.-]+)\.jpg(?:\?(.*))?$/);
+        if(im){try{const {viewFile}=await import('./lib/streetref/api.mjs');const q=new URLSearchParams(im[2]||'');const b=await viewFile(im[1],{az:q.get('az'),fov:q.get('fov')||70});res.setHeader('content-type','image/jpeg');res.setHeader('cache-control','max-age=3600');return res.end(b);}catch{return send(res,404,{error:'geen beeld in cache (rc streetref download)'});}}
+        if(req.method!=='POST')return send(res,405,{error:'POST vereist'});
         try{
           const body=await readBody(req);
           if(req.url==='/__rc/world/save'){
@@ -35,6 +37,8 @@ export default function rcPlugin(){
             await fs.rename(f+'.opt',f);Object.assign(a,{dimensions:meta.dimensions,cost:meta.cost});await saveRegistry(reg);
             return send(res,200,meta);
           }
+          const sr=req.url.match(/^\/__rc\/streetref\/([a-zA-Z]+)$/);
+          if(sr){const {handle}=await import('./lib/streetref/api.mjs');return send(res,200,await handle(sr[1],body));}
           send(res,404,{error:'onbekende route'});
         }catch(e){send(res,500,{error:e.message});}
       });

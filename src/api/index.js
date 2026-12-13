@@ -1,5 +1,6 @@
 import {searchAll} from '../assets/providers/index.js';
 import {WORLD_ASSET_REGISTRY_URL} from './constants.js';
+import {createStreetRef} from './streetref.js';
 
 /* AI Development Interface — `window.rc` (alleen in dev of met ?rc=1).
    Eén programmeerbaar oppervlak voor Claude, de editor en tests. Alle methoden zijn synchroon tenzij ze een Promise teruggeven.
@@ -115,5 +116,6 @@ export function createApi(ctx){
     },
     version:'1'
   };
+  api.streetref=createStreetRef(ctx);
   return api;
 }

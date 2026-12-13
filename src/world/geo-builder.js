@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import {mulberry32} from '../engine/random.js';
+import {BRICKS,TALL} from './facade-palette.js';
 
 /* Runtime-bouwer voor 'geo-layer'-objecten: zet features van één chunk/laag om in samengevoegde meshes (1–3 draw calls per laag).
    Gebouwen zijn LoD1-blokken met echte voetafdruk en hoogte (3D BAG) — tijdelijke vervanging tot hoogwaardige gevelassets. */
@@ -43,7 +44,6 @@ function wall(b,ring,y0,y1,col){
   }
 }
 const hex=(h)=>{const c=new THREE.Color(h);return [c.r,c.g,c.b];};
-const BRICKS=['#8a4b3a','#7c4a3c','#9a5a45','#a06a52','#6f4637','#b0a48f','#8d8a85','#c2b9a6'];
 
 export function buildGeoLayerObject(o){
   const {layer,features,seed}=o.props,rnd=mulberry32(seed),g=new THREE.Group();g.name='geo-'+layer;
@@ -52,9 +52,10 @@ export function buildGeoLayerObject(o){
     const b=new Builder(),m=mat('bld',()=>std('#ffffff',{vertexColors:true,roughness:.85}));
     for(const f of features){
       const base=hex(BRICKS[Math.floor(rnd()*BRICKS.length)]),tall=f.h>30;
-      const col=tall?hex(['#7d8a96','#9aa6b0','#66727d','#b9c2c9'][Math.floor(rnd()*4)]):base;
+      const dflt=tall?hex(TALL[Math.floor(rnd()*TALL.length)]):base;
+      const col=f.fc?hex(f.fc):dflt;   // fc = via streetref geaccepteerde gevelkleur (onzekere reconstructies hebben fcs.u=1)
       wall(b,f.ring,0,f.h,col);
-      const roofCol=tall?[.45,.47,.5]:[.32,.28,.27];fillPolygon(b,f.ring,f.holes,f.h,roofCol,[0,1,0]);
+      const roofCol=f.rc?hex(f.rc):tall?[.45,.47,.5]:[.32,.28,.27];fillPolygon(b,f.ring,f.holes,f.h,roofCol,[0,1,0]);
     }
     mk(b,m,{name:'buildings'});
     g.userData.colliders=features.map(f=>{const c=clean(f.ring);let x1=1e9,z1=1e9,x2=-1e9,z2=-1e9;for(const [x,z] of c){x1=Math.min(x1,x);x2=Math.max(x2,x);z1=Math.min(z1,z);z2=Math.max(z2,z);}return [o.position[0]+x1,o.position[2]+z1,o.position[0]+x2,o.position[2]+z2];});   // grove AABB per gebouw (voetafdruk-bbox)

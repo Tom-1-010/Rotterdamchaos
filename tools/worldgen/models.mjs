@@ -23,6 +23,13 @@ const MODELS = [
   // terrassen en plantenbakken voor horeca-puien
   {id: 'terrace_set', asset: 'outdoor_table_chair_set_01', ratio: 0.25},
   {id: 'planter', asset: 'planter_box_01', ratio: 0.12},
+  // De Après Skihut (Stadhuisplein): interieur
+  {id: 'barrel', asset: 'wine_barrel_01', ratio: 0.4},
+  {id: 'wood_table', asset: 'WoodenTable_02', ratio: 1},
+  {id: 'stool', asset: 'painted_wooden_stool', ratio: 1},
+  {id: 'bar_stool', asset: 'bar_chair_round_01', ratio: 0.12},
+  {id: 'hanging_lamp', asset: 'hanging_industrial_lamp', ratio: 0.25},
+  {id: 'chalkboard', asset: 'standing_chalkboard_01', ratio: 1},
 ];
 
 async function main() {

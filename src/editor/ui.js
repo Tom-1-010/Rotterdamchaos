@@ -14,7 +14,7 @@ export const CSS=`
 #rc-editor .row input,#rc-editor .row select{flex:1;min-width:0}
 #rc-editor .it{padding:2px 8px;cursor:pointer;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}#rc-editor .it:hover{background:#2c3440}#rc-editor .it.sel{background:#2f6fda}
 #rc-editor .grp{padding:3px 8px;color:#8fb4ff;background:#1b1f26;cursor:pointer}
-#rc-editor .tabs{display:flex;gap:2px;background:#1b1f26;padding:3px 6px}#rc-editor .tabs button.on{background:#2f6fda}
+#rc-editor .tabs{display:flex;flex-wrap:wrap;gap:2px;background:#1b1f26;padding:3px 6px}#rc-editor .tabs button.on{background:#2f6fda}
 #rc-editor .body{flex:1;overflow:auto;padding:4px 8px;font-family:ui-monospace,monospace;font-size:11px}
 #rc-editor .log{white-space:pre-wrap;word-break:break-word}#rc-editor .err{color:#ff8b8b}#rc-editor .warn{color:#ffd277}
 #rc-editor canvas{background:#111;border:1px solid #333}

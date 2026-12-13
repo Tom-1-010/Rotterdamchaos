@@ -22,71 +22,67 @@
  "scenes": [
   {
    "name": "straatniveau",
-   "desc": "Winkelstraat op ooghoogte vanaf de spawn",
+   "desc": "Lijnbaan (winkelpromenade) op ooghoogte",
    "camera": {
     "position": [
-     32,
-     1.8,
-     62
+     -610,
+     0.7,
+     -1270
     ],
     "target": [
-     32,
-     3,
-     40
+     -640,
+     1.5,
+     -1370
     ]
    }
   },
   {
    "name": "winkelstraat",
-   "desc": "Winkelpuien en gevels dicht bij",
+   "desc": "Markthal en Binnenrotte vanaf het plein",
    "camera": {
     "position": [
-     30,
-     2.4,
-     40
+     60,
+     2.7,
+     -1300
     ],
     "target": [
-     35,
-     3.5,
-     28
+     41,
+     12,
+     -1213
     ]
    }
   },
   {
    "name": "erasmusbrug",
-   "desc": "Erasmusbrug vanaf de zuidoever",
+   "desc": "Erasmusbrug en De Rotterdam over de Maas vanaf de Leuvehaven",
    "camera": {
     "position": [
-     -150,
-     9,
-     222
+     -280,
+     12,
+     40
     ],
     "target": [
-     -80,
-     36,
-     252
+     30,
+     45,
+     170
     ]
-   },
-   "settleMs": 1500,
-   "fov": 60
+   }
   },
   {
    "name": "skyline",
-   "desc": "Rotterdamse skyline vanaf Kop van Zuid-kade",
+   "desc": "Kop van Zuid-skyline vanaf de Boompjes (vogelvlucht)",
    "camera": {
     "position": [
-     -30,
-     14,
-     300
+     -60,
+     35,
+     -480
     ],
     "target": [
-     -40,
-     45,
-     120
+     150,
+     70,
+     330
     ]
-   },
-   "fov": 62,
-   "settleMs": 1500
+   }
   },
   {
    "name": "voertuig",
@@ -96,7 +92,8 @@
     "index": 0,
     "distance": 6.5,
     "height": 1.7
-   }
+   },
+   "diffMax": 6
   },
   {
    "name": "personage",
@@ -109,62 +106,62 @@
     "targetHeight": 1.2
    },
    "fov": 40,
-   "diffMax": 8
+   "diffMax": 80
   },
   {
    "name": "nacht",
-   "desc": "Nachtelijke straat",
+   "desc": "Coolsingel bij nacht (lantaarns, ramen)",
    "timeOfDay": 23,
    "camera": {
     "position": [
-     32,
-     2.6,
-     68
+     -350,
+     25,
+     -1000
     ],
     "target": [
-     32,
-     3,
-     40
+     -390,
+     2,
+     -1140
+    ]
+   },
+   "diffMax": 12
+  },
+  {
+   "name": "water",
+   "desc": "Nieuwe Maas met veerdienst/watertaxi's, Erasmusbrug op de achtergrond",
+   "camera": {
+    "position": [
+     -200,
+     8,
+     480
+    ],
+    "target": [
+     -150,
+     4,
+     250
     ]
    }
   },
   {
-   "name": "water",
-   "desc": "Nieuwe Maas, laag over het water",
-   "camera": {
-    "position": [
-     -30,
-     3,
-     216
-    ],
-    "target": [
-     -120,
-     3,
-     232
-    ]
-   },
-   "settleMs": 1200
-  },
-  {
    "name": "verkeer",
-   "desc": "Kruispunt met verkeer na 20 s simulatie",
+   "desc": "Coolsingel op straatniveau: tramsporen, fietspad en verkeer",
    "camera": {
     "position": [
-     14,
-     7,
-     100
+     -342,
+     3.8,
+     -1025
     ],
     "target": [
-     0,
-     1,
-     80
+     -385,
+     2.4,
+     -1130
     ]
    },
-   "simulateMs": 20000
+   "diffMax": 3
   },
   {
    "name": "mobiel",
-   "desc": "Mobiele weergave (portret, touch-HUD)",
+   "desc": "Lijnbaan op telefoonformaat met touch-HUD",
    "viewport": {
     "width": 390,
     "height": 844
@@ -172,18 +169,79 @@
    "mobile": true,
    "camera": {
     "position": [
-     32,
-     1.9,
-     62
+     -610,
+     0.7,
+     -1270
     ],
     "target": [
-     32,
-     3,
-     40
+     -640,
+     1.5,
+     -1370
     ]
    },
    "fov": 70,
    "hud": true
+  },
+  {
+   "name": "brug-vogelvlucht",
+   "desc": "Boompjes, Willemsplein en Erasmusbrug van boven",
+   "camera": {
+    "position": [
+     -300,
+     30,
+     -300
+    ],
+    "target": [
+     40,
+     40,
+     180
+    ]
+   }
+  },
+  {
+   "name": "tramhalte",
+   "desc": "Echte RET-halte Beurs (OSM) met haltepaal",
+   "focus": {
+    "type": "stop",
+    "name": "Beurs",
+    "distance": 3.2
+   },
+   "fov": 50,
+   "diffMax": 3
+  },
+  {
+   "name": "stadhuisplein",
+   "desc": "Stadhuisplein: terrassen, wintertuinen en De Après Skihut (luchtfoto-gemeten)",
+   "camera": {
+    "position": [
+     -612,
+     1.8,
+     -1468
+    ],
+    "target": [
+     -622,
+     3.0,
+     -1490
+    ]
+   },
+   "fov": 60
+  },
+  {
+   "name": "skihut",
+   "desc": "Interieur De Après Skihut (Stadhuisplein 29), begaanbaar",
+   "camera": {
+    "position": [
+     -635.44,
+     0.77,
+     -1486.19
+    ],
+    "target": [
+     -641.05,
+     0.32,
+     -1491.92
+    ]
+   },
+   "fov": 62
   },
   {
    "name": "dev-overzicht",
