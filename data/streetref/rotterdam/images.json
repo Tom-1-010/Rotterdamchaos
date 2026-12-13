@@ -20044,7 +20044,12 @@
    "chunk": "0,4",
    "analysis": "pending",
    "fetchedAt": "2026-12-13",
-   "score": 0.42
+   "score": 0.474,
+   "sha": "04a395397c3d935122b4ab1b",
+   "quality": {
+    "luma": 0.565,
+    "contrast": 0.317
+   }
   },
   {
    "id": "commons.28153995",
@@ -20176,7 +20181,12 @@
    "chunk": "-1,4",
    "analysis": "pending",
    "fetchedAt": "2026-12-13",
-   "score": 0.42
+   "score": 0.471,
+   "sha": "cb14b18004ea817ebfddda76",
+   "quality": {
+    "luma": 0.572,
+    "contrast": 0.226
+   }
   },
   {
    "id": "commons.31653815",
@@ -20478,7 +20488,12 @@
    "chunk": "-2,4",
    "analysis": "pending",
    "fetchedAt": "2026-12-13",
-   "score": 0.42
+   "score": 0.486,
+   "sha": "ebe4f3ed3bafe4e7ed7e3dd3",
+   "quality": {
+    "luma": 0.535,
+    "contrast": 0.339
+   }
   },
   {
    "id": "commons.36930656",
@@ -20780,7 +20795,12 @@
    "chunk": "3,0",
    "analysis": "pending",
    "fetchedAt": "2026-12-13",
-   "score": 0.378
+   "score": 0.433,
+   "sha": "107ebe30b6afa359c234ceea",
+   "quality": {
+    "luma": 0.436,
+    "contrast": 0.231
+   }
   },
   {
    "id": "commons.46742449",
@@ -24150,7 +24170,12 @@
    "chunk": "-2,3",
    "analysis": "pending",
    "fetchedAt": "2026-12-13",
-   "score": 0.42
+   "score": 0.487,
+   "sha": "87b30d84b3f9e2fff17233f6",
+   "quality": {
+    "luma": 0.467,
+    "contrast": 0.233
+   }
   },
   {
    "id": "commons.64250088",
@@ -24452,7 +24477,12 @@
    "chunk": "3,1",
    "analysis": "pending",
    "fetchedAt": "2026-12-13",
-   "score": 0.262
+   "score": 0.305,
+   "sha": "26aa329f1a5aac0b9d1f2c6b",
+   "quality": {
+    "luma": 0.408,
+    "contrast": 0.258
+   }
   },
   {
    "id": "commons.73607359",
@@ -27048,7 +27078,12 @@
    "chunk": "3,0",
    "analysis": "pending",
    "fetchedAt": "2026-12-13",
-   "score": 0.261
+   "score": 0.314,
+   "sha": "39e656c474738e18b706c845",
+   "quality": {
+    "luma": 0.434,
+    "contrast": 0.355
+   }
   },
   {
    "id": "commons.97800703",
@@ -38678,7 +38713,12 @@
    "chunk": "2,1",
    "analysis": "pending",
    "fetchedAt": "2026-12-13",
-   "score": 0.42
+   "score": 0.484,
+   "sha": "7ebb1332ddf7133955225646",
+   "quality": {
+    "luma": 0.459,
+    "contrast": 0.297
+   }
   },
   {
    "id": "mapillary.1406963839661811",
@@ -41324,7 +41364,12 @@
    "chunk": "0,3",
    "analysis": "pending",
    "fetchedAt": "2026-12-13",
-   "score": 0.42
+   "score": 0.499,
+   "sha": "80adc6d844395b849e4bf344",
+   "quality": {
+    "luma": 0.502,
+    "contrast": 0.215
+   }
   },
   {
    "id": "mapillary.1516968392235306",
@@ -44058,7 +44103,12 @@
    "chunk": "0,4",
    "analysis": "pending",
    "fetchedAt": "2026-12-13",
-   "score": 0.42
+   "score": 0.489,
+   "sha": "7462eb8d659adf88ad3f6088",
+   "quality": {
+    "luma": 0.472,
+    "contrast": 0.261
+   }
   },
   {
    "id": "mapillary.164994878782342",
@@ -44240,7 +44290,12 @@
    "chunk": "3,0",
    "analysis": "pending",
    "fetchedAt": "2026-12-13",
-   "score": 0.331
+   "score": 0.399,
+   "sha": "c2ec4c18d7753b048c3f19aa",
+   "quality": {
+    "luma": 0.53,
+    "contrast": 0.311
+   }
   },
   {
    "id": "mapillary.165751062036365",
@@ -45493,7 +45548,12 @@
    "chunk": "3,0",
    "analysis": "pending",
    "fetchedAt": "2026-12-13",
-   "score": 0.343
+   "score": 0.408,
+   "sha": "4d7ee456bc4ad0000904b0b2",
+   "quality": {
+    "luma": 0.536,
+    "contrast": 0.283
+   }
   },
   {
    "id": "mapillary.1721625471940078",
@@ -51170,7 +51230,12 @@
    "chunk": "2,1",
    "analysis": "pending",
    "fetchedAt": "2026-12-13",
-   "score": 0.347
+   "score": 0.418,
+   "sha": "169289ca2f9539cee00f8597",
+   "quality": {
+    "luma": 0.478,
+    "contrast": 0.269
+   }
   },
   {
    "id": "mapillary.2119099868476515",
@@ -60653,7 +60718,12 @@
    "chunk": "2,1",
    "analysis": "pending",
    "fetchedAt": "2026-12-13",
-   "score": 0.331
+   "score": 0.399,
+   "sha": "7160a8043595332a2a6d88cf",
+   "quality": {
+    "luma": 0.53,
+    "contrast": 0.281
+   }
   },
   {
    "id": "mapillary.2947720035499626",
@@ -74196,7 +74266,12 @@
    "chunk": "2,1",
    "analysis": "pending",
    "fetchedAt": "2026-12-13",
-   "score": 0.347
+   "score": 0.412,
+   "sha": "d3e3b1e820a8c11899389181",
+   "quality": {
+    "luma": 0.462,
+    "contrast": 0.267
+   }
   },
   {
    "id": "mapillary.446686954629357",
