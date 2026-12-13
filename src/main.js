@@ -6,6 +6,7 @@ import {EffectComposer} from 'three/examples/jsm/postprocessing/EffectComposer.j
 import {RenderPass} from 'three/examples/jsm/postprocessing/RenderPass.js';
 import {GTAOPass} from 'three/examples/jsm/postprocessing/GTAOPass.js';
 import {OutputPass} from 'three/examples/jsm/postprocessing/OutputPass.js';
+import {initTrafficLights,addTrafficLightJunction,getSignal,updateTrafficLights,TL} from './world/trafficlights.js';
 import {initDetails,addGroundAO,addBuildingFacades,addSidewalkKit,addStreetLamp,addTrafficSign,addTree,addHedge,finishDetails,updateDetails,detailStats} from './world/details.js';
 import * as THREE from 'three';
 import {mergeGeometries,toCreasedNormals} from 'three/examples/jsm/utils/BufferGeometryUtils.js';
@@ -1163,6 +1164,24 @@ function placeTrafficSigns(){
     const type=n.z>=280?(r<.5?'max30':'fiets'):r<.3?'max50':r<.55?'voorrang':r<.75?'fiets':r<.88?'max30':'parking';
     addTrafficSign(x,z,ry,type);
     if(r>.6){const[ox2,oz2,ry2]=corners[(Math.floor(r*4)+2)%4];if(!pointInAnyCollider(n.x+ox2,n.z+oz2,.3))addTrafficSign(n.x+ox2,n.z+oz2,ry2,r>.8?'voorrang':'max50');}
+  }
+}
+// Nederlandse verkeerslichten op kruispunten met 3+ takken; de regeling stuurt ook het verkeer aan.
+const signalNodes=new Set();
+function placeTrafficLights(){
+  initTrafficLights(scene);
+  for(const n of nodeList){
+    if(n.neighbors.length<3||inWater(n.x,n.z)||Math.abs(n.x)>245||n.z>245||n.z<-245)continue;
+    const dirs=[];
+    for(const k of n.neighbors){
+      const o=nodes.get(k);if(!o)continue;
+      const dx=Math.sign(o.x-n.x),dz=Math.sign(o.z-n.z);
+      if((dx!==0)===(dz!==0))continue;
+      dirs.push([dx,dz]);
+    }
+    if(dirs.length<3)continue;
+    addTrafficLightJunction(n.x,n.z,dirs,(x,z)=>pointInAnyCollider(x,z,.3)||inWater(x,z));
+    signalNodes.add(nodeKey(n.x,n.z));
   }
 }
 function placeStreetSigns(){
@@ -3244,6 +3263,17 @@ function updateTraffic(v,dt){
   const look=v.type==='truck'?13:9;
   const blocker=obstacleAhead(v,look);
   let desired=v.maxSpeed*(Math.abs(st.diff)>1.1?.35:Math.abs(st.diff)>.5?.65:1);
+  // verkeerslicht: stoppen voor de stopstreep bij rood (en bij geel als remmen nog kan)
+  if(signalNodes.has(v.targetNode)){
+    const ahead=(nxt.x-pos.x)*hv.x+(nxt.z-pos.z)*hv.z-TL.STOP_LINE;
+    if(ahead>-.5&&ahead<45){
+      const sig=getSignal(nxt.x,nxt.z,Math.abs(hv.x)>Math.abs(hv.z)?'x':'z');
+      const canStop=ahead>Math.max(1.5,v.speed*v.speed/14);
+      if(sig==='red'||(sig==='yellow'&&canStop)){
+        desired=Math.min(desired,ahead<1.2?0:Math.sqrt(2*3.2*Math.max(0,ahead-1)));
+      }
+    }
+  }
   if(blocker){
     if(blocker.spd<1)desired=0;
     else desired=Math.min(desired,blocker.spd*.95);
@@ -4495,6 +4525,7 @@ function initWorld(){
   plantStreetlights();
   placeStreetSigns();
   placeTrafficSigns();
+  placeTrafficLights();
   scatterProps();
   buildClouds();
   finishDetails();
@@ -4589,6 +4620,7 @@ function simulate(nowMs,step,render=true){
     for(const v of vehicles)v.group.visible=v.group.position.distanceToSquared(camera.position)<(scene.fog.far+10)**2;
     for(const ped of peds)ped.group.visible=ped.group.position.distanceToSquared(camera.position)<(scene.fog.far+3)**2;
     updateDetails(camera.position,scene.fog.far);
+    updateTrafficLights(camera.position,nightFactor,scene.fog.far);
     showAwnings(camera.position,player.group.position);
     renderFrame(dtRaw);
   }
