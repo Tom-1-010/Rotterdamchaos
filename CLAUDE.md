@@ -28,10 +28,11 @@ src/world/             geometry (water/brughoogte), navgraph (verkeersgraaf), ge
                        format (compacte JSON), details/materials/rotterdam/shopping-street (legacy procedurele bouwers),
                        realworld (ECHTE stad: 3D Rotterdam-tiles, 3D BGT, NWB; dit is de hoofdwereld 'legacy'), streetprops, trams, boats,
                        osm-data (puur: koppelt public/world/osm.json — haltes, verkeerslichten, maxspeed, zebra's — aan de game),
-                       stadhuisplein (Stadhuisplein + begaanbare De Après Skihut; gemeten op PDOK-luchtfoto)
+                       stadhuisplein (Stadhuisplein + begaanbare De Après Skihut; gemeten op PDOK-luchtfoto),
+                       maastoren(-data) (Maastoren-replica uit 3D BAG LoD2.2 + lobby + koopwoningen; zie docs/MAASTOREN.md), parts (gedeelde bouwhulpen)
 src/entities/          registry (vehicles/peds/pickups-lijsten), people (Rocketbox-avatars)
 src/systems/           audio (gesynthetiseerd), trafficlights
-src/game/              inventory (+wheel UI), legacy procedurele voertuigmodellen (fallback voor truck/bus)
+src/game/              inventory (+wheel UI), money (wallet), property (koopwoningen), maastoren-ui (lift/makelaar), legacy procedurele voertuigmodellen
 src/vehicles/         catalogus, parametrische auteur, GLB-runtime/rig, deuren/lichten/schade, voertuiginventaris, HUD
 src/assets/            schema (assetrecord+validatie+budgetten), registry (AssetRegistry), loader (GLB/PBR/HDRI + cache + refcount), materials (MaterialLibrary),
                        textures (legacy canvastexturen), providers/ (polyhaven, ambientcg, sketchfab)
@@ -72,7 +73,7 @@ Beschikbaar in dev of met `?rc=1`. Synchroon tenzij vermeld. Alles wat de editor
 | `rc.vehicles.setPart(id,part,open)/setColor/setLights/setIndicator/setDamage/setHandling/setLOD/repair` | Vehicle Studio-besturing (deuren, motorkap, klep, spiegels, lak, lampen, schade, LOD, rijeigenschappen) |
 | `rc.editor.enable()/disable()/select(id)/setTool()/place(cfg)/focus(id)/snapshot()` | Editor |
 
-Test-hooks (altijd aanwezig): `window.advanceTime(ms)` (vaste stappen + render), `window.render_game_to_text()`.
+Test-hooks (altijd aanwezig): `window.advanceTime(ms)` (vaste stappen + render), `window.render_game_to_text()`, `window.__maastoren` (teleport/ride/buy/pose, zie `docs/MAASTOREN.md`).
 
 **CLI** (`node scripts/rc.mjs …`, uitvoer = JSON, exitcode ≠ 0 bij fouten):
 `assets search|import|list|info|search-local|validate|optimize`, `world list|validate|export`, `geo fetch <3dbag|bgt> --district d --bbox minX,minY,maxX,maxY` (RD!), `geo build <district>`, `eval "<js>" [--world w] [--advance ms] [--screenshot pad]` (voert JS uit tegen `window.rc` in een headless game), `qa run|compare|list [--scene n] [--update-baseline]`.
@@ -162,6 +163,7 @@ Console-errors bij opstarten; spel niet meer startbaar (`#startBtn`, `?autostart
 | 6 Overige stadsdelen | **Niet gestart.** |
 | 7 OSM-verrijking echte stad | **Klaar en getest** (unit `osm-data.test.js`, smoke, visuele QA): echte tramhaltes + haltepalen + bestemmingsborden, 137 echte verkeerslichtkruisingen, OSM-maxsnelheden voor AI-verkeer, veerdienst/waterbus/watertaxi's, kaartlaag, bezorgklussen naar echte zaken, zebrapaden op 687 OSM-oversteekplaatsen, winkelborden met echte zaaknamen (bordatlas per chunk). Beperking: lijnnummers maar deels uit OSM; bootmodellen procedureel. |
 | 8 Stadhuisplein + Skihut | **Klaar en getest** (unit `stadhuisplein.test.js`, smoke-stap 'Skihut begaanbaar', QA-scenes `stadhuisplein`/`skihut`): terrasvelden, wintertuinen met echte naamborden, parasols, schermen, heaters, monumentplateau, De Après Skihut met chaletgevel en interieur. Mechanisme `RW.addInterior` (eigen wanden, deur in pandcontour, camera binnen, fotomodel weggesneden) is herbruikbaar voor andere panden. Beperking: geen Street View/Google-beelden gebruikt (niet toegankelijk/ToS); gevels zijn naar luchtfoto en OSM, interieur is een interpretatie. |
+| 9 Maastoren + koopwoningen | **Klaar en getest** (unit `maastoren.test.js`, smoke-stap 'Maastoren', QA-scenes `mt-*`): replica uit 3D BAG LoD 2.2 met gevel-shader (antraciet→zilverwit), plint/entree/luifel en omgeving, begaanbare lobby met liften, Rivierstudio (40e) en Maas Penthouse (42e–43e) volledig ingericht (CC0 Poly Haven + procedureel), kopen/bezichtigen/slapen/thuisbasis in de savegame. Interieurs met verdiepingen via `RW.addInterior({level:true})`. Beperking: geen echte interieurfoto's bereikbaar (Wikimedia 429, brochurehost geblokkeerd); woningen zijn fictief (de toren is een kantoorgebouw). |
 
 ## 14. Licenties
 

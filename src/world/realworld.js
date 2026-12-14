@@ -12,6 +12,7 @@ import {buildProps, updatePropsNight} from './streetprops.js';
 import {loadEmcData, EMC_URL, prepareZones, cullGeometry, cullGeometryBy} from './emc-data.js';
 import {services, buildStorefronts, updateStorefrontsNight} from './storefronts.js';
 import {registerStadhuisplein} from './stadhuisplein.js';
+import {registerMaastoren} from './maastoren.js';
 
 const BASE = (import.meta.env && import.meta.env.BASE_URL) || '/';
 const WURL = BASE + 'world/', TURL = BASE + 'textures/', MURL = BASE + 'models/props/';
@@ -84,7 +85,7 @@ RW.deckAt = (x, z) => {
 };
 // Hoogte van het oppervlak waar iets op y staat (brugdek of maaiveld)
 RW.height = (x, z, y) => {
-  if (RW.interiors.length) { const I = RW.interiorAt(x, z); if (I) return I.floor; }
+  if (RW.interiors.length) { const I = RW.interiorAt(x, z, 0, y); if (I) return I.floor; }
   let g = RW.groundAt(x, z);
   if (g < RW.waterLevel && RW.water(x, z)) g = RW.waterLevel;
   if (y !== undefined) {
@@ -126,12 +127,18 @@ RW.inBounds = (x, z, pad = 0) => T && x > T.x0 + pad && z > T.z0 + pad && x < T.
 // Lokaal stelsel: u langs de gevel (+u = rechts gezien van buiten), v naar binnen (−v = voorgevel/buiten).
 // Binnen het interieur gelden de eigen wanden als botsing i.p.v. de pandcontouren; de BGT-contour is
 // bij de deur open. Losse extra wandsegmenten (bijv. paviljoens) staan in RW.extraSegs.
+// Verdiepingen: een interieur met `level: true` (bijv. een woning op 150 m hoogte) telt alleen mee als de
+// opgegeven hoogte y tussen vloer en plafond ligt; zonder y bestaat het niet (voetgangers, verkeer, dakraster).
+// Een begane-grondinterieur vervalt boven zijn plafond. Een interieur zonder `door` is rondom dicht (lift).
+// extraSegs-elementen: [ax, az, bx, bz] (alle hoogtes) of [ax, az, bx, bz, y0, y1] (alleen tussen y0 en y1).
 RW.interiors = [];
 RW.extraSegs = [];
 const toLocal = (I, x, z) => { const dx = x - I.cx, dz = z - I.cz, c = Math.cos(I.yaw), s = Math.sin(I.yaw); return [dx * c - dz * s, dx * s + dz * c]; };
 const toWorld = (I, u, v) => { const c = Math.cos(I.yaw), s = Math.sin(I.yaw); return [I.cx + u * c + v * s, I.cz - u * s + v * c]; };
-RW.interiorAt = (x, z, pad = 0) => {
+const levelOk = (I, y) => I.level ? (y !== undefined && y > I.floor - 1.2 && y < I.ceil + .5) : (y === undefined || y < I.ceil + 1.5);
+RW.interiorAt = (x, z, pad = 0, y) => {
   for (const I of RW.interiors) {
+    if (!levelOk(I, y)) continue;
     const r = I.r - pad; // omhullende cirkel als snelle voorselectie
     if (Math.abs(x - I.cx) > r || Math.abs(z - I.cz) > r) continue;
     const [u, v] = toLocal(I, x, z); if (Math.abs(u) < I.hw - pad && Math.abs(v) < I.hd - pad) return I;
@@ -143,17 +150,26 @@ RW.addInterior = I => {
   I.r = Math.hypot(I.hw, I.hd) + .01;
   RW.interiors.push(I);
   // wanden: achter, links, rechts, voorgevel met deuropening
-  const W = (u0, v0, u1, v1) => { const a = toWorld(I, u0, v0), b = toWorld(I, u1, v1); RW.extraSegs.push([a[0], a[1], b[0], b[1]]); };
-  const {hw, hd} = I, d0 = I.door.u - I.door.w / 2, d1 = I.door.u + I.door.w / 2;
+  const W = (u0, v0, u1, v1) => RW.addInteriorWall(I, u0, v0, u1, v1);
+  const {hw, hd} = I;
   W(-hw, hd, hw, hd); W(-hw, -hd, -hw, hd); W(hw, -hd, hw, hd);
-  W(-hw, -hd, d0, -hd); W(d1, -hd, hw, -hd);
-  // deurpost-punten (zodat je niet langs de kozijnkant naar binnen glipt)
-  I.doorWorld = toWorld(I, I.door.u, -hd);
+  if (I.door) {
+    const d0 = I.door.u - I.door.w / 2, d1 = I.door.u + I.door.w / 2;
+    W(-hw, -hd, d0, -hd); W(d1, -hd, hw, -hd);
+    // deurpost-punten (zodat je niet langs de kozijnkant naar binnen glipt)
+    I.doorWorld = toWorld(I, I.door.u, -hd);
+  } else W(-hw, -hd, hw, -hd);
   return I;
+};
+// wandsegment in het lokale stelsel van een interieur (binnenwanden, keukenblok, bad …)
+RW.addInteriorWall = (I, u0, v0, u1, v1) => {
+  const a = toWorld(I, u0, v0), b = toWorld(I, u1, v1);
+  RW.extraSegs.push(I.level ? [a[0], a[1], b[0], b[1], I.floor - 1, I.ceil + .5] : [a[0], a[1], b[0], b[1]]);
 };
 // in de deuropening (smal strookje rond de voorgevel): pandcontouren negeren
 function inDoor(x, z) {
   for (const I of RW.interiors) {
+    if (!I.door || I.level) continue;
     const [u, v] = toLocal(I, x, z);
     if (Math.abs(u - I.door.u) < I.door.w / 2 && v > -I.hd - 2.2 && v < -I.hd + 1.2) return true;
   }
@@ -193,12 +209,13 @@ RW.collideCircle = (pos, r) => {
   if (!segGrid) return false;
   let hit = false;
   // eigen wanden (interieurs, paviljoens)
-  for (const [ax, az, bx, bz] of RW.extraSegs) {
+  for (const [ax, az, bx, bz, y0, y1] of RW.extraSegs) {
+    if (y0 !== undefined && (pos.y < y0 || pos.y > y1)) continue;
     if (Math.min(ax, bx) - r > pos.x || Math.max(ax, bx) + r < pos.x || Math.min(az, bz) - r > pos.z || Math.max(az, bz) + r < pos.z) continue;
     if (pushFromSeg(pos, r, ax, az, bx, bz)) hit = true;
   }
   // binnen een interieur of in de deur: geen pandcontouren
-  if (RW.interiors.length && (RW.interiorAt(pos.x, pos.z) || inDoor(pos.x, pos.z))) return hit;
+  if (RW.interiors.length && (RW.interiorAt(pos.x, pos.z, 0, pos.y) || inDoor(pos.x, pos.z))) return hit;
   for (let iter = 0; iter < 2; iter++) {
     stampId++;
     const i0 = Math.floor((pos.x - r - T.x0) / SEG_CELL), i1 = Math.floor((pos.x + r - T.x0) / SEG_CELL);
@@ -244,12 +261,12 @@ RW.segmentsIn = (x0, z0, x1, z1) => {
 };
 // camera-/zichtlijn: afstand tot het eerste gebouw langs een straal (gebruikt het dakraster)
 RW.clipRay = (o, dir, maxDist, pad = .35) => {
-  const I = RW.interiors.length ? RW.interiorAt(o.x, o.z) : null;
+  const I = RW.interiors.length ? RW.interiorAt(o.x, o.z, 0, o.y) : null;
   if (I) {
     // binnen: camera blijft in de ruimte (wanden en plafond)
     for (let t = .2; t < maxDist; t += .1) {
       const x = o.x + dir.x * t, y = o.y + dir.y * t, z = o.z + dir.z * t;
-      if (!RW.interiorAt(x, z, .3) || y > I.ceil - .25) return Math.max(.3, t - .1);
+      if (RW.interiorAt(x, z, .3, I.level ? I.floor + .5 : undefined) !== I || y > (I.ceilAt ? I.ceilAt(x, z) : I.ceil) - .25 || y < I.floor + .15) return Math.max(.3, t - .1);
     }
     return maxDist;
   }
@@ -505,7 +522,10 @@ export async function loadRealWorld(ctx, onProgress = () => {}) {
   // begaanbare interieurs (De Après Skihut) vóór de winkelpuien
   try { registerStadhuisplein(RW); } catch (e) { console.warn('stadhuisplein', e); }
   // Erasmus MC: uitsnijzones (voetafdrukken) vóór het laden van de gebouwchunks
-  { const emc = await loadEmcData(EMC_URL); RW.emcZones = emc?.zones ? prepareZones(emc.zones) : null; }
+  // Maastoren: eigen replica + interieurs (lobby, woningen); voetafdruk wordt ook uitgesneden
+  let mtZones = [];
+  try { mtZones = await registerMaastoren(RW) || []; } catch (e) { console.warn('maastoren', e); }
+  { const emc = await loadEmcData(EMC_URL); RW.emcZones = [...(emc?.zones ? prepareZones(emc.zones) : []), ...mtZones]; }
   // bruggen en gebouwen: alles laden (lage textuur) zodat de skyline altijd zichtbaar is
   const jobs = [...brIndex.chunks.map(c => ({kind: 'bridges', c})), ...bIndex.chunks.map(c => ({kind: 'buildings', c}))];
   const start = ctx.focus || {x: 0, z: 0};
@@ -544,6 +564,7 @@ async function loadSky(ctx) {
   RW.skyTexture.mapping = THREE.EquirectangularReflectionMapping;
 }
 
+RW.extractModel = g => extractModel(g);
 function extractModel(g) {
   const geos = [], mats = [];
   g.scene.updateMatrixWorld(true);
