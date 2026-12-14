@@ -36,7 +36,7 @@ export function cullGeometryBy(geo,pred){
   for(let t=0;t<tri;t++){
     const a=get(t*3),b=get(t*3+1),c=get(t*3+2);
     const x=(pos.getX(a)+pos.getX(b)+pos.getX(c))/3,y=(pos.getY(a)+pos.getY(b)+pos.getY(c))/3,z=(pos.getZ(a)+pos.getZ(b)+pos.getZ(c))/3;
-    if(pred(x,y,z))removed++;else keep[t]=1;
+    if(pred(x,y,z,t))removed++;else keep[t]=1;
   }
   if(!removed)return 0;
   const groups=geo.groups.length?geo.groups:[{start:0,count:tri*3,materialIndex:0}];
