@@ -26,9 +26,12 @@ const TYPE_POOL = {
   bus: [],
 };
 
-export function pickModelForType(type, {police = false, taxi = false, modelId = null, rnd = Math.random} = {}) {
-  if (modelId && VEHICLES[modelId]) return modelId;
-  if (police) return 'volvo_v60';
+// Politie: de Nederlandse Vito-bus (Meshy-asset, alleen als geladen) naast de Volvo V60-combi
+const POLICE_VITO = 'politie_vito';
+
+export function pickModelForType(type, {police = false, taxi = false, modelId = null, rnd = Math.random, available = null} = {}) {
+  if (modelId && (VEHICLES[modelId] || available?.has(modelId))) return modelId;
+  if (police) return available?.has(POLICE_VITO) && rnd() < .6 ? POLICE_VITO : 'volvo_v60';
   if (taxi) return pickModelForType('taxi', {rnd});
   const pool = TYPE_POOL[type] || TYPE_POOL.hatch;
   if (!pool.length) return null;
@@ -311,7 +314,8 @@ export class VehicleLibrary {
       front: [0, s.badgeY ?? Math.max(s.sill + .33, s.hoodF - .30), s.L / 2 + (s.sport ? .072 : .055), 0],
       rear: [0, Math.max(s.sill + .38, s.tailTop - .34), -s.L / 2 - .055, Math.PI],
     };
-    for (const g of lodGroups.slice(0, 2)) {
+    // Vaste livrei (Meshy-model): kenteken zit al in de textuur; geen extra platen/merklogo's
+    for (const g of def.fixedLivery ? [] : lodGroups.slice(0, 2)) {
       for (const [key, [x, y, z, rot]] of Object.entries(platePos)) {
         const plateMesh = new THREE.Mesh(pgeo, plateMat);
         plateMesh.name = 'plate_' + key + '_mesh';
@@ -339,7 +343,7 @@ export class VehicleLibrary {
 
   /** Kies en maak een model voor een bestaand fysica-type (compact/hatch/...). */
   createForType(type, {color = 0x9aa0a6, police = false, taxi = false, modelId = null} = {}) {
-    const id = pickModelForType(type, {police, taxi, modelId});
+    const id = pickModelForType(type, {police, taxi, modelId, available: this.models});
     if (!id) return null;
     return this.create(id, {color, police, taxi});
   }
