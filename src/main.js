@@ -3320,7 +3320,7 @@ window.__stats=()=>({calls:renderer.info.render.calls,tris:renderer.info.render.
 // testhaak: wat ligt er onder schermpunt (nx, ny in -1..1)?
 window.__pick=(nx,ny)=>{
   const rc=new THREE.Raycaster();rc.setFromCamera(new THREE.Vector2(nx,ny),camera);
-  const h=rc.intersectObjects(scene.children,true).find(i=>i.object.visible&&!i.object.isSprite);
+  const h=rc.intersectObjects(scene.children,true).find(i=>i.object.visible&&!i.object.isSprite&&!(i.object.material&&!Array.isArray(i.object.material)&&i.object.material.transparent&&i.object.material.opacity===0));
   if(!h)return null;
   const o=h.object,m=Array.isArray(o.material)?o.material[h.face?.materialIndex??0]:o.material;
   const chain=[];for(let p=o;p;p=p.parent)chain.push(p.name||p.type);

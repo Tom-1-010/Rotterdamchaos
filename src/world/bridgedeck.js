@@ -125,12 +125,73 @@ export function buildErasmusDeck(scene, RW) {
     m.matrixAutoUpdate = false;
     group.add(m);
   }
+  try { landStrip(A, RW, mats, group); } catch (e) { console.warn('Erasmusbrug-landhoofd', e); }
   const anchors = stayAnchors(A, S0, S1);
   group.add(...furniture(st, at, index, anchors, mats, RW));
   scene.add(group);
   RW.erasmusDeck = {stations: st, from: S0, to: S1, anchors, joints};
   RW.stats.erasmusDeck = {anchors: anchors.length, masts: RW.erasmusMasts || 0, joints: joints.length};
   return group;
+}
+
+// Zuidelijk landhoofd (dek-einde → Wilhelminaplein): hetzelfde dwarsprofiel op de grond (luchtfoto: trambaan,
+// 2×2 rijstroken, rood fietspad, voetpad), hoogte uit de NWB-knopen (A.abut.yAt). De verfrommelde BGT-grond
+// daaronder is weggesneden (realworld.js: RW.erasmusLand). Tramrails komen hier uit de BGT (streetprops).
+const LAND = PROFILE.map(([o0, o1, k, dy]) => (k === 'anchor' ? [o0, o1, 'curb', .14] : k === 'edge' ? [o0, o1, 'walk', .16] : [o0, o1, k, dy]));
+function landStrip(A, RW, mats, group) {
+  if (!A.abut) return;
+  const st = [];
+  for (let i = A.last; i < A.st.length; i++) {
+    const p = A.st[i];
+    if (p.s > A.abut.sEnd) break;
+    st.push({...p, h: A.abut.yAt(p.s)});
+  }
+  if (st.length < 3) return;
+  const P = {}, push = (k, ...v) => (P[k] = P[k] || []).push(...v);
+  const at = (a, o, dy) => [a.x + a.rx * o, a.h + dy, a.z + a.rz * o];
+  const quad = (k, a, b, o0, o1, dy0, dy1 = dy0, vert = false) => {
+    const q = vert ? [at(a, o0, dy0), at(b, o0, dy0), at(b, o0, dy1), at(a, o0, dy1)] : [at(a, o0, dy0), at(a, o1, dy0), at(b, o1, dy0), at(b, o0, dy0)];
+    const up = vert ? o1 > 0 : o1 > o0;
+    for (const p of (up ? [q[0], q[1], q[2], q[0], q[2], q[3]] : [q[0], q[2], q[1], q[0], q[3], q[2]])) push(k, ...p);
+  };
+  for (let i = 0; i < st.length - 1; i++) {
+    const a = st[i], b = st[i + 1];
+    for (const side of [1, -1]) {
+      let prev = null;
+      for (const [o0, o1, k, dy] of LAND) {
+        quad(k, a, b, o0 * side, o1 * side, dy);
+        if (prev !== null && Math.abs(prev - dy) > .005) quad('curbface', a, b, o0 * side, (dy > prev ? -1 : 1) * side, Math.min(prev, dy), Math.max(prev, dy), true);
+        prev = dy;
+      }
+      // trottoirband naar het maaiveld aan de buitenkant
+      quad('curbface', a, b, HALF_WIDTH * side, side, -.3, .16, true);
+    }
+  }
+  // markeringen: deellijn 3/9, kantstrepen, scheiding fiets/voet (zelfde maten als op het dek)
+  const S0 = st[0].s, S1 = st[st.length - 1].s, idx = sv => Math.max(0, Math.min(st.length - 1, Math.round((sv - S0) / 2)));
+  const line = (o, w, dash, gap, dy) => {
+    for (let s0 = S0 + .5; s0 < S1 - .5; s0 += dash + gap) for (let i = idx(s0); i < idx(Math.min(S1, s0 + dash)); i++) quad('mark', st[i], st[i + 1], o - w / 2, o + w / 2, dy);
+  };
+  for (const side of [1, -1]) {
+    for (const o of LANE_LINES) line(o * side, .12, 3, 9, .012);
+    line(3.85 * side, .15, 1e4, 0, .012);
+    line(9.4 * side, .15, 1e4, 0, .012);
+    line(13.05 * side, .1, 1e4, 0, .172);
+  }
+  for (const [k, pos] of Object.entries(P)) {
+    const geo = new THREE.BufferGeometry();
+    geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+    // wereld-UV (x,z) / tegelmaat; wanden langs de as
+    const sz = mats[k].userData.tileSize || 2, uv = [];
+    for (let v = 0; v < pos.length; v += 3) uv.push(pos[v] / sz, (pos[v + 2] + pos[v + 1]) / sz);
+    geo.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
+    geo.computeVertexNormals();
+    const m = new THREE.Mesh(geo, mats[k]);
+    m.receiveShadow = true; m.castShadow = k === 'curbface';
+    m.matrixAutoUpdate = false;
+    group.add(m);
+  }
+  RW.stats.erasmusLand = {from: +S0.toFixed(0), to: +S1.toFixed(0)};
 }
 
 // verankeringspunten van de tuien uit het fotomodel (geclusterd), anders regelmatig verdeeld

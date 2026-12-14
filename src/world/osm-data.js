@@ -10,7 +10,7 @@ export function pointGrid(points, cell = 25) {
     g.get(k).push(i);
   });
   return {
-    cell, points,
+    cell, points, cells: g,
     // index van het dichtstbijzijnde punt binnen r, of -1
     nearest(x, z, r) {
       let best = -1, bd = r * r;
@@ -113,4 +113,53 @@ export function nearestSegmentDir(roads, und, candidates, x, z, maxD = 12) {
     }
   }
   return best;
+}
+
+// Ligt de tak i→j binnen hetzelfde (meervoudige) kruispunt? Volgt de tak via knopen met 2 takken
+// en geeft true als binnen maxD m een andere kruisingsknoop (≥ 3 takken) volgt. Zo krijgen de
+// verbindingsstukken tussen de NWB-knopen van één groot kruispunt (Wilhelminaplein, Vasteland) geen zebrapad.
+// Met `sig` (Set van geregelde knopen) telt een geregelde knoop tot maxSig m ook als hetzelfde kruispunt.
+export function internalArm(roads, und, i, j, maxD = 40, sig = null, maxSig = 55) {
+  let prev = i, cur = j, d = 0;
+  const lim = sig ? Math.max(maxD, maxSig) : maxD;
+  for (let n = 0; n < 50; n++) {
+    d += Math.hypot(roads[cur][0] - roads[prev][0], roads[cur][1] - roads[prev][1]);
+    if (d > lim) return false;
+    if (und[cur].size >= 3) { if (d <= maxD || sig.has(cur)) return true; return false; }
+    if (und[cur].size < 2) return false;
+    let next = -1;
+    for (const k of und[cur]) if (k !== prev) { next = k; break; }
+    if (next < 0) return false;
+    prev = cur; cur = next;
+  }
+  return false;
+}
+
+// Ligt er een OSM-oversteekplaats op de tak vanaf (x,z) in richting (ux,uz)? (0 < langs < maxAlong, |dwars| < maxLat)
+export function crossingOnArm(grid, x, z, ux, uz, maxAlong = 40, maxLat = 9) {
+  const cell = grid.cell, span = Math.ceil(maxAlong / cell);
+  const gx = Math.floor(x / cell), gz = Math.floor(z / cell);
+  for (let dx = -span; dx <= span; dx++) for (let dz = -span; dz <= span; dz++) {
+    const list = grid.cells ? grid.cells.get((gx + dx) + ',' + (gz + dz)) : null;
+    if (!list) continue;
+    for (const k of list) {
+      const p = grid.points[k], a = (p[0] - x) * ux + (p[1] - z) * uz, o = (p[0] - x) * -uz + (p[1] - z) * ux;
+      if (a > 0 && a < maxAlong && Math.abs(o) < maxLat) return true;
+    }
+  }
+  return false;
+}
+
+// Stopstreep vóór een oversteekplaats (x,z) op segment i→j (richting ux,uz) bij kruisingsknoop c.
+// Geeft {side, dir}: dir = +1/−1 = de kant (langs u) waar de stopstreep komt (van het kruispunt af),
+// side = 'all' (eenrichting naar het kruispunt), 'right' / 'left' (helft t.o.v. rx = −uz, rz = ux) of null.
+// Rechts rijden: rechterhand van rijrichting v is (−vz, vx) bij x = oost, z = zuid.
+export function stopLineSide(roads, i, j, ux, uz, x, z, c) {
+  const tx = roads[c][0] - x, tz = roads[c][1] - z;
+  const toward = tx * ux + tz * uz > 0 ? 1 : -1;          // +1: kruispunt ligt in richting u
+  const fwd = roads[i][4].includes(j), back = roads[j][4].includes(i);
+  const dir = -toward;
+  if (fwd && back) return {side: toward > 0 ? 'right' : 'left', dir};
+  if ((fwd && toward > 0) || (back && toward < 0)) return {side: 'all', dir};
+  return {side: null, dir};
 }

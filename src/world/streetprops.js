@@ -1,7 +1,7 @@
 // Straatmeubilair, bomen, verkeerslichten, fietsen, wegmarkeringen en tramrails per wereldchunk.
 // Posities komen uit de BGT (PDOK) en de wegengraaf (NWB); alles wordt geïnstancieerd.
 import * as THREE from 'three';
-import {signalNodes, nearestSegmentDir} from './osm-data.js';
+import {signalNodes, pointGrid, internalArm, crossingOnArm, stopLineSide} from './osm-data.js';
 import {mergeGeometries} from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 
 const SURF = {ASPHALT: 0, KLINKER: 1, TILES: 2, BIKE: 3, GRASS: 4, PLANT: 5, PAVING: 6, WATER: 8, BUILDING: 11};
@@ -288,6 +288,11 @@ function prepare(RW) {
   // zebrapaden op de echte OSM-oversteekplaatsen (public/world/osm.json)
   for (const [x, z] of RW.osm?.crossings || []) add(key(x, z), 'zebra', [x, z]);
 }
+let xGridCache = null;
+function crossingGrid(RW) {
+  if (xGridCache === null) xGridCache = RW.osm?.crossings?.length ? pointGrid(RW.osm.crossings, 25) : false;
+  return xGridCache || null;
+}
 function nodesNear(x, z) {
   const out = [], gx = Math.floor(x / NG), gz = Math.floor(z / NG);
   for (let dx = -1; dx <= 1; dx++) for (let dz = -1; dz <= 1; dz++) for (const i of nodeGrid.get((gx + dx) + ',' + (gz + dz)) || []) out.push(i);
@@ -462,7 +467,7 @@ export function buildProps(ch, RW) {
           for (let s = 1.5; s < L - 1.5; s += 9) {
             const e = Math.min(L - 1.5, s + 3);
             const x1 = a[0] + ux * s + rx * off, z1 = a[1] + uz * s + rz * off, x2 = a[0] + ux * e + rx * off, z2 = a[1] + uz * e + rz * off;
-            if (RW.surf((x1 + x2) / 2, (z1 + z2) / 2) !== SURF.ASPHALT) continue;
+            if (RW.surf((x1 + x2) / 2, (z1 + z2) / 2) !== SURF.ASPHALT || RW.erasmusLand?.((x1 + x2) / 2, (z1 + z2) / 2)) continue;
             const y1 = RW.height(x1, z1, a[2]) + .02, y2 = RW.height(x2, z2, c[2]) + .02, w = .07;
             P.push(x1 - rx * w, y1, z1 - rz * w, x1 + rx * w, y1, z1 + rz * w, x2 + rx * w, y2, z2 + rz * w,
               x1 - rx * w, y1, z1 - rz * w, x2 + rx * w, y2, z2 + rz * w, x2 - rx * w, y2, z2 - rz * w);
@@ -494,6 +499,15 @@ export function buildProps(ch, RW) {
         return [l, r];
       };
       const zebraAt = [];
+      const sig = signalJunctions(RW);
+      const xGrid = crossingGrid(RW);
+      // stopstreep 1 m vóór het zebrapad (kant van het kruispunt af), over de rijstroken naar het kruispunt toe
+      const stopLine = (x, z, ux, uz, half, l, r, info) => {
+        if (!info || !info.side) return;
+        const a0 = info.dir > 0 ? half + 1 : -half - 1.35, a1 = a0 + .35;
+        const c0 = info.side === 'right' ? .15 : -l + .2, c1 = info.side === 'left' ? -.15 : r - .2;
+        if (c1 - c0 > 1.5) quad(x, z, ux, uz, a0, a1, c0, c1);
+      };
       if (b.junction) for (const i of b.junction) {
         const n = RW.roads[i];
         for (const j of RW.undirected[i]) {
@@ -502,6 +516,9 @@ export function buildProps(ch, RW) {
           const L = Math.hypot(dx, dz);
           if (L < 16) continue;
           dx /= L; dz /= L;
+          // verbindingsstukken binnen één groot kruispunt krijgen geen zebrapad; echte OSM-oversteekplaats op deze tak gaat voor
+          if (internalArm(RW.roads, RW.undirected, i, j, 40, sig)) continue;
+          if (xGrid && crossingOnArm(xGrid, n[0], n[1], dx, dz)) continue;
           const rx = -dz, rz = dx;
           const cx = n[0] + dx * 7.5, cz = n[1] + dz * 7.5;
           if (RW.surf(cx, cz) !== SURF.ASPHALT) continue;
@@ -511,36 +528,66 @@ export function buildProps(ch, RW) {
           // strepen 0,5 m breed om de 1 m, 3,5 m lang in looprichting = langs de weg
           for (let c = -l + .4; c < r - .45; c += 1.0) quad(cx, cz, dx, dz, -1.75, 1.75, c, c + .5);
           zebraAt.push([cx, cz]);
-          // stopstreep vóór het zebrapad voor het verkeer dat naar het kruispunt rijdt (rechts van de as)
-          if (m[4].includes(i)) quad(cx, cz, dx, dz, 3.0, 3.35, .2, r - .2);
+          stopLine(cx, cz, dx, dz, 1.75, l, r, stopLineSide(RW.roads, i, j, dx, dz, cx, cz, i));
         }
       }
       // OSM-zebrapaden (niet dubbel met die bij verkeerslichten); strepen evenwijdig aan de rijrichting
       if (b.zebra) for (const [x, z] of b.zebra) {
         if (zebraAt.some(([zx, zz]) => (zx - x) ** 2 + (zz - z) ** 2 < 36)) continue;
         if (RW.surf(x, z) !== SURF.ASPHALT) continue;
-        const sd = nearestSegmentDir(RW.roads, RW.undirected, nodesNear(x, z), x, z, 10);
+        // richting: van de wegsegmenten binnen 12 m het segment waarover de oversteek het kortst is
+        // (het dichtstbijzijnde segment ligt bij kruispunten vaak op de dwarsweg → scheve zebra midden op de kruising)
+        let sd = null, l = 0, r = 0, w = 1e9;
+        for (const i of nodesNear(x, z)) {
+          const a = RW.roads[i];
+          for (const j of RW.undirected[i]) {
+            const c = RW.roads[j], dx = c[0] - a[0], dz = c[1] - a[1], L2 = dx * dx + dz * dz;
+            if (L2 < 1) continue;
+            const t = Math.max(0, Math.min(1, ((x - a[0]) * dx + (z - a[1]) * dz) / L2));
+            if (Math.hypot(a[0] + dx * t - x, a[1] + dz * t - z) > 12) continue;
+            const L = Math.sqrt(L2), ux = dx / L, uz = dz / L;
+            const [l1, r1] = asphaltSpan(x, z, -uz, ux);
+            if (l1 + r1 < w - .5 || (Math.abs(l1 + r1 - w) <= .5 && sd && Math.hypot(a[0] + dx * t - x, a[1] + dz * t - z) < sd.d)) {
+              sd = {ux, uz, i, j, d: Math.hypot(a[0] + dx * t - x, a[1] + dz * t - z)}; l = l1; r = r1; w = l1 + r1;
+            }
+          }
+        }
         if (!sd) continue;
-        const rx = -sd.uz, rz = sd.ux;
-        const [l, r] = asphaltSpan(x, z, rx, rz);
-        const w = l + r;
         if (w < 3 || w > 22) continue;
         for (let c = -l + .4; c < r - .45; c += 1.0) quad(x, z, sd.ux, sd.uz, -1.5, 1.5, c, c + .5);
         zebraAt.push([x, z]);
+        // stopstreep als de oversteek bij een kruispunt met verkeerslichten ligt
+        let c = -1, cd = 45 * 45;
+        for (const k of nodesNear(x, z)) {
+          if (!sig.has(k)) continue;
+          const d = (RW.roads[k][0] - x) ** 2 + (RW.roads[k][1] - z) ** 2;
+          if (d < cd) { cd = d; c = k; }
+        }
+        if (c >= 0) stopLine(x, z, sd.ux, sd.uz, 1.5, l, r, stopLineSide(RW.roads, sd.i, sd.j, sd.ux, sd.uz, x, z, c));
       }
-      if (b.edge) for (const [i, j] of b.edge) {
+      if (b.edge) for (const [i, j, two] of b.edge) {
         const a = RW.roads[i], c = RW.roads[j];
         const dx = c[0] - a[0], dz = c[1] - a[1], L = Math.hypot(dx, dz);
         if (L < 14) continue;
         const ux = dx / L, uz = dz / L, rx = -uz, rz = ux;
-        for (let s0 = 6; s0 < L - 6; s0 += 4) {
+        let k = 0;
+        for (let s0 = 6; s0 < L - 6; s0 += 4, k++) {
           const x = a[0] + ux * s0, z = a[1] + uz * s0;
-          if (RW.surf(x, z) !== SURF.ASPHALT) continue;
+          if (RW.surf(x, z) !== SURF.ASPHALT || RW.erasmusLand?.(x, z)) continue;
+          // geen kant- en strookstrepen op het kruispuntvlak zelf
+          if (nodesNear(x, z).some(q => RW.undirected[q].size >= 3 && (RW.roads[q][0] - x) ** 2 + (RW.roads[q][1] - z) ** 2 < 144)) continue;
           const [l, r] = asphaltSpan(x, z, rx, rz);
-          if (l + r < 6.5) continue;
+          const w = l + r;
+          if (w < 6.5) continue;
           // kantstreep 0,3 m uit de rand, 0,12 m breed, segmenten van 4 m (volgt de bochten)
           quad(x, z, ux, uz, 0, 4, -l + .25, -l + .37);
           quad(x, z, ux, uz, 0, 4, r - .37, r - .25);
+          // rijstrookscheiding op eenrichtingsrijbanen (gescheiden rijbanen): stroken van ±3,2 m,
+          // onderbroken streep 3 m / 9 m (NL binnen de bebouwde kom), 0,10 m breed
+          if (!two && w < 17 && k % 3 === 0) {
+            const nl = Math.round((w - .6) / 3.2);
+            for (let q = 1; q < nl; q++) { const o = -l + .3 + (w - .6) * q / nl; quad(x, z, ux, uz, 0, 3, o - .05, o + .05); }
+          }
         }
       }
       if (Z.length) {
