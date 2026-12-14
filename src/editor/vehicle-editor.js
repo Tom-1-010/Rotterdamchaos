@@ -67,12 +67,6 @@
   }
   requestAnimationFrame(tick);
   window.rcVehicleEditor={show,close:hide,toggle:()=>visible?hide():show,get visible(){return visible;},render};
-  // binnen de editor (F2) of gewoon met V in de vrije cameramodus
-  window.addEventListener('keydown',e=>{
-    if(e.code!=='KeyV'||e.repeat)return;
-    const ed=window.rc&&window.rc.editor;
-    if(!ed||!ed.enabled)return;
-    e.preventDefault();e.stopImmediatePropagation();
-    window.rcVehicleEditor.toggle();
-  },true);
+  // Openen: rc.vehicles.openEditor() (en de knop in de World Editor). Geen eigen toets: die ruimte
+  // is voor het spel zelf.
 })();

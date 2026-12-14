@@ -29,13 +29,13 @@ export function damageVehicleParts(v,impact,byPlayer){
   const st=stateOf(v);
   if(!st||impact<3)return;
   const fx=Math.sin(v.yaw),fz=Math.cos(v.yaw);
-  st.damagePart('doorFL',ctx().clamp((impact-4)*.5,0,16));
-  if(impact>9)st.damagePart('hood',ctx().clamp((impact-6)*.7,0,22));
+  st.damagePart('doorFL',clamp((impact-4)*.5,0,16));
+  if(impact>9)st.damagePart('hood',clamp((impact-6)*.7,0,22));
   if(impact>12){
-    st.damagePart('trunk',ctx().clamp((impact-9)*.5,0,18));
+    st.damagePart('trunk',clamp((impact-9)*.5,0,18));
     if(Math.random()<.28&&!st.isGlass('windowFL'))st.breakGlass('windowFL','crash');
     if(Math.random()<.2)st.breakGlass('windowRR','crash');
-    st.engine.health=ctx().clamp(st.engine.health-impact*.9,0,100);
+    st.engine.health=clamp(st.engine.health-impact*.9,0,100);
   }
   if(impact>16&&Math.random()<.35)spillFromVehicle(v,1+Math.round(impact/9));
   if(byPlayer&&impact>15)AudioSys.crash(.6);
@@ -84,7 +84,7 @@ export function canReach(v){
   if(ctx().player.mode==='car'&&ctx().player.vehicle===v)return true;
   if(ctx().player.mode!=='foot')return false;
   const pp=ctx().player.group.position,vp=v.group.position;
-  return ctx().dist2d(pp.x,pp.z,vp.x,vp.z)<6&&Math.abs(pp.y-vp.y)<3.5;
+  return dist2d(pp.x,pp.z,vp.x,vp.z)<6&&Math.abs(pp.y-vp.y)<3.5;
 }
 /* De onderdelen die op dit moment bedienbaar zijn voor de speler (en hun status voor het menu). */
 export function vehiclePartStatus(v,target){
@@ -235,7 +235,7 @@ export function groundPlace(entry,x,z,yaw=0){
   const mesh=itemVisual(entry.id,1);
   const y=ctx().groundHeight(x,z);
   mesh.position.set(x,y+.02,z);
-  mesh.rotation.y=yaw||ctx().rand(0,Math.PI*2);
+  mesh.rotation.y=yaw||rand(0,Math.PI*2);
   mesh.scale.setScalar(.92);
   scene.add(mesh);
   const rec={entry,mesh,x,z,y,yaw:mesh.rotation.y,at:ctx().G.elapsed};
@@ -259,7 +259,7 @@ export function spillFromVehicle(v,count=2){
     const s=slots[i%slots.length];
     if(!s.entries.length)continue;
     const list=st.takeAll(s.id,1);
-    for(const e of list){const x=v.group.position.x+f.x*ctx().rand(-1,1)+r.x*ctx().rand(-1,1);const z=v.group.position.z+f.z*ctx().rand(-1,1)+r.z*ctx().rand(-1,1);if(!ctx().inWater(x,z))groundPlace(e,x,z);}
+    for(const e of list){const x=v.group.position.x+f.x*rand(-1,1)+r.x*rand(-1,1);const z=v.group.position.z+f.z*rand(-1,1)+r.z*rand(-1,1);if(!ctx().inWater(x,z))groundPlace(e,x,z);}
   }
 }
 export function updateGroundItems(){
@@ -268,7 +268,7 @@ export function updateGroundItems(){
   // te ver weg (en ouder dan een minuut): opruimen
   for(let i=groundItems.length-1;i>=0;i--){
     const g=groundItems[i];
-    if(ctx().G.elapsed-g.at>60&&ctx().dist2d(g.x,g.z,pp.x,pp.z)>160){groundItems.splice(i,1);terminateGround(g);}
+    if(ctx().G.elapsed-g.at>60&&dist2d(g.x,g.z,pp.x,pp.z)>160){groundItems.splice(i,1);terminateGround(g);}
   }
   void ctx().nearestWorldEntry;
 }
@@ -276,9 +276,9 @@ let groundLook=null;
 export function findGroundItem(){
   if(ctx().player.mode!=='foot')return null;
   const pp=ctx().player.group.position;
-  const near=groundItems.filter(g=>Math.abs(g.mesh.position.y-pp.y)<2.2&&ctx().dist2d(g.x,g.z,pp.x,pp.z)<1.6);
+  const near=groundItems.filter(g=>Math.abs(g.mesh.position.y-pp.y)<2.2&&dist2d(g.x,g.z,pp.x,pp.z)<1.6);
   if(!near.length)return null;
-  near.sort((a,b)=>ctx().dist2d(a.x,a.z,pp.x,pp.z)-ctx().dist2d(b.x,b.z,pp.x,pp.z));
+  near.sort((a,b)=>dist2d(a.x,a.z,pp.x,pp.z)-dist2d(b.x,b.z,pp.x,pp.z));
   return near[0];
 }
 
@@ -487,10 +487,10 @@ function takeGroundItem(rec){
   }
   groundTake(rec);pocketAdd(entry);AudioSys.pickup();ctx().showToastSmall('Opgepakt: '+itemDef(entry.id).name);
 }
-function isVehicleNear(pos,r){return vehicles.some(v=>ctx().dist2d(pos.x,pos.z,v.group.position.x,v.group.position.z)<r);}
+function isVehicleNear(pos,r){return vehicles.some(v=>dist2d(pos.x,pos.z,v.group.position.x,v.group.position.z)<r);}
 export function nearestVehicle(pos,r){
   let best=null,bd=r;
-  for(const v of vehicles){const d=ctx().dist2d(pos.x,pos.z,v.group.position.x,v.group.position.z);if(d<bd){bd=d;best=v;}}
+  for(const v of vehicles){const d=dist2d(pos.x,pos.z,v.group.position.x,v.group.position.z);if(d<bd){bd=d;best=v;}}
   return best;
 }
 function nearShop(){return null;}
@@ -621,14 +621,14 @@ export function maintainNpcJobs(dt){
   const active=npcJobs.filter(j=>!j.done).length;
   if(active>=2||!ctx().G.started)return;
   const pp=ctx().player.group.position;
-  const near=vehicles.filter(v=>v.driver==='parked'&&v!==ctx().player.vehicle&&ctx().dist2d(v.group.position.x,v.group.position.z,pp.x,pp.z)<55);
+  const near=vehicles.filter(v=>v.driver==='parked'&&v!==ctx().player.vehicle&&dist2d(v.group.position.x,v.group.position.z,pp.x,pp.z)<55);
   if(!near.length)return;
   const v=near[Math.floor(Math.random()*near.length)];
   // de dichtstbijzijnde vrij rondlopende voetganger bij deze auto
   let best=null,bd=22;
   for(const ped of ctx().peds){
     if(ped.state!=='walk'||ped.npcJob||ped.frozen||ped.bike||ped.crashed)continue;
-    const d=ctx().dist2d(ped.group.position.x,ped.group.position.z,v.group.position.x,v.group.position.z);
+    const d=dist2d(ped.group.position.x,ped.group.position.z,v.group.position.x,v.group.position.z);
     if(d<bd){bd=d;best=ped;}
   }
   if(!best)return;
