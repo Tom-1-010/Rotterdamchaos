@@ -2474,6 +2474,145 @@
       }
     },
     {
+      "id": "rc.politie_vito",
+      "category": "vehicle",
+      "name": "Mercedes-Benz Vito (Nederlandse politie, Meshy)",
+      "source": {
+        "provider": "meshy",
+        "url": "https://www.meshy.ai",
+        "author": "Gegenereerd met Meshy AI (image-to-3D) uit door de projecteigenaar aangeleverde referentiefoto’s; nabewerkt door Rotterdamchaos",
+        "retrieved": "2026-12-14"
+      },
+      "license": {
+        "id": "Meshy-Generated",
+        "url": "https://docs.meshy.ai/en/support/license",
+        "attribution": "Meshy AI (generatie onder abonnement van de projecteigenaar)"
+      },
+      "files": {
+        "main": "assets/vehicle/meshy/politie_vito/politie_vito.glb"
+      },
+      "dimensions": {
+        "width": 1.95,
+        "height": 2.12,
+        "depth": 5.14
+      },
+      "lods": [
+        {
+          "file": "assets/vehicle/meshy/politie_vito/politie_vito.glb",
+          "distance": 0,
+          "triangles": 25935,
+          "drawCalls": 5
+        },
+        {
+          "file": "assets/vehicle/meshy/politie_vito/politie_vito.lod1.glb",
+          "distance": 38,
+          "triangles": 7789,
+          "drawCalls": 5
+        },
+        {
+          "file": "assets/vehicle/meshy/politie_vito/politie_vito.lod2.glb",
+          "distance": 95,
+          "triangles": 2982,
+          "drawCalls": 1
+        }
+      ],
+      "colliders": [
+        {
+          "type": "box",
+          "size": [
+            1.95,
+            2.12,
+            5.14
+          ],
+          "offset": [
+            0,
+            1.06,
+            0
+          ]
+        }
+      ],
+      "textures": [],
+      "materials": [
+        "livery"
+      ],
+      "animations": [],
+      "vehicle": {
+        "model": "politie_vito",
+        "brand": "Mercedes-Benz",
+        "modelName": "Vito (Politie)",
+        "generation": "W447",
+        "year": 2019,
+        "class": "vanL",
+        "dimensions": {
+          "width": 1.95,
+          "height": 2.12,
+          "depth": 5.14
+        },
+        "wheelbase": 3.2,
+        "wheelRadius": 0.346,
+        "seats": 5,
+        "doors": 4,
+        "trunkL": 0,
+        "inventoryL": 1800,
+        "commercial": false,
+        "engine": {
+          "type": "diesel",
+          "label": "2.0 CDI 190",
+          "cylinders": 4,
+          "idleHz": 30,
+          "hzPerMs": 2.7,
+          "filter": 190,
+          "torque": 1.22
+        },
+        "maxSpeed": 32,
+        "accel": 10.5,
+        "mass": 2200,
+        "grip": 0.95,
+        "steerLock": 0.47,
+        "brake": 1.05,
+        "badge": "mercedes",
+        "plate": "yellow",
+        "police": true,
+        "fixedLivery": true,
+        "body": {
+          "kind": "van",
+          "L": 5.14,
+          "W": 1.95,
+          "H": 2.01,
+          "wb": 3.2,
+          "r": 0.346,
+          "sill": 0.4,
+          "belt": 1.18,
+          "hoodF": 0.92,
+          "hoodR": 1.16,
+          "cowl": 0.86,
+          "roofF": 0.78,
+          "roofR": 0.02,
+          "tailTop": 2,
+          "tail": 0.02,
+          "bootLen": 0,
+          "glassF": 0.88,
+          "glassR": 0.02
+        }
+      },
+      "tags": [
+        "vehicle",
+        "voertuig",
+        "politie",
+        "nederland",
+        "bus",
+        "diesel",
+        "mercedes",
+        "meshy"
+      ],
+      "cost": {
+        "triangles": 25935,
+        "drawCalls": 5,
+        "textureBytes": 680044,
+        "fileBytes": 1534780
+      }
+    },
+    {
       "id": "rc.renault_clio",
       "category": "vehicle",
       "name": "Renault Clio V",
