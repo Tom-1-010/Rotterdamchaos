@@ -15,6 +15,9 @@ import {registerStadhuisplein} from './stadhuisplein.js';
 import {registerDoelwater} from './doelwater.js';
 import {registerMeent} from './meent-garage.js';
 import {Structures, pointInPoly as inPoly, distToPolyEdge} from './structures.js';
+import {registerMaastoren} from './maastoren.js';
+import {loadPleinPanden} from './stadhuisplein-panden.js';
+import {centerline, heightProfile, locate, atS, HALF_WIDTH} from './erasmus-geom.js';
 
 const BASE = (import.meta.env && import.meta.env.BASE_URL) || '/';
 const WURL = BASE + 'world/', TURL = BASE + 'textures/', MURL = BASE + 'models/props/';
@@ -86,9 +89,23 @@ RW.deckAt = (x, z) => {
   return best;
 };
 // Hoogte van het oppervlak waar iets op y staat (brugdek of maaiveld)
+// Begaanbare platforms (kades/voorpleinen die het terreinraster te laag of als water kent): {ring:[[x,z]…], h, bbox}
+RW.platforms = [];
+RW.platformAt = (x, z) => {
+  let h = -Infinity;
+  for (const p of RW.platforms) {
+    const b = p.bbox; if (x < b[0] || x > b[2] || z < b[1] || z > b[3] || p.h <= h) continue;
+    let inside = false; const r = p.ring;
+    for (let i = 0, j = r.length - 1; i < r.length; j = i++) { const [xi, zi] = r[i], [xj, zj] = r[j]; if ((zi > z) !== (zj > z) && x < (xj - xi) * (z - zi) / (zj - zi) + xi) inside = !inside; }
+    if (inside) h = p.h;
+  }
+  return h;
+};
+RW.addPlatform = (ring, h) => { const xs = ring.map(p => p[0]), zs = ring.map(p => p[1]); RW.platforms.push({ring, h, bbox: [Math.min(...xs), Math.min(...zs), Math.max(...xs), Math.max(...zs)]}); };
 RW.height = (x, z, y) => {
-  if (RW.interiors.length) { const I = RW.interiorAt(x, z); if (I) return I.floor; }
+  if (RW.interiors.length) { const I = RW.interiorAt(x, z, 0, y); if (I) return I.floor; }
   if (RW.structures.list.length) { const h = RW.structures.surface(x, z, y); if (!isNaN(h)) return h; }
+  if (RW.platforms.length) { const ph = RW.platformAt(x, z); if (ph > -Infinity) return Math.max(ph, RW.groundAt(x, z)); }
   let g = RW.groundAt(x, z);
   if (g < RW.waterLevel && RW.water(x, z)) g = RW.waterLevel;
   if (y !== undefined) {
@@ -103,6 +120,7 @@ RW.water = (x, z, y) => {
   const i = cellI(x), j = cellJ(z);
   if (!inGrid(i, j)) return true;
   if (!water[j * T.width + i]) return false;
+  if (RW.platforms.length && RW.platformAt(x, z) > -Infinity) return false;
   if (y !== undefined && RW.onDeck(x, z, y)) return false;
   return true;
 };
@@ -131,6 +149,10 @@ RW.inBounds = (x, z, pad = 0) => T && x > T.x0 + pad && z > T.z0 + pad && x < T.
 // Lokaal stelsel: u langs de gevel (+u = rechts gezien van buiten), v naar binnen (−v = voorgevel/buiten).
 // Binnen het interieur gelden de eigen wanden als botsing i.p.v. de pandcontouren; de BGT-contour is
 // bij de deur open. Losse extra wandsegmenten (bijv. paviljoens) staan in RW.extraSegs.
+// Verdiepingen: een interieur met `level: true` (bijv. een woning op 150 m hoogte) telt alleen mee als de
+// opgegeven hoogte y tussen vloer en plafond ligt; zonder y bestaat het niet (voetgangers, verkeer, dakraster).
+// Een begane-grondinterieur vervalt boven zijn plafond. Een interieur zonder `door` is rondom dicht (lift).
+// extraSegs-elementen: [ax, az, bx, bz] (alle hoogtes) of [ax, az, bx, bz, y0, y1] (alleen tussen y0 en y1).
 RW.interiors = [];
 RW.extraSegs = [];
 // Meerlaagse nagebouwde panden (politiebureau Doelwater, parkeergarage Meent): zie structures.js
@@ -153,8 +175,10 @@ function markIgnored(S) {
 }
 const toLocal = (I, x, z) => { const dx = x - I.cx, dz = z - I.cz, c = Math.cos(I.yaw), s = Math.sin(I.yaw); return [dx * c - dz * s, dx * s + dz * c]; };
 const toWorld = (I, u, v) => { const c = Math.cos(I.yaw), s = Math.sin(I.yaw); return [I.cx + u * c + v * s, I.cz - u * s + v * c]; };
-RW.interiorAt = (x, z, pad = 0) => {
+const levelOk = (I, y) => I.level ? (y !== undefined && y > I.floor - 1.2 && y < I.ceil + .5) : (y === undefined || y < I.ceil + 1.5);
+RW.interiorAt = (x, z, pad = 0, y) => {
   for (const I of RW.interiors) {
+    if (!levelOk(I, y)) continue;
     const r = I.r - pad; // omhullende cirkel als snelle voorselectie
     if (Math.abs(x - I.cx) > r || Math.abs(z - I.cz) > r) continue;
     const [u, v] = toLocal(I, x, z); if (Math.abs(u) < I.hw - pad && Math.abs(v) < I.hd - pad) return I;
@@ -166,17 +190,26 @@ RW.addInterior = I => {
   I.r = Math.hypot(I.hw, I.hd) + .01;
   RW.interiors.push(I);
   // wanden: achter, links, rechts, voorgevel met deuropening
-  const W = (u0, v0, u1, v1) => { const a = toWorld(I, u0, v0), b = toWorld(I, u1, v1); RW.extraSegs.push([a[0], a[1], b[0], b[1]]); };
-  const {hw, hd} = I, d0 = I.door.u - I.door.w / 2, d1 = I.door.u + I.door.w / 2;
+  const W = (u0, v0, u1, v1) => RW.addInteriorWall(I, u0, v0, u1, v1);
+  const {hw, hd} = I;
   W(-hw, hd, hw, hd); W(-hw, -hd, -hw, hd); W(hw, -hd, hw, hd);
-  W(-hw, -hd, d0, -hd); W(d1, -hd, hw, -hd);
-  // deurpost-punten (zodat je niet langs de kozijnkant naar binnen glipt)
-  I.doorWorld = toWorld(I, I.door.u, -hd);
+  if (I.door) {
+    const d0 = I.door.u - I.door.w / 2, d1 = I.door.u + I.door.w / 2;
+    W(-hw, -hd, d0, -hd); W(d1, -hd, hw, -hd);
+    // deurpost-punten (zodat je niet langs de kozijnkant naar binnen glipt)
+    I.doorWorld = toWorld(I, I.door.u, -hd);
+  } else W(-hw, -hd, hw, -hd);
   return I;
+};
+// wandsegment in het lokale stelsel van een interieur (binnenwanden, keukenblok, bad …)
+RW.addInteriorWall = (I, u0, v0, u1, v1) => {
+  const a = toWorld(I, u0, v0), b = toWorld(I, u1, v1);
+  RW.extraSegs.push(I.level ? [a[0], a[1], b[0], b[1], I.floor - 1, I.ceil + .5] : [a[0], a[1], b[0], b[1]]);
 };
 // in de deuropening (smal strookje rond de voorgevel): pandcontouren negeren
 function inDoor(x, z) {
   for (const I of RW.interiors) {
+    if (!I.door || I.level) continue;
     const [u, v] = toLocal(I, x, z);
     if (Math.abs(u - I.door.u) < I.door.w / 2 && v > -I.hd - 2.2 && v < -I.hd + 1.2) return true;
   }
@@ -216,14 +249,15 @@ RW.collideCircle = (pos, r) => {
   if (!segGrid) return false;
   let hit = false;
   // eigen wanden (interieurs, paviljoens)
-  for (const [ax, az, bx, bz] of RW.extraSegs) {
+  for (const [ax, az, bx, bz, y0, y1] of RW.extraSegs) {
+    if (y0 !== undefined && (pos.y < y0 || pos.y > y1)) continue;
     if (Math.min(ax, bx) - r > pos.x || Math.max(ax, bx) + r < pos.x || Math.min(az, bz) - r > pos.z || Math.max(az, bz) + r < pos.z) continue;
     if (pushFromSeg(pos, r, ax, az, bx, bz)) hit = true;
   }
   // nagebouwde panden: eigen wanden per verdieping
   if (RW.structures.list.length && RW.structures.collide(pos, r)) hit = true;
   // binnen een interieur of in de deur: geen pandcontouren
-  if (RW.interiors.length && (RW.interiorAt(pos.x, pos.z) || inDoor(pos.x, pos.z))) return hit;
+  if (RW.interiors.length && (RW.interiorAt(pos.x, pos.z, 0, pos.y) || inDoor(pos.x, pos.z))) return hit;
   for (let iter = 0; iter < 2; iter++) {
     stampId++;
     const i0 = Math.floor((pos.x - r - T.x0) / SEG_CELL), i1 = Math.floor((pos.x + r - T.x0) / SEG_CELL);
@@ -270,12 +304,12 @@ RW.segmentsIn = (x0, z0, x1, z1) => {
 };
 // camera-/zichtlijn: afstand tot het eerste gebouw langs een straal (gebruikt het dakraster)
 RW.clipRay = (o, dir, maxDist, pad = .35) => {
-  const I = RW.interiors.length ? RW.interiorAt(o.x, o.z) : null;
+  const I = RW.interiors.length ? RW.interiorAt(o.x, o.z, 0, o.y) : null;
   if (I) {
     // binnen: camera blijft in de ruimte (wanden en plafond)
     for (let t = .2; t < maxDist; t += .1) {
       const x = o.x + dir.x * t, y = o.y + dir.y * t, z = o.z + dir.z * t;
-      if (!RW.interiorAt(x, z, .3) || y > I.ceil - .25) return Math.max(.3, t - .1);
+      if (RW.interiorAt(x, z, .3, I.level ? I.floor + .5 : undefined) !== I || y > (I.ceilAt ? I.ceilAt(x, z) : I.ceil) - .25 || y < I.floor + .15) return Math.max(.3, t - .1);
     }
     return maxDist;
   }
@@ -489,6 +523,184 @@ function cleanDeck() {
   RW.stats.deckFixed = fixed;
 }
 
+/* ---------------- Erasmusbrug: as, hoogteprofiel en rastercorrectie ---------------- */
+// De as volgt de twee NWB-rijrichtingen (incl. de boog van de noordelijke aanbrug), het profiel is
+// het gladgestreken brugdekraster. Binnen de brug (van de noordelijke kademuur/basculevoeg tot het
+// zuidelijke landhoofd) schrijft dit het dek- en maaiveldraster opnieuw, zodat er geen gaten (−2…−7 m)
+// en geen 'maaiveld' van de pyloonvoet (10,8 m) boven het rijdek (±8 m) meer zitten.
+const ERASMUS_DECK_FROM = 180;   // s (m vanaf het Vasteland): noordelijke kademuur/basculevoeg (gemeten op de PDOK-luchtfoto)
+function buildErasmusAxis(nodes, props) {
+  let st = centerline(nodes);
+  if (!st || st.length < 50) return;
+  // De NWB-assen liggen niet exact symmetrisch: centreer op de BGT-lichtmasten, die in paren op de
+  // verhoogde strook aan weerszijden staan (gemiddeld ±0,5 m verschoven t.o.v. het NWB-midden).
+  const shift = deckShift(st, props?.lamp || []);
+  if (shift) st = st.map(p => ({...p, x: p.x + p.rx * shift, z: p.z + p.rz * shift}));
+  const P = heightProfile(st, (x, z) => RW.deckAt(x, z), (x, z) => RW.groundAt(x, z));
+  if (!P) return;
+  const h = P.h, sMax = st[P.last].s;
+  const iFrom = st.findIndex(p => p.s >= ERASMUS_DECK_FROM);
+  const A = {st, h, first: P.first, last: P.last, iFrom: Math.max(P.first, iFrom), iTo: P.last, sFrom: Math.max(st[P.first].s, ERASMUS_DECK_FROM), sTo: sMax};
+  A.heightAt = s => atS(st, h.map(v => (isNaN(v) ? 0 : v)), s);
+  RW.erasmusAxis = A;
+  // dek- en maaiveldraster langs de hele brug
+  const HW = HALF_WIDTH + .6;
+  let cells = 0;
+  for (let i = A.first; i <= A.last; i++) {
+    const p = st[i], hh = h[i], onDeck = i >= A.iFrom;
+    // referentiemaaiveld naast de brug (laagste van beide kanten)
+    const ref = Math.min(RW.groundAt(p.x + p.rx * (HW + 8), p.z + p.rz * (HW + 8)), RW.groundAt(p.x - p.rx * (HW + 8), p.z - p.rz * (HW + 8)));
+    for (let o = -HW; o <= HW; o += .7) for (const a of [-1.2, -.4, .4, 1.2]) {
+      const x = p.x + p.rx * o + p.dx * a, z = p.z + p.rz * o + p.dz * a, ci = cellI(x), cj = cellJ(z);
+      if (!inGrid(ci, cj)) continue;
+      const k = cj * T.width + ci;
+      // in de boog alleen bestaande dekcellen corrigeren (vorm komt daar uit het model)
+      if (!onDeck && isNaN(deck[k])) continue;
+      if (ground[k] > hh - 1.6) ground[k] = Math.min(ref, hh - 3);
+      deck[k] = hh; cells++;
+    }
+  }
+  // NWB-knopen op de brug: hoogte uit het profiel (bron had −7…−2 m in de voegen)
+  let fixedNodes = 0, hint = -1;
+  for (const n of nodes) {
+    if (n[5] !== 'Erasmusbrug') continue;
+    const L = locate(st, n[0], n[1], -1);
+    hint = L.i;
+    if (Math.abs(L.o) > HW || L.i < A.first || L.i > A.last) continue;
+    const hh = A.heightAt(L.s);
+    if (Math.abs(n[2] - hh) > .05) { n[2] = +hh.toFixed(2); fixedNodes++; }
+  }
+  RW.stats.erasmus = {shift: +shift.toFixed(2), stations: st.length, from: +A.sFrom.toFixed(0), to: +A.sTo.toFixed(0), top: +Math.max(...h.filter(v => !isNaN(v))).toFixed(2), cells, fixedNodes};
+}
+function deckShift(st, lamps) {
+  const pos = [], neg = [];
+  for (const [x, z] of lamps) {
+    const L = locate(st, x, z);
+    if (L.s < ERASMUS_DECK_FROM || Math.abs(L.along) > 2.2) continue;
+    if (L.o > 8 && L.o < 13.5) pos.push(L.o); else if (L.o < -8 && L.o > -13.5) neg.push(L.o);
+  }
+  if (pos.length < 5 || neg.length < 5) return 0;
+  const med = a => a.sort((p, q) => p - q)[a.length >> 1];
+  const sh = (med(pos) + med(neg)) / 2;
+  return Math.abs(sh) < 1.5 ? sh : 0;
+}
+// ligt (x,z) binnen het eigen brugdek? → {s, o, h} of null
+RW.erasmusAt = (x, z, pad = 0) => {
+  const A = RW.erasmusAxis;
+  if (!A) return null;
+  const p0 = A.st[A.iFrom], p1 = A.st[A.iTo];
+  // snelle voorselectie: binnen de omhullende van het rechte deel
+  const mx = (p0.x + p1.x) / 2, mz = (p0.z + p1.z) / 2, R = Math.hypot(p1.x - p0.x, p1.z - p0.z) / 2 + 30;
+  if ((x - mx) ** 2 + (z - mz) ** 2 > R * R) return null;
+  const L = locate(A.st, x, z);
+  if (L.i < A.iFrom || L.i > A.iTo || Math.abs(L.o) > HALF_WIDTH + pad) return null;
+  if (L.s < A.sFrom - pad || L.s > A.sTo + pad) return null;
+  return {s: L.s, o: L.o, h: A.heightAt(L.s)};
+};
+// fotomodel van de brug binnen het eigen dek: rijdek, stoepranden en leuningen weg (pyloon, tuien,
+// onderzijde en pijlers blijven). Verankeringspunten van de tuien worden onthouden voor bridgedeck.js.
+function cullErasmusModel(geo) {
+  const A = RW.erasmusAxis;
+  if (!A) return 0;
+  // tuiverankeringen: vertices van het model vlak boven de verhoogde strook (tuien lopen van hier naar de pyloon)
+  A.anchorHits = A.anchorHits || [];
+  const pos = geo.attributes.position;
+  for (let i = 0; i < pos.count; i++) {
+    const x = pos.getX(i), y = pos.getY(i), z = pos.getZ(i), E = RW.erasmusAt(x, z, .3);
+    if (!E) continue;
+    const dy = y - E.h, ao = Math.abs(E.o);
+    if (dy > .3 && dy < 3 && ao > 5 && ao < 14) A.anchorHits.push(E.s, E.o, dy);
+  }
+  return cullTris(geo, (x, y, z, ny) => {
+    const E = RW.erasmusAt(x, z, .3);
+    if (!E) return false;
+    const dy = y - E.h, ao = Math.abs(E.o);
+    if (dy > -1 && dy < .75) return true;                      // rijdek, stoepen, stoepranden, voegen
+    if (dy >= .75 && dy < 1.7 && ao > 15.2) return true;       // buitenleuning van het model
+    if (dy >= .75 && dy < 4.5 && Math.abs(ny) > .8) return true; // losse platen boven het dek (pyloonvoet/landhoofd)
+    return false;
+  });
+}
+// gebouwentileset: fotomodeldelen van de brug (pijlers, pyloonvoet, basculekelder) krijgen beton;
+// platen die boven het rijdek zweven gaan weg. Geeft de betonnen delen als aparte geometrie terug.
+function splitErasmusBuildings(geo) {
+  const A = RW.erasmusAxis;
+  if (!A) return null;
+  return extractTris(geo, (x, y, z) => {
+    const E = RW.erasmusAt(x, z, 14);
+    if (!E || E.s < A.sFrom || E.s > A.sTo - 25) return 0;
+    return Math.abs(E.o) <= HALF_WIDTH + .3 && y - E.h > -1 ? -1 : 1;
+  });
+}
+// bruggentileset: pijlerkoppen en fundaties op waterniveau (foto-atlas is daar onbruikbaar) → beton
+function splitErasmusPiers(geo) {
+  const A = RW.erasmusAxis;
+  if (!A) return null;
+  return extractTris(geo, (x, y, z) => {
+    if (y > 6) return 0;
+    const E = RW.erasmusAt(x, z, 26);
+    return E && E.s >= A.sFrom - 10 && E.s <= A.sTo ? 1 : 0;
+  });
+}
+// pred → 0 houden, −1 weghalen, 1 eruit halen naar de teruggegeven (beton)geometrie
+function extractTris(geo, pred) {
+  const pos = geo.attributes.position, idx = geo.index, get = idx ? (i => idx.getX(i)) : (i => i);
+  const cls = new Map();
+  cullGeometryBy(geo, (x, y, z, t) => { const c = pred(x, y, z); if (c) cls.set(t, c); return false; });
+  if (!cls.size) return null;
+  const out = [];
+  for (const [t, c] of cls) if (c === 1) for (let k = 0; k < 3; k++) { const v = get(t * 3 + k); out.push(pos.getX(v), pos.getY(v), pos.getZ(v)); }
+  RW.stats.erasmusBld = (RW.stats.erasmusBld || 0) + cls.size;
+  cullGeometryBy(geo, (x, y, z, t) => cls.has(t));
+  if (!out.length) return null;
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.Float32BufferAttribute(out, 3));
+  g.computeVertexNormals();
+  worldUV(g, 3);
+  return g;
+}
+// BGT-'pijler'/kademuurvlakken rond de brug hebben verzonnen hoogtes (tot 12,6 m, ook als grote driehoeken
+// over het dek heen): vertices boven het rijdek omlaag naar het niveau van de pijlerkoppen (±4,8 m NAP)
+function clampErasmusWalls(geo) {
+  const A = RW.erasmusAxis, pos = geo.attributes.position;
+  if (!A || !pos) return 0;
+  let n = 0;
+  for (let i = 0; i < pos.count; i++) {
+    const y = pos.getY(i);
+    if (y < 5) continue;
+    const E = RW.erasmusAt(pos.getX(i), pos.getZ(i), 26);
+    if (!E || E.s < A.sFrom || E.s > A.sTo - 20 || y < E.h - 1.8) continue;
+    pos.setY(i, 4.8); n++;
+  }
+  if (n) { pos.needsUpdate = true; geo.computeVertexNormals(); geo.computeBoundingSphere(); }
+  return n;
+}
+// grond-chunks: BGT-vlakken die door het brugdek steken weghalen, en naast het dek de 'pijler'-vlakken
+// met een verzonnen hoogte (10–12 m bij de pyloon; de echte fundaties liggen op ±4,8 m NAP)
+function cullErasmusGround(geo) {
+  const A = RW.erasmusAxis;
+  if (!A) return 0;
+  return cullTris(geo, (x, y, z) => {
+    const E = RW.erasmusAt(x, z, 14);
+    if (!E || E.s < A.sFrom || E.s > A.sTo) return false;
+    if (Math.abs(E.o) <= HALF_WIDTH + .4) return y > E.h - 1.8;
+    return E.s < A.sTo - 30 && y > E.h - 1;
+  });
+}
+// driehoeken weghalen op zwaartepunt + normaal-y
+function cullTris(geo, pred) {
+  const pos = geo.attributes.position;
+  if (!pos) return 0;
+  const a = new THREE.Vector3(), b = new THREE.Vector3(), c = new THREE.Vector3(), n = new THREE.Vector3();
+  const idx = geo.index, get = idx ? (i => idx.getX(i)) : (i => i);
+  return cullGeometryBy(geo, (x, y, z, t) => {
+    a.fromBufferAttribute(pos, get(t * 3)); b.fromBufferAttribute(pos, get(t * 3 + 1)); c.fromBufferAttribute(pos, get(t * 3 + 2));
+    n.subVectors(c, b).cross(b.clone().sub(a));
+    const l = n.length();
+    return pred(x, y, z, l > 1e-9 ? n.y / l : 0, t);
+  });
+}
+
 /* ---------------- laden ---------------- */
 const getJSON = async u => (await fetch(u)).json();
 export async function loadRealWorld(ctx, onProgress = () => {}) {
@@ -514,6 +726,7 @@ export async function loadRealWorld(ctx, onProgress = () => {}) {
   decodeHeights(r, true, roof, null);
   for (let i = 0; i < n; i++) surf[i] = s.data[i * 4];
   buildSegGrid(colBuf);
+  try { buildErasmusAxis(roads.nodes, props); } catch (e) { console.warn('Erasmusbrug-as', e); }
   RW.roads = roads.nodes; RW.props = props; RW.labels = props.labels || []; RW.parking = parking; RW.texManifest = texManifest;
   RW.mapImage = await new Promise(res => { const im = new Image(); im.onload = () => res(im); im.onerror = () => res(null); im.src = WURL + 'map.webp'; });
   step(.08, 'hemel');
@@ -546,7 +759,12 @@ export async function loadRealWorld(ctx, onProgress = () => {}) {
   try { registerDoelwater(RW); } catch (e) { console.warn('doelwater', e); }
   try { registerMeent(RW); } catch (e) { console.warn('meent', e); }
   // Erasmus MC: uitsnijzones (voetafdrukken) vóór het laden van de gebouwchunks
-  { const emc = await loadEmcData(EMC_URL); RW.emcZones = emc?.zones ? prepareZones(emc.zones) : null; }
+  // Maastoren: eigen replica + interieurs (lobby, woningen); voetafdruk wordt ook uitgesneden
+  let mtZones = [];
+  try { mtZones = await registerMaastoren(RW) || []; } catch (e) { console.warn('maastoren', e); }
+  { const emc = await loadEmcData(EMC_URL); RW.emcZones = [...(emc?.zones ? prepareZones(emc.zones) : []), ...mtZones]; }
+  // Stadhuisplein: eigen replica's van de pleinwanden (3D BAG + Mapillary) i.p.v. fotomodel
+  RW.pleinZones = await loadPleinPanden();
   // bruggen en gebouwen: alles laden (lage textuur) zodat de skyline altijd zichtbaar is
   const jobs = [...brIndex.chunks.map(c => ({kind: 'bridges', c})), ...bIndex.chunks.map(c => ({kind: 'buildings', c}))];
   const start = ctx.focus || {x: 0, z: 0};
@@ -585,6 +803,7 @@ async function loadSky(ctx) {
   RW.skyTexture.mapping = THREE.EquirectangularReflectionMapping;
 }
 
+RW.extractModel = g => extractModel(g);
 function extractModel(g) {
   const geos = [], mats = [];
   g.scene.updateMatrixWorld(true);
@@ -669,6 +888,16 @@ async function loadBuildingChunk(kind, info, ch) {
   for (const src of list) {
     const baked = bakeWorld(src.geometry, src.matrixWorld);
     if (emcZones?.length) RW.stats.emcCulled += cullGeometry(baked, emcZones);   // Erasmus MC: eigen replica i.p.v. fotomodel (emc.js)
+    if (kind === 'buildings' && RW.pleinZones?.length) RW.stats.pleinCulled = (RW.stats.pleinCulled || 0) + cullGeometry(baked, RW.pleinZones);
+    if (kind === 'bridges' && RW.erasmusAxis) RW.stats.erasmusCulled = (RW.stats.erasmusCulled || 0) + cullErasmusModel(baked);
+    if (kind === 'buildings' && RW.erasmusAxis) {
+      const conc = splitErasmusBuildings(baked);
+      if (conc) { const cm = new THREE.Mesh(conc, pbr('concrete', {color: 0xb4b2aa, size: 3, env: .5})); cm.castShadow = cm.receiveShadow = true; cm.matrixAutoUpdate = false; root.add(cm); }
+    }
+    if (kind === 'bridges' && RW.erasmusAxis && src.material?.map) {
+      const conc = splitErasmusPiers(baked);
+      if (conc) { const cm = new THREE.Mesh(conc, pbr('concrete', {color: 0xb4b2aa, size: 3, env: .5})); cm.castShadow = cm.receiveShadow = true; cm.matrixAutoUpdate = false; root.add(cm); }
+    }
     // begaanbare interieurs: fotomodel binnen de ruimte (tot net boven het plafond) weghalen
     if (kind === 'buildings' && RW.interiors.length) cullGeometryBy(baked, (x, y, z) => { const I = RW.interiorAt(x, z, -.8); return !!I && y < I.ceil + .4; });
     // nagebouwde panden (structures.js): fotomodel binnen de footprint weghalen
@@ -815,6 +1044,7 @@ async function loadGroundChunk(ch) {
       const cls = +(o.material.name || 's6').slice(1);
       const mat = surfaceMaterial(cls);
       const geo = bakeWorld(o.geometry, o.matrixWorld);
+      if (RW.erasmusAxis && Math.hypot(ch.x - RW.erasmusAxis.st[RW.erasmusAxis.iFrom].x, ch.z - RW.erasmusAxis.st[RW.erasmusAxis.iFrom].z) < 900) { if (cls === SURF.WALL) clampErasmusWalls(geo); RW.stats.erasmusGround = (RW.stats.erasmusGround || 0) + cullErasmusGround(geo); }
       worldUV(geo, cls === SURF.WATER ? 1 : (mat.userData.tileSize || 2)); // water: UV in meters (golfschaal via repeat)
       const mesh = new THREE.Mesh(geo, mat);
       mesh.receiveShadow = true;

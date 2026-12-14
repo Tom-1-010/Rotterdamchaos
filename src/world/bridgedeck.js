@@ -1,92 +1,51 @@
 // Erasmusbrug: gedetailleerd brugdek over het 3D Rotterdam-brugmodel heen.
 //
-// De as en hoogte komen uit het brugdekraster (3D Rotterdam, 2 m); het dwarsprofiel volgt
-// de werkelijke indeling (33,8 m): trambaan in het midden met twee sporen, per richting twee
-// rijstroken, een verhoogde strook met vangrail bij de tuiverankering, rood fietspad, voetpad
-// en een stalen leuning. Alles is één keer gebouwd (statisch, ~20k driehoeken, enkele draw calls).
+// De as en het hoogteprofiel komen uit RW.erasmusAxis (realworld.js + erasmus-geom.js): het midden
+// tussen de twee NWB-rijrichtingen, met het gladgestreken brugdekraster als NAP-hoogte. Het dek loopt
+// van de noordelijke kademuur/basculevoeg tot het zuidelijke landhoofd; de gebogen aanbrug aan de
+// noordkant blijft het fotomodel. Het dwarsprofiel (33,8 m) is opgemeten op de PDOK-luchtfoto: trambaan
+// in het midden met twee sporen, per richting twee rijstroken, verhoogde strook met tuiverankeringen en
+// mast/lantaarns (die ook de bovenleiding van de tram dragen), rood fietspad, voetpad en een stalen
+// leuning met spijlen. Statisch, ~enkele tientallen draw calls (alles samengevoegd of geïnstancieerd).
 import * as THREE from 'three';
 import {mergeGeometries} from 'three/examples/jsm/utils/BufferGeometryUtils.js';
+import {PROFILE, HALF_WIDTH, LANE_LINES, TRACK_CENTERS, GAUGE} from './erasmus-geom.js';
 
-// halve dwarsdoorsnede vanaf de as (meters) — gespiegeld voor beide zijden
-const PROFILE = [
-  // [van, tot, materiaal, hoogte boven dek]
-  [0, 3.25, 'tram', .035],
-  [3.25, 3.55, 'curb', .13],
-  [3.55, 10.0, 'road', .04],
-  [10.0, 11.4, 'anchor', .2],
-  [11.4, 14.0, 'bike', .06],
-  [14.0, 16.55, 'walk', .16],
-  [16.55, 16.9, 'edge', .28],
-];
-
-function fitAxis(RW) {
-  // middens van het dek per dwarsdoorsnede → rechte lijn (kleinste kwadraten)
-  const E = RW.erasmus;
-  const pts = [];
-  for (let t = -170; t <= 340; t += 4) {
-    const cx = E.cx + E.ax * t, cz = E.cz + E.az * t;
-    let lo = null, hi = null;
-    for (let o = -36; o <= 36; o += 1) {
-      const x = cx - E.az * o, z = cz + E.ax * o, d = RW.deckAt(x, z);
-      if (d > RW.groundAt(x, z) + 1) { if (lo === null) lo = o; hi = o; }
-    }
-    if (lo !== null && hi - lo > 24 && hi - lo < 40) pts.push([t, (lo + hi) / 2]);
-  }
-  // o(t) = a + b t
-  let st = 0, so = 0, stt = 0, sto = 0;
-  for (const [t, o] of pts) { st += t; so += o; stt += t * t; sto += t * o; }
-  const n = pts.length, b = (n * sto - st * so) / (n * stt - st * st), a = (so - b * st) / n;
-  // punt en richting van de gecorrigeerde as
-  const p0 = {x: E.cx - E.az * a, z: E.cz + E.ax * a};
-  const ang = Math.atan(b), ca = Math.cos(ang), sa = Math.sin(ang);
-  const ax = E.ax * ca - E.az * sa, az = E.az * ca + E.ax * sa;
-  return {p0, ax, az, n};
-}
+const MAST_SPACING = 15;       // m, alleen als de BGT geen lichtmasten op de brug kent
+const MAST_O = 10.25;          // dwarsafstand mast (verhoogde strook)
+const BASCULE_JOINT = 251;     // s (m) van de voeg tussen basculeklep en tuibrug: over de volle breedte een naad in het dekraster
 
 export function buildErasmusDeck(scene, RW) {
-  if (!RW.erasmus) return null;
-  const A = fitAxis(RW);
-  if (A.n < 20) return null;
-  const rx = -A.az, rz = A.ax; // rechts van de as
-  // stations langs de as waar het dek boven het maaiveld ligt
+  const A = RW.erasmusAxis;
+  if (!A) return null;
   const st = [];
-  for (let t = -200; t <= 420; t += 2) {
-    const x = A.p0.x + A.ax * t, z = A.p0.z + A.az * t;
-    // mediane dekhoogte over de breedte (ruisbestendig)
-    const hs = [];
-    for (let o = -12; o <= 12; o += 3) { const d = RW.deckAt(x + rx * o, z + rz * o); if (d > RW.groundAt(x + rx * o, z + rz * o) + .6) hs.push(d); }
-    if (hs.length < 6) { if (st.length) break; else continue; }
-    hs.sort((a, b) => a - b);
-    st.push({t, x, z, h: hs[hs.length >> 1]});
+  for (let i = A.iFrom; i <= A.iTo; i++) {
+    const p = A.st[i];
+    if (!isNaN(A.h[i])) st.push({s: p.s, x: p.x, z: p.z, rx: p.rx, rz: p.rz, dx: p.dx, dz: p.dz, h: A.h[i]});
   }
   if (st.length < 20) return null;
-  // hoogteprofiel gladstrijken (brugdek is een vloeiende boog)
-  for (let pass = 0; pass < 4; pass++) for (let i = 1; i < st.length - 1; i++) st[i].h = (st[i - 1].h + st[i].h * 2 + st[i + 1].h) / 4;
-  const T0 = st[0].t;
+  const S0 = st[0].s, S1 = st[st.length - 1].s;
   const P = {}, push = (k, ...v) => (P[k] = P[k] || {pos: [], uv: []}).pos.push(...v);
   const pushUV = (k, ...v) => P[k].uv.push(...v);
-  const at = (s, o, dy) => [s.x + rx * o, s.h + dy, s.z + rz * o];
-  // horizontale stroken
-  const strip = (key, o0, o1, dy) => {
-    for (let i = 0; i < st.length - 1; i++) {
+  const at = (s, o, dy) => [s.x + s.rx * o, s.h + dy, s.z + s.rz * o];
+  // horizontale strook tussen dwarsafstanden o0..o1
+  const strip = (key, o0, o1, dy, i0 = 0, i1 = st.length - 1) => {
+    for (let i = i0; i < i1; i++) {
       const a = st[i], b = st[i + 1];
       const p1 = at(a, o0, dy), p2 = at(a, o1, dy), p3 = at(b, o1, dy), p4 = at(b, o0, dy);
       const flip = o1 < o0;
-      const tri = flip ? [p1, p3, p2, p1, p4, p3] : [p1, p2, p3, p1, p3, p4];
-      for (const p of tri) push(key, ...p);
-      const uvs = [[o0, a.t], [o1, a.t], [o1, b.t], [o0, b.t]];
-      const order = flip ? [0, 2, 1, 0, 3, 2] : [0, 1, 2, 0, 2, 3];
-      for (const k of order) pushUV(key, uvs[k][0], uvs[k][1]);
+      for (const p of (flip ? [p1, p3, p2, p1, p4, p3] : [p1, p2, p3, p1, p3, p4])) push(key, ...p);
+      const uvs = [[o0, a.s], [o1, a.s], [o1, b.s], [o0, b.s]];
+      for (const k of (flip ? [0, 2, 1, 0, 3, 2] : [0, 1, 2, 0, 2, 3])) pushUV(key, uvs[k][0], uvs[k][1]);
     }
   };
-  // verticale wand (stoeprand) op offset o tussen hoogtes y0 en y1, naar buiten wijzend in richting dir
+  // verticale wand op dwarsafstand o, normaal naar dir (+1 = rechts)
   const wall = (key, o, y0, y1, dir) => {
     for (let i = 0; i < st.length - 1; i++) {
       const a = st[i], b = st[i + 1];
       const p1 = at(a, o, y0), p2 = at(b, o, y0), p3 = at(b, o, y1), p4 = at(a, o, y1);
-      const tri = dir > 0 ? [p1, p2, p3, p1, p3, p4] : [p1, p3, p2, p1, p4, p3];
-      for (const p of tri) push(key, ...p);
-      const uvs = [[a.t, y0], [b.t, y0], [b.t, y1], [a.t, y1]];
+      for (const p of (dir > 0 ? [p1, p2, p3, p1, p3, p4] : [p1, p3, p2, p1, p4, p3])) push(key, ...p);
+      const uvs = [[a.s, y0], [b.s, y0], [b.s, y1], [a.s, y1]];
       for (const k of (dir > 0 ? [0, 1, 2, 0, 2, 3] : [0, 2, 1, 0, 3, 2])) pushUV(key, uvs[k][0], uvs[k][1]);
     }
   };
@@ -97,40 +56,59 @@ export function buildErasmusDeck(scene, RW) {
       if (prevY !== null && Math.abs(prevY - dy) > .005) wall('curbface', o0 * side, Math.min(prevY, dy), Math.max(prevY, dy), (dy > prevY ? -1 : 1) * side);
       prevY = dy;
     }
-    // buitenrand naar beneden (dekrand)
-    wall('fascia', 16.9 * side, -.9, .28, side);
+    // stalen randligger: buitenkant naar beneden, lichtblauw, met onderrand (kraag)
+    wall('fascia', HALF_WIDTH * side, -1.25, .28, side);
+    strip('fascia', HALF_WIDTH * side, (HALF_WIDTH - 1.4) * side, -1.25);
   }
-  // markeringen: rijstrookscheiding (onderbroken 3 m / 9 m), kantstrepen, fietspadstreep
-  const line = (o, w, dash, gap, dy) => {
-    const L = st[st.length - 1].t - T0;
-    for (let s0 = 1; s0 < L - 1; s0 += dash + gap) {
-      const s1 = Math.min(L - 1, s0 + dash);
-      const i0 = Math.floor(s0 / 2), i1 = Math.min(st.length - 1, Math.ceil(s1 / 2));
-      for (let i = i0; i < i1; i++) {
+  // kopse kanten aan begin en eind (alleen het stuk boven het maaiveld)
+  for (const [i, dir] of [[0, -1], [st.length - 1, 1]]) {
+    const s = st[i];
+    const ground = RW.groundAt(s.x, s.z);
+    if (s.h - ground < 1.5) continue;
+    const y0 = -Math.min(2.2, s.h - ground), q = [at(s, -HALF_WIDTH, y0), at(s, HALF_WIDTH, y0), at(s, HALF_WIDTH, 0), at(s, -HALF_WIDTH, 0)];
+    for (const p of (dir > 0 ? [q[0], q[1], q[2], q[0], q[2], q[3]] : [q[0], q[2], q[1], q[0], q[3], q[2]])) push('fascia', ...p);
+    for (let k = 0; k < 6; k++) pushUV('fascia', 0, 0);
+  }
+  // markeringen (NL: onderbroken deellijn 3 m / 9 m, doorgetrokken kantstrepen)
+  const index = s => Math.max(0, Math.min(st.length - 1, Math.round((s - S0) / 2)));
+  const line = (o, w, dash, gap, dy, key = 'mark') => {
+    for (let s0 = S0 + 1; s0 < S1 - 1; s0 += dash + gap) {
+      const s1 = Math.min(S1 - 1, s0 + dash);
+      for (let i = index(s0); i < index(s1); i++) {
         const a = st[i], b = st[i + 1];
-        if (!b) break;
         const p1 = at(a, o - w / 2, dy), p2 = at(a, o + w / 2, dy), p3 = at(b, o + w / 2, dy), p4 = at(b, o - w / 2, dy);
-        for (const p of [p1, p2, p3, p1, p3, p4]) push('mark', ...p);
-        for (let k = 0; k < 6; k++) pushUV('mark', 0, 0);
+        for (const p of [p1, p2, p3, p1, p3, p4]) push(key, ...p);
+        for (let k = 0; k < 6; k++) pushUV(key, 0, 0);
       }
     }
   };
   for (const side of [1, -1]) {
-    line(6.775 * side, .12, 3, 9, .05);   // deellijn
-    line(3.7 * side, .15, 1e4, 0, .05);    // kantstreep links
-    line(9.85 * side, .15, 1e4, 0, .05);   // kantstreep rechts
-    line(13.95 * side, .1, 1e4, 0, .07);   // scheiding fiets/voet
+    for (const o of LANE_LINES) line(o * side, .12, 3, 9, .012);
+    line(3.85 * side, .15, 1e4, 0, .012);   // kantstreep naast de trambaan
+    line(9.4 * side, .15, 1e4, 0, .012);    // kantstreep rechts
+    line(13.05 * side, .1, 1e4, 0, .072);   // scheiding fiets/voet
   }
-  // tramrails (normaalspoor 1435 mm), twee sporen op ±1,7 m
-  for (const c of [-1.7, 1.7]) for (const g of [-.7175, .7175]) {
+  // tramrails (normaalspoor), groefrails in de trambaan
+  for (const c of TRACK_CENTERS) for (const g of [-GAUGE / 2, GAUGE / 2]) {
     const o = c + g;
     for (let i = 0; i < st.length - 1; i++) {
       const a = st[i], b = st[i + 1];
-      for (const [key, w, dy, off] of [['rail', .065, .055, .02], ['groove', .03, .042, -.035]]) {
+      for (const [key, w, dy, off] of [['rail', .07, .045, .02], ['groove', .035, .04, -.035]]) {
         const p1 = at(a, o + off - w / 2, dy), p2 = at(a, o + off + w / 2, dy), p3 = at(b, o + off + w / 2, dy), p4 = at(b, o + off - w / 2, dy);
         for (const p of [p1, p2, p3, p1, p3, p4]) push(key, ...p);
         for (let k = 0; k < 6; k++) pushUV(key, 0, 0);
       }
+    }
+  }
+  // dilatatie-/basculevoegen: stalen vingervoegen over de volle breedte
+  const joints = [S0 + .8, BASCULE_JOINT, S1 - .8].filter(s => s > S0 && s < S1);
+  for (const sj of joints) {
+    const i = index(sj), a = st[i];
+    for (const [o0, o1, , dy] of PROFILE) for (const side of [1, -1]) {
+      const q = [-.35, .35].flatMap(d => [[o0 * side, d], [o1 * side, d]]).map(([o, d]) => { const p = at(a, o, dy + .012); return [p[0] + a.dx * d, p[1], p[2] + a.dz * d]; });
+      for (const p of [q[0], q[2], q[1], q[1], q[2], q[3]]) push('joint', ...p);
+      for (const p of [q[0], q[1], q[2], q[1], q[3], q[2]]) push('joint', ...p);
+      for (let k = 0; k < 12; k++) pushUV('joint', 0, 0);
     }
   }
   const mats = deckMaterials(RW);
@@ -143,102 +121,212 @@ export function buildErasmusDeck(scene, RW) {
     geo.setAttribute('uv', new THREE.Float32BufferAttribute(d.uv.map(v => v / sz), 2));
     geo.computeVertexNormals();
     const m = new THREE.Mesh(geo, mats[k]);
-    m.receiveShadow = true; m.castShadow = k === 'curbface' || k === 'edge';
+    m.receiveShadow = true; m.castShadow = k === 'curbface' || k === 'edge' || k === 'fascia';
     m.matrixAutoUpdate = false;
     group.add(m);
   }
-  // leuningen, vangrails, lichtmasten (geïnstancieerd)
-  group.add(...railings(st, at, mats));
+  const anchors = stayAnchors(A, S0, S1);
+  group.add(...furniture(st, at, index, anchors, mats, RW));
   scene.add(group);
-  RW.erasmusDeck = {axis: A, stations: st};
+  RW.erasmusDeck = {stations: st, from: S0, to: S1, anchors, joints};
+  RW.stats.erasmusDeck = {anchors: anchors.length, masts: RW.erasmusMasts || 0, joints: joints.length};
   return group;
+}
+
+// verankeringspunten van de tuien uit het fotomodel (geclusterd), anders regelmatig verdeeld
+function stayAnchors(A, S0, S1) {
+  const hits = A.anchorHits || [];
+  const bins = new Map();
+  for (let k = 0; k < hits.length; k += 3) {
+    const s = hits[k], o = hits[k + 1];
+    if (s < S0 + 4 || s > S1 - 4) continue;
+    const key = `${o > 0 ? 1 : -1}:${Math.round(s)}`;
+    const b = bins.get(key) || {n: 0, s: 0, o: 0, side: o > 0 ? 1 : -1};
+    b.n++; b.s += s; b.o += o; bins.set(key, b);
+  }
+  const out = [];
+  for (const side of [1, -1]) {
+    const list = [...bins.values()].filter(b => b.side === side).map(b => ({s: b.s / b.n, o: b.o / b.n, n: b.n})).sort((a, b) => a.s - b.s);
+    let cur = null;
+    for (const b of list) {
+      if (cur && b.s - cur.s1 < 3) { cur.n += b.n; cur.ws += b.s * b.n; cur.wo += b.o * b.n; cur.s1 = b.s; continue; }
+      if (cur) out.push(cur);
+      cur = {n: b.n, ws: b.s * b.n, wo: b.o * b.n, s1: b.s, side};
+    }
+    if (cur) out.push(cur);
+  }
+  const res = out.filter(c => c.n >= 2).map(c => ({s: c.ws / c.n, o: c.wo / c.n, side: c.side}));
+  return res.filter(r => Math.abs(Math.abs(r.o) - MAST_O) < 2.2);
 }
 
 function deckMaterials(RW) {
   const pbr = RW.pbr;
   const line = new THREE.MeshStandardMaterial({color: 0xeeeeea, roughness: .62, envMapIntensity: .4, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -3});
   const m = {
-    road: pbr('asphalt', {color: 0x5e5e5e, size: 6}),
-    tram: pbr('asphalt_clean', {color: 0x707070, size: 5}),
+    road: pbr('asphalt', {color: 0x5a5a5a, size: 6}),
+    tram: pbr('asphalt_clean', {color: 0x6b6762, size: 5}),
     bike: pbr('asphalt_clean', {color: 0x9a4134, size: 5}),
-    walk: pbr('tiles', {color: 0xb9b6b0, size: 2.4}),
+    walk: pbr('tiles', {color: 0x9e9c98, size: 2.4}),
     curb: pbr('concrete', {color: 0xc8c6c0, size: 1.5}),
     curbface: pbr('concrete', {color: 0xbab8b2, size: 1.5}),
     anchor: pbr('concrete', {color: 0xa8a6a0, size: 2}),
-    edge: pbr('concrete', {color: 0xb4b2ac, size: 2}),
-    fascia: new THREE.MeshStandardMaterial({color: 0xa9c3d3, roughness: .4, metalness: .35, envMapIntensity: .9}),
+    edge: new THREE.MeshStandardMaterial({color: 0xa9c3d3, roughness: .4, metalness: .35, envMapIntensity: .9}),
+    fascia: new THREE.MeshStandardMaterial({color: 0xa9c3d3, roughness: .4, metalness: .35, envMapIntensity: .9, side: THREE.DoubleSide}),
     mark: line,
     rail: new THREE.MeshStandardMaterial({color: 0xb7bbbf, roughness: .22, metalness: 1, envMapIntensity: 1.1, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2}),
     groove: new THREE.MeshStandardMaterial({color: 0x18191a, roughness: .9, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2}),
+    joint: new THREE.MeshStandardMaterial({color: 0x3d3f42, roughness: .45, metalness: .85, envMapIntensity: .8, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2}),
   };
-  m.fascia.userData.tileSize = 1; m.mark.userData.tileSize = 1; m.rail.userData.tileSize = 1; m.groove.userData.tileSize = 1;
+  for (const k of ['edge', 'fascia', 'mark', 'rail', 'groove', 'joint']) m[k].userData.tileSize = 1;
   return m;
 }
 
-function railings(st, at, mats) {
+// instanced: matrix per station (positie + koers langs de as)
+function placeAll(geo, mat, list, shadow = true) {
+  const m = new THREE.InstancedMesh(geo, mat, list.length);
+  const M = new THREE.Matrix4(), Q = new THREE.Quaternion(), E = new THREE.Euler(), S = new THREE.Vector3(1, 1, 1), V = new THREE.Vector3();
+  list.forEach((p, i) => { E.set(0, p.yaw, 0); Q.setFromEuler(E); m.setMatrixAt(i, M.compose(V.set(p.x, p.y, p.z), Q, S.set(1, p.sy || 1, 1))); });
+  m.castShadow = shadow; m.receiveShadow = true; m.computeBoundingSphere(); m.matrixAutoUpdate = false;
+  return m;
+}
+// buis/balk langs de stations op (o, dy)
+function tube(st, at, o, dy, r, mat, box = false, i0 = 0, i1 = st.length - 1) {
+  const geos = [];
+  for (let i = i0; i < i1; i++) {
+    const va = new THREE.Vector3(...at(st[i], o, dy)), vb = new THREE.Vector3(...at(st[i + 1], o, dy)), d = vb.clone().sub(va), L = d.length();
+    let g;
+    if (!box) {
+      g = new THREE.CylinderGeometry(r, r, L, 6, 1, true);
+      g.applyMatrix4(new THREE.Matrix4().compose(va.clone().addScaledVector(d, .5), new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), d.clone().normalize()), new THREE.Vector3(1, 1, 1)));
+    } else {
+      g = new THREE.BoxGeometry(r * 2, box, L);
+      g.applyMatrix4(new THREE.Matrix4().compose(va.clone().addScaledVector(d, .5), new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 0, 1), d.clone().normalize()), new THREE.Vector3(1, 1, 1)));
+    }
+    geos.push(g.index ? g.toNonIndexed() : g);
+  }
+  const m = new THREE.Mesh(mergeGeometries(geos), mat);
+  m.castShadow = true; m.receiveShadow = true; m.matrixAutoUpdate = false;
+  return m;
+}
+// rechte draad tussen twee punten
+function wireGeo(a, b, r) {
+  const va = new THREE.Vector3(...a), vb = new THREE.Vector3(...b), d = vb.clone().sub(va);
+  const g = new THREE.CylinderGeometry(r, r, d.length(), 4, 1, true);
+  g.applyMatrix4(new THREE.Matrix4().compose(va.clone().addScaledVector(d, .5), new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), d.normalize()), new THREE.Vector3(1, 1, 1)));
+  return g.toNonIndexed();
+}
+
+function furniture(st, at, index, anchors, mats, RW) {
   const steel = new THREE.MeshStandardMaterial({color: 0xa9c3d3, roughness: .35, metalness: .6, envMapIntensity: 1});
   const galv = new THREE.MeshStandardMaterial({color: 0xb9bcbf, roughness: .32, metalness: .9, envMapIntensity: 1});
+  const dark = new THREE.MeshStandardMaterial({color: 0x2a2c2e, roughness: .5, metalness: .7});
   const out = [];
-  // leuningpaal + 3 regels per 2 m-segment (buitenrand), vangrail met palen (binnenrand fietspad)
-  const post = new THREE.BoxGeometry(.07, 1.15, .07); post.translate(0, .575, 0);
-  const vpost = new THREE.BoxGeometry(.1, .75, .12); vpost.translate(0, .375, 0);
-  const posts = [], vposts = [];
-  const tubes = {top: [], mid: [], low: [], guard: []};
-  for (let i = 0; i < st.length; i++) {
-    const a = st[i];
-    for (const side of [1, -1]) {
-      const p = at(a, 16.72 * side, .28);
-      if (i % 1 === 0) posts.push(p);
-      const q = at(a, 10.7 * side, .2);
-      if (i % 2 === 0) vposts.push(q);
+  const yawOf = s => Math.atan2(s.dx, s.dz);
+  // --- buitenleuning: palen om de 2 m, spijlen om de 12 cm, drie regels
+  const post = new THREE.BoxGeometry(.08, 1.2, .08).translate(0, .6, 0);
+  const bar = new THREE.BoxGeometry(.018, .9, .018).translate(0, .52, 0);
+  const posts = [], bars = [];
+  for (let i = 0; i < st.length; i++) for (const side of [1, -1]) {
+    const a = st[i], p = at(a, (HALF_WIDTH - .18) * side, .28);
+    posts.push({x: p[0], y: p[1], z: p[2], yaw: yawOf(a)});
+    if (i < st.length - 1) {
+      const b = st[i + 1];
+      for (let k = 1; k < 16; k++) {
+        const t = k / 16, q = at({x: a.x + (b.x - a.x) * t, z: a.z + (b.z - a.z) * t, h: a.h + (b.h - a.h) * t, rx: a.rx, rz: a.rz}, (HALF_WIDTH - .18) * side, .28);
+        bars.push({x: q[0], y: q[1], z: q[2], yaw: yawOf(a)});
+      }
     }
   }
-  const yaw = Math.atan2(st[1].x - st[0].x, st[1].z - st[0].z);
-  const mk = (geo, mat, list) => {
-    const m = new THREE.InstancedMesh(geo, mat, list.length);
-    const M = new THREE.Matrix4(), Q = new THREE.Quaternion().setFromEuler(new THREE.Euler(0, yaw, 0)), S = new THREE.Vector3(1, 1, 1), V = new THREE.Vector3();
-    list.forEach((p, i) => m.setMatrixAt(i, M.compose(V.set(...p), Q, S)));
-    m.castShadow = true; m.receiveShadow = true; m.computeBoundingSphere();
-    return m;
-  };
-  out.push(mk(post, steel, posts), mk(vpost, galv, vposts));
-  // doorlopende regels als buizen langs de stations
-  const tube = (o, dy, r, mat, profile = 'round') => {
-    const geos = [];
-    for (let i = 0; i < st.length - 1; i++) {
-      const a = at(st[i], o, dy), b = at(st[i + 1], o, dy);
-      const va = new THREE.Vector3(...a), vb = new THREE.Vector3(...b), d = vb.clone().sub(va), L = d.length();
-      const g = profile === 'round' ? new THREE.CylinderGeometry(r, r, L, 8, 1, true) : new THREE.BoxGeometry(r * 2, .32, L);
-      if (profile === 'round') g.applyMatrix4(new THREE.Matrix4().compose(va.clone().addScaledVector(d, .5), new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), d.normalize()), new THREE.Vector3(1, 1, 1)));
-      else { g.rotateY(Math.atan2(d.x, d.z)); g.translate(va.x + d.x / 2, va.y + d.y / 2, va.z + d.z / 2); }
-      geos.push(g.index ? g.toNonIndexed() : g);
-    }
-    const m = new THREE.Mesh(mergeGeometries(geos), mat);
-    m.castShadow = true; m.receiveShadow = true;
-    return m;
-  };
+  out.push(placeAll(post, steel, posts), placeAll(bar, steel, bars, false));
   for (const side of [1, -1]) {
-    out.push(tube(16.72 * side, 1.43, .035, steel), tube(16.72 * side, .95, .015, steel), tube(16.72 * side, .55, .015, steel));
-    out.push(tube(10.75 * side, .78, .04, galv, 'box'));
+    const o = (HALF_WIDTH - .18) * side;
+    out.push(tube(st, at, o, 1.46, .045, steel), tube(st, at, o, 1.0, .02, steel), tube(st, at, o, .38, .02, steel));
   }
-  // lichtmasten op de verankeringsstrook, om de 36 m, beide zijden verspringend
-  const lampPole = mergeGeometries([new THREE.CylinderGeometry(.07, .11, 9, 10).translate(0, 4.5, 0).toNonIndexed(), new THREE.BoxGeometry(.9, .1, .3).translate(.4, 9, 0).toNonIndexed()]);
-  const lampHead = new THREE.BoxGeometry(.6, .06, .22).translate(.6, 8.94, 0);
-  const lamps = [], lampsL = [];
-  for (let i = 4; i < st.length - 4; i += 18) for (const side of [1, -1]) {
-    const p = at(st[i + (side > 0 ? 0 : 9)] || st[i], 10.15 * side, .2);
-    (side > 0 ? lamps : lampsL).push(p);
+  // --- vangrail tussen verhoogde strook en fietspad
+  const vpost = new THREE.BoxGeometry(.1, .75, .12).translate(0, .375, 0);
+  const vposts = [];
+  for (let i = 0; i < st.length; i += 2) for (const side of [1, -1]) { const p = at(st[i], 10.8 * side, .2); vposts.push({x: p[0], y: p[1], z: p[2], yaw: yawOf(st[i])}); }
+  out.push(placeAll(vpost, galv, vposts));
+  for (const side of [1, -1]) out.push(tube(st, at, 10.82 * side, .62, .03, galv, .32));
+  // --- tuiverankeringen: lichtblauwe stalen kast met schuine kop
+  if (anchors.length) {
+    const box = mergeGeometries([new THREE.BoxGeometry(.9, .9, 2.2).translate(0, .45, 0).toNonIndexed(), new THREE.CylinderGeometry(.2, .26, .6, 10).rotateX(Math.PI / 2).translate(0, .95, .7).toNonIndexed()]);
+    const list = anchors.map(a => { const s = st[index(a.s)]; const p = at(s, a.o, .2); return {x: p[0], y: p[1], z: p[2], yaw: yawOf(s)}; });
+    out.push(placeAll(box, steel, list));
   }
+  // --- masten op de echte BGT-posities (lichtmasten op de verhoogde strook), die ook de dwarsdraden
+  //     van de tramleiding dragen; zonder BGT-data om de 15 m tegenover elkaar
+  const mast = mergeGeometries([
+    new THREE.CylinderGeometry(.09, .14, 9.6, 10).translate(0, 4.8, 0).toNonIndexed(),
+    new THREE.CylinderGeometry(.18, .18, .5, 10).translate(0, .25, 0).toNonIndexed(),
+    new THREE.BoxGeometry(.08, .08, 2.6).translate(0, 9.4, -1.2).toNonIndexed(), // lantaarnarm naar de rijbaan
+  ]);
+  const head = new THREE.BoxGeometry(.32, .08, .7).translate(0, 9.32, -2.35);
+  const masts = [], heads = [], spans = [], contact = [];
+  const S0 = st[0].s, S1 = st[st.length - 1].s;
+  let mastPos = (RW.props?.lamp || []).map(([x, z]) => RW.erasmusAt(x, z, .5)).filter(e => e && Math.abs(e.o) > 7 && e.s > S0 + 1 && e.s < S1 - 1).map(e => ({s: e.s, side: e.o > 0 ? 1 : -1}));
+  if (mastPos.length < 10) {
+    mastPos = [];
+    for (let s = S0 + 6; s < S1 - 4; s += MAST_SPACING) mastPos.push({s, side: 1}, {s, side: -1});
+  }
+  const top = (s, side) => { const a = st[index(s)]; const p = at(a, MAST_O * side, .2); return [p[0], a.h + 7.4, p[2]]; };
+  for (const m of mastPos) {
+    const a = st[index(m.s)], side = m.side;
+    const p = at(a, MAST_O * side, .2);
+    // arm wijst naar binnen (rijbaan): lokale −z draait naar de as
+    const yaw = Math.atan2(-a.rx * side, -a.rz * side) + Math.PI;
+    masts.push({x: p[0], y: p[1], z: p[2], yaw});
+    heads.push({x: p[0], y: p[1], z: p[2], yaw});
+    // dwarsdraad naar de mast aan de overkant (als die binnen 4 m staat), anders naar het midden
+    if (side > 0) {
+      const opp = mastPos.find(q => q.side < 0 && Math.abs(q.s - m.s) < 4);
+      const A0 = top(m.s, 1), A1 = opp ? top(opp.s, -1) : null;
+      if (A1) spans.push(wireGeo(A0, A1, .012));
+      for (const c of TRACK_CENTERS) {
+        const q = at(a, c, 5.9);
+        if (A1) { const t = (MAST_O - c) / (2 * MAST_O); spans.push(wireGeo([A0[0] + (A1[0] - A0[0]) * t, A0[1] + (A1[1] - A0[1]) * t, A0[2] + (A1[2] - A0[2]) * t], q, .008)); }
+      }
+    }
+  }
+  RW.erasmusMasts = mastPos.length;
+  out.push(placeAll(mast, galv, masts), placeAll(head, galv, heads));
+  // rijdraden boven de twee sporen (5,9 m) — doorlopend
+  for (const c of TRACK_CENTERS) for (let i = 0; i < st.length - 1; i++) contact.push(wireGeo(at(st[i], c, 5.9), at(st[i + 1], c, 5.9), .007));
+  const wires = new THREE.Mesh(mergeGeometries([...spans, ...contact]), dark);
+  wires.matrixAutoUpdate = false;
+  out.push(wires);
+  // lampkappen (emissief 's nachts)
   const lampMat = new THREE.MeshStandardMaterial({color: 0xffffff, emissive: 0xffe2b0, emissiveIntensity: 0, roughness: .3});
-  const place = (geo, mat, list, flip) => {
-    const m = new THREE.InstancedMesh(geo, mat, list.length);
-    const M = new THREE.Matrix4(), Q = new THREE.Quaternion().setFromEuler(new THREE.Euler(0, yaw + (flip ? Math.PI : 0), 0)), S = new THREE.Vector3(1, 1, 1), V = new THREE.Vector3();
-    list.forEach((p, i) => m.setMatrixAt(i, M.compose(V.set(...p), Q, S)));
-    m.castShadow = true; m.computeBoundingSphere(); return m;
-  };
-  out.push(place(lampPole, galv, lamps, false), place(lampPole, galv, lampsL, true), place(lampHead, lampMat, lamps, false), place(lampHead, lampMat, lampsL, true));
-  out.lampMat = lampMat;
+  const lens = new THREE.BoxGeometry(.26, .02, .6).translate(0, 9.27, -2.35);
+  out.push(placeAll(lens, lampMat, heads, false));
   bridgeLampMat = lampMat;
+  // --- slagbomen voor de basculeklep (BGT-posities), arm omhoog; rood-wit gestreept met rode knipperlichten
+  const onDeck = list => (RW.props?.[list] || []).map(([x, z]) => RW.erasmusAt(x, z, .5)).filter(Boolean);
+  const gates = onDeck('guidepost');
+  if (gates.length) {
+    const post = mergeGeometries([new THREE.BoxGeometry(.45, 1.15, .45).translate(0, .58, 0).toNonIndexed(), new THREE.BoxGeometry(.5, .5, .3).translate(0, 1.4, 0).toNonIndexed()]);
+    const armGeo = [];
+    for (let k = 0; k < 8; k++) armGeo.push(new THREE.BoxGeometry(.12, .8, .06).translate(0, 1.2 + k * .8 + .4, .25).toNonIndexed());
+    const red = [], white = [];
+    armGeo.forEach((g, k) => (k % 2 ? white : red).push(g));
+    const light = new THREE.SphereGeometry(.09, 8, 6).translate(.12, 1.45, -.17);
+    const light2 = new THREE.SphereGeometry(.09, 8, 6).translate(-.12, 1.45, -.17);
+    const list = gates.map(e => { const a = st[index(e.s)], side = e.o > 0 ? 1 : -1, p = at(a, MAST_O * side, .2); return {x: p[0], y: p[1], z: p[2], yaw: Math.atan2(a.dx, a.dz) + (e.s < (S0 + S1) / 2 ? Math.PI : 0)}; });
+    const redMat = new THREE.MeshStandardMaterial({color: 0xc8202a, roughness: .5}), whiteMat = new THREE.MeshStandardMaterial({color: 0xf2f2f0, roughness: .5});
+    const sigMat = new THREE.MeshStandardMaterial({color: 0x400808, emissive: 0xff2010, emissiveIntensity: .15, roughness: .3});
+    out.push(placeAll(post, new THREE.MeshStandardMaterial({color: 0xe8e8e4, roughness: .5, metalness: .2}), list), placeAll(mergeGeometries(red), redMat, list), placeAll(mergeGeometries(white), whiteMat, list), placeAll(mergeGeometries([light.toNonIndexed(), light2.toNonIndexed()]), sigMat, list, false));
+  }
+  // --- kasten (BGT) en grondspots langs de klep (BGT 'muurlamp') op dekhoogte
+  const cabs = onDeck('cabinet').filter(e => Math.abs(e.o) > 3.4);   // niet tussen de tramsporen
+  if (cabs.length) {
+    const cab = new THREE.BoxGeometry(.9, 1.35, .45).translate(0, .67, 0);
+    out.push(placeAll(cab, new THREE.MeshStandardMaterial({color: 0x8d9590, roughness: .6, metalness: .3}), cabs.map(e => { const a = st[index(e.s)], p = at(a, e.o, Math.abs(e.o) < 3.4 ? .03 : .2); return {x: p[0], y: p[1], z: p[2], yaw: Math.atan2(a.dx, a.dz)}; })));
+  }
+  const spots = onDeck('walllamp');
+  if (spots.length) {
+    const sp = new THREE.CylinderGeometry(.11, .13, .9, 10).translate(0, .45, 0);
+    out.push(placeAll(sp, galv, spots.map(e => { const a = st[index(e.s)], p = at(a, e.o, .2); return {x: p[0], y: p[1], z: p[2], yaw: 0}; })));
+  }
   return out;
 }
 let bridgeLampMat = null;

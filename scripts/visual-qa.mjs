@@ -52,6 +52,7 @@ for(const sc of spec.scenes){
       cam={position:[e.x+sc.focus.distance*.7,(e.y||0)+sc.focus.height,e.z+sc.focus.distance*.7],target:[e.x,(e.y||0)+(sc.focus.targetHeight??.7),e.z]};
     }
   }
+  if(sc.cameraJs){cam=await page.evaluate(c=>(0,eval)(c),sc.cameraJs);if(!cam)throw new Error(`scene ${sc.name}: cameraJs gaf niets`);}
   await page.evaluate(h=>{document.getElementById('hud').style.visibility=h?'visible':'hidden';},!!o.hud);
   await page.evaluate(({t,cam,fov})=>{rc.lighting.set({timeOfDay:t,freezeTime:true});rc.camera.setPosition({position:cam.position,target:cam.target,fov});},{t:o.timeOfDay,cam,fov:o.fov});
   if(o.simulateMs)await advance(page,o.simulateMs);

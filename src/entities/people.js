@@ -12,7 +12,16 @@ export const ROSTER = {
   player: ['Male_Adult_04'],
   male: ['Male_Adult_05', 'Male_Adult_06', 'Male_Adult_07', 'Male_Adult_09', 'Male_Adult_12', 'Male_Adult_16', 'Male_Adult_17', 'Male_Adult_18', 'Male_Adult_20'],
   female: ['Female_Adult_01', 'Female_Adult_04', 'Female_Adult_05', 'Female_Adult_07', 'Female_Adult_08', 'Female_Adult_12', 'Female_Adult_17'],
-  police: ['Police_Male_03', 'Police_Male_04', 'Police_Male_06'],
+  // Nederlandse politie (Meshy-modellen, eigen skelet en clips, zie OWN_RIGS); de Rocketbox-agenten
+  // (Police_Male_*) zijn niet in Nederlands uniform en staan alleen nog als bestanden in public/models/people.
+  police: ['Politie_Agent_M', 'Politie_Agent_V', 'Politie_Agent_M', 'Politie_Agent_V', 'Politie_Agent_M'],
+};
+
+// Modellen met een eigen skelet (niet het Rocketbox-Biped): geslacht + eigen clipbestanden in public/models/anim.
+// 'cool' en 'sit' vallen terug op lopen/stilstaan; gebaren (wave/deny) bestaan niet voor deze modellen.
+const OWN_RIGS = {
+  Politie_Agent_M: {g: 'm', clips: {idle: 'politie_m_idle', walk: 'politie_m_walk', run: 'politie_m_run'}},
+  Politie_Agent_V: {g: 'f', clips: {idle: 'politie_v_idle', walk: 'politie_v_walk', run: 'politie_v_run'}},
 };
 
 // clipnaam per rol en geslacht; snelheid = afgelegde afstand van de oorspronkelijke cyclus (m/s)
@@ -20,7 +29,8 @@ const CLIPS = {
   m: {idle: 'm_idle_neutral_01', walk: 'm_walk_neutral_01', run: 'm_run_neutral_01', sit: 'm_sit_chair_idle_neutral_01', wave: 'm_wave_01', deny: 'm_gestic_listen_deny_01', cool: 'm_walk_cool_01'},
   f: {idle: 'f_idle_neutral_01', walk: 'f_walk_neutral_01', run: 'f_run_neutral_01', sit: 'f_sit_chair_idle_neutral_01', wave: 'f_wave_01', deny: 'f_gestic_listen_deny_01', cool: 'f_walk_neutral_01'},
 };
-const CLIP_SPEED = {m_walk_neutral_01: 1.01, m_walk_cool_01: 1.05, m_run_neutral_01: 2.88, f_walk_neutral_01: 1.21, f_run_neutral_01: 2.77};
+const CLIP_SPEED = {m_walk_neutral_01: 1.01, m_walk_cool_01: 1.05, m_run_neutral_01: 2.88, f_walk_neutral_01: 1.21, f_run_neutral_01: 2.77,
+  politie_m_walk: 1.35, politie_m_run: 3.4, politie_v_walk: 1.3, politie_v_run: 3.3};
 
 export const PEOPLE = {ready: false, models: {}, clips: {}};
 
@@ -28,7 +38,9 @@ export async function loadPeople(onProgress) {
   const loader = new GLTFLoader();
   loader.setMeshoptDecoder(MeshoptDecoder);
   const names = [...new Set(Object.values(ROSTER).flat())];
-  const clipNames = [...new Set(Object.values(CLIPS).flatMap(c => Object.values(c)))];
+  const rocketClips = [...new Set(Object.values(CLIPS).flatMap(c => Object.values(c)))];
+  const ownClips = [...new Set(Object.values(OWN_RIGS).flatMap(r => Object.values(r.clips)))];
+  const clipNames = [...rocketClips, ...ownClips];
   let done = 0;
   const total = names.length + clipNames.length;
   const tick = () => onProgress && onProgress(++done / total);
@@ -54,9 +66,10 @@ export async function loadPeople(onProgress) {
     }),
   ]);
   // sporen voor helperobjecten (Footsteps, MotionExtractionHelper) die niet in de avatars zitten weghalen
+  const rocketModel = names.find(n => !OWN_RIGS[n]);
   const boneNames = new Set();
-  PEOPLE.models[names[0]].traverse(o => { if (o.isBone) boneNames.add(o.name); });
-  for (const clip of Object.values(PEOPLE.clips)) clip.tracks = clip.tracks.filter(t => boneNames.has(t.name.split('.')[0]));
+  PEOPLE.models[rocketModel].traverse(o => { if (o.isBone) boneNames.add(o.name); });
+  for (const c of rocketClips) { const clip = PEOPLE.clips[c]; if (clip) clip.tracks = clip.tracks.filter(t => boneNames.has(t.name.split('.')[0])); }
   PEOPLE.ready = true;
 }
 
@@ -70,10 +83,12 @@ export function makeRealPerson(kind, scale = 1, pick) {
   const group = new THREE.Group();
   group.add(model);
   group.scale.setScalar(scale);
-  const g = name.startsWith('Female') ? 'f' : 'm';
+  const own = OWN_RIGS[name];
+  const g = own ? own.g : name.startsWith('Female') ? 'f' : 'm';
   const mixer = new THREE.AnimationMixer(model);
   const actions = {};
-  for (const [k, clipName] of Object.entries(CLIPS[g])) {
+  const clipSet = own ? {...own.clips, cool: own.clips.walk, sit: own.clips.idle} : CLIPS[g];
+  for (const [k, clipName] of Object.entries(clipSet)) {
     const clip = PEOPLE.clips[clipName];
     if (!clip) continue;
     const a = mixer.clipAction(clip);

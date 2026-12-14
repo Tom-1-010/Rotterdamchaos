@@ -1,12 +1,15 @@
 // Stadhuisplein (Rotterdam-Centrum), nagebouwd naar de PDOK-luchtfoto (Actueel_orthoHR, 8 px/m) en
 // OpenStreetMap/Overture-POI's: de terrasvelden voor de horecarij, de glazen wintertuinen tegen de
-// gevel, parasols, terrasschermen, heaters, het ronde monumentplateau bij de Coolsingel en De Après
+// gevel, parasols, terrasschermen, heaters, de ronde boombank bij de Coolsingel, De Après
 // Skihut (Stadhuisplein 29) met een eigen chaletgevel en een begaanbaar interieur.
 //
 // Coördinaten: lokale meters van de hoofdwereld (x oost, z zuid), gemeten op de luchtfoto met de
 // BGT-pandcontouren als controle (die vallen er op < 0,5 m op).
 import * as THREE from 'three';
-import {Parts, instances, canvasTex, hash} from './building-kit.js';
+import {hash, Parts, instances, canvasTex} from './parts.js';
+import {mergeGeometries} from 'three/examples/jsm/utils/BufferGeometryUtils.js';
+import {buildPleinPanden, setPandenNight, pandRings} from './stadhuisplein-panden.js';
+import {buildVloer} from './stadhuisplein-vloer.js';
 
 /* ---------------- gemeten geometrie ---------------- */
 export const PLEIN = {
@@ -17,7 +20,7 @@ export const PLEIN = {
   T2: [[-577, -1500.9], [-540.9, -1513], [-539.5, -1504.2], [-575.4, -1492.5]],
   // glazen wintertuinen tegen de gevel (strook van ±3 m)
   WINTERTUIN: [[-625.3, -1483.4], [-581.7, -1499], [-582.6, -1502], [-626.2, -1486.5]],
-  monument: [-524.9, -1530.9],
+  monument: [-524.9, -1530.9], // ronde boombank (geen monument: Mapillary 2020)
 };
 export function inPlein(x, z) { const b = PLEIN.bbox; return x > b[0] && x < b[2] && z > b[1] && z < b[3]; }
 export function pointInPoly(x, z, poly) {
@@ -80,6 +83,7 @@ export function registerStadhuisplein(RW) {
   }
 }
 
+/* ---------------- bouwhulpen ---------------- */
 /* ---------------- materialen ---------------- */
 let M = null;
 function mats(RW) {
@@ -269,24 +273,23 @@ export function buildStadhuisplein(scene, RW) {
   pleinInfo.tables = terr.length;
   instances(group, RW.models.terrace_set, terr);
 
-  // ---- monumentplateau bij de Coolsingel (rond, natuursteen, sokkel met bronzen beeldengroep) ----
+  // ---- ronde zitbank om de grote boom op de hoek met de Coolsingel (Mapillary 2020: lichte natuursteen, ±0,45 m hoog) ----
   {
-    const [x, z] = PLEIN.monument, y = gy(x, z);
-    P.cyl(m.stone, x, y + .1, z, 4.2, 4.3, .2, 40);
-    P.cyl(m.stone, x, y + .3, z, 3.2, 3.3, .2, 40);
-    P.box(m.stone, x, y + 1.2, z, 1.6, 1.6, 1.0, .3);
-    // drie gestileerde staande figuren
-    for (const [dx, dz, s] of [[-.35, .1, 1], [.3, -.15, .95], [.05, .35, .9]]) {
-      const fx = x + dx, fz = z + dz, base = y + 1.7;
-      P.cyl(m.bronze, fx, base + .55 * s, fz, .17 * s, .22 * s, 1.1 * s, 10);
-      P.cyl(m.bronze, fx, base + 1.3 * s, fz, .2 * s, .16 * s, .45 * s, 10);
-      P.add(m.bronze, new THREE.SphereGeometry(.13 * s, 12, 8), fx, base + 1.65 * s, fz);
-    }
-    const r = .95, seg = [[-r, -r], [r, -r], [r, r], [-r, r]].map(([u, v]) => [x + u * Math.cos(.3) + v * Math.sin(.3), z - u * Math.sin(.3) + v * Math.cos(.3)]);
-    for (let k = 0; k < 4; k++) RW.extraSegs.push([seg[k][0], seg[k][1], seg[(k + 1) % 4][0], seg[(k + 1) % 4][1]]);
+    const [x, z] = PLEIN.monument, y = gy(x, z), seg = 40;
+    const ring = new THREE.RingGeometry(2.25, 3.05, seg, 1); ring.rotateX(-Math.PI / 2);
+    P.add(m.stone, ring, x, y + .46, z);
+    P.add(m.stone, new THREE.CylinderGeometry(3.05, 3.05, .46, seg, 1, true), x, y + .23, z);
+    const inner = new THREE.CylinderGeometry(2.25, 2.25, .46, seg, 1, true); inner.scale(-1, 1, 1); // binnenkant zichtbaar
+    P.add(m.stone, inner, x, y + .23, z);
+    // boomspiegel: donker rooster binnen de bank
+    const grate = new THREE.CircleGeometry(2.25, seg); grate.rotateX(-Math.PI / 2);
+    P.add(m.steel, grate, x, y + .03, z);
+    for (let k = 0; k < 16; k++) { const a0 = k / 16 * Math.PI * 2, a1 = (k + 1) / 16 * Math.PI * 2; RW.extraSegs.push([x + Math.cos(a0) * 3.05, z + Math.sin(a0) * 3.05, x + Math.cos(a1) * 3.05, z + Math.sin(a1) * 3.05]); }
   }
 
   buildSkihut(group, P, Pin, Pg, m, RW);
+  try { pleinInfo.panden = buildPleinPanden(scene, RW); } catch (e) { console.warn('stadhuisplein-panden', e); }
+  try { pleinInfo.vloer = buildVloer(group, RW, pandRings(), (RW.props?.tree || []).map(t => [t[0], t[1]])); } catch (e) { console.warn('stadhuisplein-vloer', e); }
 
   P.build(group); Pin.build(group, {shadow: false}); Pg.build(group, {shadow: false});
   scene.add(group);
@@ -436,6 +439,7 @@ function buildSkihut(group, P, Pin, Pg, m, RW) {
 
 /* ---------------- per frame / nacht ---------------- */
 export function setPleinNight(f) {
+  setPandenNight(f);
   if (!M) return;
   for (const k of ['planksIn', 'floorIn', 'darkWood']) M[k].emissiveIntensity = M[k].userData.baseEmissive * (1 + f * 1.6);
   M.sign.emissiveIntensity = .25 + f * 1.1;

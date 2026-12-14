@@ -251,11 +251,16 @@ function prepare(RW) {
     if (type === 'rails') {
       for (const line of list) for (let i = 0; i < line.length - 1; i++) {
         const [ax, az] = line[i], [bx, bz] = line[i + 1];
+        if (RW.erasmusAt?.((ax + bx) / 2, (az + bz) / 2, .5)) continue;   // Erasmusbrug: eigen rails (bridgedeck.js)
         add(key((ax + bx) / 2, (az + bz) / 2), 'rail', [ax, az, bx, bz]);
       }
       continue;
     }
-    list.forEach((p, i) => add(key(p[0], p[1]), type, [p[0], p[1], i]));
+    list.forEach((p, i) => {
+      // BGT-objecten op het Erasmusbrugdek (lichtmasten, slagbomen, kasten…) bouwt bridgedeck.js op dekhoogte
+      if (RW.erasmusAt?.(p[0], p[1], .5)) { ((RW.erasmusProps = RW.erasmusProps || {})[type] = RW.erasmusProps[type] || []).push([p[0], p[1]]); return; }
+      add(key(p[0], p[1]), type, [p[0], p[1], i]);
+    });
   }
   // wegknopen: raster voor richting-lookups, markeringen, verkeerslichten en fietsen
   nodeGrid = new Map();

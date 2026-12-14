@@ -1,7 +1,9 @@
 /* Assetrecord-schema + validatie. Pure functies (Node + browser). Eén record per asset in public/assets/registry.json. */
 export const ASSET_CATEGORIES=['building','bridge','vehicle','character','vegetation','furniture','prop','material','hdri','audio','animation','terrain','water'];
 export const ASSET_FORMATS=['glb','gltf','hdr','exr','jpg','png','webp','ktx2','ogg','mp3','wav','json'];
-export const OPEN_LICENSES=['CC0','CC-BY','CC-BY-SA','MIT','Apache-2.0','OGL','PD','Rijksdienst-open-data','CC-BY-4.0'];
+export const OPEN_LICENSES=['CC0','CC-BY','CC-BY-SA','MIT','Apache-2.0','OGL','PD','Rijksdienst-open-data','CC-BY-4.0','Meshy-Pro',
+  // Door de projecteigenaar via Meshy gegenereerd uit eigen referentiebeelden; zie docs/POLITIE.md
+  'Meshy-Generated'];
 export const BUDGETS={maxTrianglesProp:20000,maxTrianglesVehicle:60000,maxTrianglesBuilding:150000,maxTextureBytes:8*1024*1024};
 
 /** Volledige recordvorm (alle velden documenteren; ontbrekende optionele velden mogen weg). */

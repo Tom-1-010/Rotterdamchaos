@@ -12,7 +12,7 @@ import {paintMaterial, lampProxy} from '../game/vehicles.js';
 
 const TYPE_POOL = {
   compact: ['vw_polo', 'toyota_yaris', 'renault_clio', 'peugeot_208', 'citroen_c3', 'kia_picanto', 'fiat_500'],
-  hatch: ['vw_golf', 'audi_a3', 'opel_astra', 'ford_focus'],
+  hatch: ['vw_golf', 'audi_a3', 'opel_astra', 'ford_focus', 'audi_rs3'],
   sedan: ['bmw_3', 'tesla_model3', 'skoda_octavia'],
   liftback: ['skoda_octavia'],
   estate: ['volvo_v60'],
@@ -20,15 +20,18 @@ const TYPE_POOL = {
   suv: ['nissan_qashqai'],
   van: ['vw_transporter', 'mercedes_vito', 'mercedes_sprinter'],
   taxi: ['skoda_octavia', 'tesla_model3'],
-  sports: ['bmw_3'],
+  sports: ['bmw_3', 'audi_rs3'],
   police: ['volvo_v60'],
   truck: [],
   bus: [],
 };
 
-export function pickModelForType(type, {police = false, taxi = false, modelId = null, rnd = Math.random} = {}) {
-  if (modelId && VEHICLES[modelId]) return modelId;
-  if (police) return 'volvo_v60';
+// Politie: de Nederlandse Vito-bus (Meshy-asset, alleen als geladen) naast de Volvo V60-combi
+const POLICE_VITO = 'politie_vito';
+
+export function pickModelForType(type, {police = false, taxi = false, modelId = null, rnd = Math.random, available = null} = {}) {
+  if (modelId && (VEHICLES[modelId] || available?.has(modelId))) return modelId;
+  if (police) return available?.has(POLICE_VITO) && rnd() < .6 ? POLICE_VITO : 'volvo_v60';
   if (taxi) return pickModelForType('taxi', {rnd});
   const pool = TYPE_POOL[type] || TYPE_POOL.hatch;
   if (!pool.length) return null;
@@ -108,11 +111,12 @@ export class VehicleLibrary {
     if (!this.registry) return [];
     return this.registry.list({category: 'vehicle'}).filter(a => a.vehicle && a.files?.main);
   }
-  async _texture(file, {srgb = true} = {}) {
+  async _texture(file, {srgb = true, flipY = true} = {}) {
     if (!file) return null;
     if (this.textures.has(file)) return this.textures.get(file);
     const p = new THREE.TextureLoader().loadAsync(this.loader.url(file)).then(t => {
       if (srgb) t.colorSpace = THREE.SRGBColorSpace;
+      t.flipY = flipY;
       t.anisotropy = Math.min(8, this.renderer?.capabilities?.getMaxAnisotropy?.() || 4);
       return t;
     }).catch(e => { this.errors.push({file, error: e.message}); return null; });
@@ -143,6 +147,16 @@ export class VehicleLibrary {
         };
         if (atlas.diffuse) atlas.diffuse.anisotropy = 8;
         proto.atlas = atlas;
+        // Door Meshy gegenereerde modellen: één gedeelde PBR-set (glTF-UV, dus flipY uit) op materiaal `meshy_body`
+        const mb = {map: await this._texture(texFile('meshy_base'), {srgb: true, flipY: false}), normalMap: await this._texture(texFile('meshy_normal'), {srgb: false, flipY: false}), mr: await this._texture(texFile('meshy_mr'), {srgb: false, flipY: false})};
+        if (mb.map) for (const scene of scenes) scene.traverse(o => {
+          if (!o.isMesh) return;
+          for (const m of [].concat(o.material)) {
+            if (m?.name !== 'meshy_body') continue;
+            m.map = mb.map; m.normalMap = mb.normalMap; m.metalnessMap = mb.mr; m.roughnessMap = mb.mr;
+            m.color.setHex(0xffffff); m.metalness = 0.6; m.roughness = 1.8; m.envMapIntensity = 0.45; m.needsUpdate = true;
+          }
+        });
         for (const scene of scenes) {
           applyMap(scene, 'tire', tireTex, [8, 2]);
           applyMap(scene, 'fabric', fabricTex, [3, 3]);
@@ -182,9 +196,11 @@ export class VehicleLibrary {
   }
 
   /** Maak een instantie. Retourneert een THREE.Group met `userData.parts` en `vehicleModel`. */
-  create(modelId, {color = 0x9aa0a6, police = false, taxi = false, plate = null} = {}) {
+  create(modelId, {color, police = false, taxi = false, plate = null} = {}) {
     const def = this.def(modelId);
     if (!def) throw new Error('onbekend voertuigmodel ' + modelId);
+    // standaardlak uit de catalogus (bijv. Daytona-grijs voor de RS 3)
+    if (color == null) color = def.paint ?? 0x9aa0a6;
     const proto = this.models.get(modelId) || this._fallback(modelId);
     if (!proto) throw new Error('geen model voor ' + modelId);
     const root = new THREE.Group(); root.name = 'vehicle';
@@ -291,14 +307,15 @@ export class VehicleLibrary {
     const pgeo = new THREE.PlaneGeometry(.52, .114);
     const s = def.body;
     const platePos = {
-      front: [0, s.sill + .32, s.L / 2 + .075, 0],
-      rear: [0, Math.max(s.sill + .34, s.tailTop - .38), -s.L / 2 - .075, Math.PI],
+      front: [0, s.plateY ?? s.sill + .32, s.plateZF ?? s.L / 2 + .075, 0],
+      rear: [0, s.plateYR ?? Math.max(s.sill + .34, s.tailTop - .38), -(s.plateZR ?? s.L / 2 + .075), Math.PI],
     };
     const badgePos = {
-      front: [0, Math.max(s.sill + .33, s.hoodF - .30), s.L / 2 + .055, 0],
+      front: [0, s.badgeY ?? Math.max(s.sill + .33, s.hoodF - .30), s.L / 2 + (s.sport ? .072 : .055), 0],
       rear: [0, Math.max(s.sill + .38, s.tailTop - .34), -s.L / 2 - .055, Math.PI],
     };
-    for (const g of lodGroups.slice(0, 2)) {
+    // Vaste livrei (Meshy-model): kenteken zit al in de textuur; geen extra platen/merklogo's
+    for (const g of def.fixedLivery ? [] : lodGroups.slice(0, 2)) {
       for (const [key, [x, y, z, rot]] of Object.entries(platePos)) {
         const plateMesh = new THREE.Mesh(pgeo, plateMat);
         plateMesh.name = 'plate_' + key + '_mesh';
@@ -326,7 +343,7 @@ export class VehicleLibrary {
 
   /** Kies en maak een model voor een bestaand fysica-type (compact/hatch/...). */
   createForType(type, {color = 0x9aa0a6, police = false, taxi = false, modelId = null} = {}) {
-    const id = pickModelForType(type, {police, taxi, modelId});
+    const id = pickModelForType(type, {police, taxi, modelId, available: this.models});
     if (!id) return null;
     return this.create(id, {color, police, taxi});
   }
