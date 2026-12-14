@@ -1,0 +1,24 @@
+{
+  "_doc": "Meshy-taken waarmee de politie-assets zijn gegenereerd. Ruwe GLB's (tools/meshy/raw/, niet in git) opnieuw ophalen: node tools/meshy/meshy.mjs fetch. Referentiefoto's zijn door de projecteigenaar aangeleverd en staan bewust niet in de repo.",
+  "generated": "2026-12-14",
+  "tasks": {
+    "politie_vito": {
+      "endpoint": "image-to-3d", "taskId": "01a27349-0387-7110-bd66-83a2ffb38c69",
+      "params": {"ai_model": "latest", "topology": "triangle", "should_remesh": true, "target_polycount": 60000, "should_texture": true, "enable_pbr": true},
+      "reference": "Nederlandse politiebus, Mercedes-Benz Vito (W447), voor-/zijaanzicht",
+      "output": "raw/politie_vito.glb"
+    },
+    "agent_m": {
+      "endpoint": "image-to-3d", "taskId": "01a27349-0736-76a4-a658-8428e1996b2c", "riggingTaskId": "01a2734a-7948-75e1-b0bf-780f9ae4c123",
+      "params": {"ai_model": "latest", "topology": "triangle", "should_remesh": true, "target_polycount": 30000, "pose_mode": "a-pose", "should_texture": true, "enable_pbr": true, "rig_height_meters": 1.78},
+      "reference": "Nederlandse politieagent (man), uniform NP-2016 met pet",
+      "output": ["raw/agent_m_rig.glb", "raw/agent_m_walk.glb", "raw/agent_m_run.glb"]
+    },
+    "agent_f": {
+      "endpoint": "image-to-3d", "taskId": "01a27349-0966-75eb-a7ac-13a4553438fb", "riggingTaskId": "01a2734a-8b4a-705a-9a65-ff93dc5e3fac",
+      "params": {"ai_model": "latest", "topology": "triangle", "should_remesh": true, "target_polycount": 30000, "pose_mode": "a-pose", "should_texture": true, "enable_pbr": true, "rig_height_meters": 1.70},
+      "reference": "Nederlandse politieagente (vrouw), uniform NP-2016 met pet",
+      "output": ["raw/agent_f_rig.glb", "raw/agent_f_walk.glb", "raw/agent_f_run.glb"]
+    }
+  }
+}
