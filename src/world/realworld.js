@@ -12,6 +12,7 @@ import {buildProps, updatePropsNight} from './streetprops.js';
 import {loadEmcData, EMC_URL, prepareZones, cullGeometry, cullGeometryBy} from './emc-data.js';
 import {services, buildStorefronts, updateStorefrontsNight} from './storefronts.js';
 import {registerStadhuisplein} from './stadhuisplein.js';
+import {loadPleinPanden} from './stadhuisplein-panden.js';
 import {centerline, heightProfile, locate, atS, HALF_WIDTH} from './erasmus-geom.js';
 
 const BASE = (import.meta.env && import.meta.env.BASE_URL) || '/';
@@ -686,6 +687,8 @@ export async function loadRealWorld(ctx, onProgress = () => {}) {
   try { registerStadhuisplein(RW); } catch (e) { console.warn('stadhuisplein', e); }
   // Erasmus MC: uitsnijzones (voetafdrukken) vóór het laden van de gebouwchunks
   { const emc = await loadEmcData(EMC_URL); RW.emcZones = emc?.zones ? prepareZones(emc.zones) : null; }
+  // Stadhuisplein: eigen replica's van de pleinwanden (3D BAG + Mapillary) i.p.v. fotomodel
+  RW.pleinZones = await loadPleinPanden();
   // bruggen en gebouwen: alles laden (lage textuur) zodat de skyline altijd zichtbaar is
   const jobs = [...brIndex.chunks.map(c => ({kind: 'bridges', c})), ...bIndex.chunks.map(c => ({kind: 'buildings', c}))];
   const start = ctx.focus || {x: 0, z: 0};
@@ -808,6 +811,7 @@ async function loadBuildingChunk(kind, info, ch) {
   for (const src of list) {
     const baked = bakeWorld(src.geometry, src.matrixWorld);
     if (emcZones?.length) RW.stats.emcCulled += cullGeometry(baked, emcZones);   // Erasmus MC: eigen replica i.p.v. fotomodel (emc.js)
+    if (kind === 'buildings' && RW.pleinZones?.length) RW.stats.pleinCulled = (RW.stats.pleinCulled || 0) + cullGeometry(baked, RW.pleinZones);
     if (kind === 'bridges' && RW.erasmusAxis) RW.stats.erasmusCulled = (RW.stats.erasmusCulled || 0) + cullErasmusModel(baked);
     if (kind === 'buildings' && RW.erasmusAxis) {
       const conc = splitErasmusBuildings(baked);

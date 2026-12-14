@@ -86,3 +86,14 @@ test('standaardknooppuntnamen zijn uniek', () => {
   const names = [STANDARD_PARTS.body, ...STANDARD_PARTS.doors, STANDARD_PARTS.hood, STANDARD_PARTS.trunk, ...STANDARD_PARTS.wheels, ...STANDARD_PARTS.mirrors];
   assert.equal(new Set(names).size, names.length);
 });
+
+test('Audi RS 3 Sportback: sportvariant met eigen maten, motor en standaardlak', () => {
+  const d = getVehicleDef('audi_rs3');
+  assert.ok(d, 'audi_rs3 ontbreekt');
+  assert.equal(d.body.sport, 'rs');
+  assert.ok(Math.abs(d.body.L - 4.389) < .01 && Math.abs(d.body.W - 1.851) < .01 && Math.abs(d.body.wb - 2.631) < .01);
+  assert.equal(d.engine.cylinders, 5);
+  assert.ok(d.maxSpeed > getVehicleDef('audi_a3').maxSpeed, 'RS 3 sneller dan A3');
+  assert.equal(typeof d.paint, 'number');
+  assert.ok(d.body.plateY < d.body.badgeY, 'kenteken onder het logo in de grille');
+});
