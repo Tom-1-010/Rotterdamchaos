@@ -12,6 +12,9 @@ import {buildProps, updatePropsNight} from './streetprops.js';
 import {loadEmcData, EMC_URL, prepareZones, cullGeometry, cullGeometryBy} from './emc-data.js';
 import {services, buildStorefronts, updateStorefrontsNight} from './storefronts.js';
 import {registerStadhuisplein} from './stadhuisplein.js';
+import {registerDoelwater} from './doelwater.js';
+import {registerMeent} from './meent-garage.js';
+import {Structures, pointInPoly as inPoly, distToPolyEdge} from './structures.js';
 import {registerMaastoren} from './maastoren.js';
 import {loadPleinPanden} from './stadhuisplein-panden.js';
 import {centerline, heightProfile, locate, atS, HALF_WIDTH} from './erasmus-geom.js';
@@ -101,6 +104,7 @@ RW.platformAt = (x, z) => {
 RW.addPlatform = (ring, h) => { const xs = ring.map(p => p[0]), zs = ring.map(p => p[1]); RW.platforms.push({ring, h, bbox: [Math.min(...xs), Math.min(...zs), Math.max(...xs), Math.max(...zs)]}); };
 RW.height = (x, z, y) => {
   if (RW.interiors.length) { const I = RW.interiorAt(x, z, 0, y); if (I) return I.floor; }
+  if (RW.structures.list.length) { const h = RW.structures.surface(x, z, y); if (!isNaN(h)) return h; }
   if (RW.platforms.length) { const ph = RW.platformAt(x, z); if (ph > -Infinity) return Math.max(ph, RW.groundAt(x, z)); }
   let g = RW.groundAt(x, z);
   if (g < RW.waterLevel && RW.water(x, z)) g = RW.waterLevel;
@@ -131,6 +135,7 @@ RW.roofAt = (x, z) => {
 // massief gebouw op deze plek (BGT-pand met dak ruim boven maaiveld)
 RW.solidAt = (x, z) => {
   if (RW.interiorAt(x, z)) return false;
+  if (RW.structures.list.length && RW.structures.at(x, z)) return false;
   const i = cellI(x), j = cellJ(z);
   if (!inGrid(i, j)) return true;
   const k = j * T.width + i;
@@ -150,6 +155,24 @@ RW.inBounds = (x, z, pad = 0) => T && x > T.x0 + pad && z > T.z0 + pad && x < T.
 // extraSegs-elementen: [ax, az, bx, bz] (alle hoogtes) of [ax, az, bx, bz, y0, y1] (alleen tussen y0 en y1).
 RW.interiors = [];
 RW.extraSegs = [];
+// Meerlaagse nagebouwde panden (politiebureau Doelwater, parkeergarage Meent): zie structures.js
+RW.structures = new Structures();
+let segIgnore = null;
+RW.addStructure = def => {
+  const S = RW.structures.add(def);
+  // pandcontouren rond deze footprint uitschakelen: de structuur heeft eigen gevels met deuren
+  if (segs) markIgnored(S);
+  return S;
+};
+function markIgnored(S) {
+  if (!segIgnore) segIgnore = new Uint8Array(segs.length / 4);
+  const fp = S.footprint, near = (x, z) => inPoly(x, z, fp) || distToPolyEdge(x, z, fp) < 1.2;
+  for (let s = 0; s < segIgnore.length; s++) {
+    const ax = segs[s * 4], az = segs[s * 4 + 1], bx = segs[s * 4 + 2], bz = segs[s * 4 + 3];
+    if (ax < S.box[0] - 3 || ax > S.box[2] + 3 || az < S.box[1] - 3 || az > S.box[3] + 3) continue;
+    if (near(ax, az) && near(bx, bz) && near((ax + bx) / 2, (az + bz) / 2)) segIgnore[s] = 1;
+  }
+}
 const toLocal = (I, x, z) => { const dx = x - I.cx, dz = z - I.cz, c = Math.cos(I.yaw), s = Math.sin(I.yaw); return [dx * c - dz * s, dx * s + dz * c]; };
 const toWorld = (I, u, v) => { const c = Math.cos(I.yaw), s = Math.sin(I.yaw); return [I.cx + u * c + v * s, I.cz - u * s + v * c]; };
 const levelOk = (I, y) => I.level ? (y !== undefined && y > I.floor - 1.2 && y < I.ceil + .5) : (y === undefined || y < I.ceil + 1.5);
@@ -231,6 +254,8 @@ RW.collideCircle = (pos, r) => {
     if (Math.min(ax, bx) - r > pos.x || Math.max(ax, bx) + r < pos.x || Math.min(az, bz) - r > pos.z || Math.max(az, bz) + r < pos.z) continue;
     if (pushFromSeg(pos, r, ax, az, bx, bz)) hit = true;
   }
+  // nagebouwde panden: eigen wanden per verdieping
+  if (RW.structures.list.length && RW.structures.collide(pos, r)) hit = true;
   // binnen een interieur of in de deur: geen pandcontouren
   if (RW.interiors.length && (RW.interiorAt(pos.x, pos.z, 0, pos.y) || inDoor(pos.x, pos.z))) return hit;
   for (let iter = 0; iter < 2; iter++) {
@@ -244,6 +269,7 @@ RW.collideCircle = (pos, r) => {
         const s = list[k];
         if (segStamp[s] === stampId) continue;
         segStamp[s] = stampId;
+        if (segIgnore && segIgnore[s]) continue;
         const ax = segs[s * 4], az = segs[s * 4 + 1], bx = segs[s * 4 + 2], bz = segs[s * 4 + 3];
         const dx = bx - ax, dz = bz - az, L = dx * dx + dz * dz;
         let t = L > 0 ? ((pos.x - ax) * dx + (pos.z - az) * dz) / L : 0;
@@ -286,6 +312,15 @@ RW.clipRay = (o, dir, maxDist, pad = .35) => {
       if (RW.interiorAt(x, z, .3, I.level ? I.floor + .5 : undefined) !== I || y > (I.ceilAt ? I.ceilAt(x, z) : I.ceil) - .25 || y < I.floor + .15) return Math.max(.3, t - .1);
     }
     return maxDist;
+  }
+  // in of op een nagebouwd pand: eigen wanden, vloeren en plafonds
+  if (RW.structures.list.length && RW.structures.at(o.x, o.z, 1)) {
+    const lim = RW.structures.rayClip(o, dir, maxDist, pad);
+    for (let t = .4; t < lim; t += .35) {
+      const x = o.x + dir.x * t, y = o.y + dir.y * t, z = o.z + dir.z * t;
+      if (!RW.structures.at(x, z) && RW.solidAt(x, z) && y < RW.roofAt(x, z) + .4) return Math.max(.3, t - pad);
+    }
+    return lim;
   }
   for (let t = .4; t < maxDist; t += .35) {
     const x = o.x + dir.x * t, y = o.y + dir.y * t, z = o.z + dir.z * t;
@@ -789,11 +824,17 @@ export async function loadRealWorld(ctx, onProgress = () => {}) {
   // modellen voor straatmeubilair
   step(.12, 'straatmeubilair');
   RW.models = {};
-  await Promise.all(['utility_box', 'trash_can', 'shrub', 'bench', 'terrace_set', 'planter', 'barrel', 'wood_table', 'stool', 'bar_stool', 'hanging_lamp', 'chalkboard'].map(async id => {
+  await Promise.all(['utility_box', 'trash_can', 'shrub', 'bench', 'terrace_set', 'planter', 'barrel', 'wood_table', 'stool', 'bar_stool', 'hanging_lamp', 'chalkboard',
+    // politiebureau Doelwater (Poly Haven CC0 + eigen Meshy-generaties)
+    'office_desk', 'drawer_cabinet', 'potted_plant', 'potted_plant2', 'steel_shelves', 'desk_lamp', 'wall_clock', 'extinguisher', 'sofa', 'coffee_table',
+    'school_chair', 'cardboard_box', 'laptop', 'office_chair', 'monitor', 'locker', 'cell_toilet', 'water_cooler', 'copier'].map(async id => {
     try { RW.models[id] = extractModel(await gltf.loadAsync(MURL + id + '.glb')); } catch (e) { console.warn('model', id, e); }
   }));
   // begaanbare interieurs (De Après Skihut) vóór de winkelpuien
   try { registerStadhuisplein(RW); } catch (e) { console.warn('stadhuisplein', e); }
+  // meerlaagse begaanbare gebouwen: politiebureau Doelwater en parkeergarage Meent
+  try { registerDoelwater(RW); } catch (e) { console.warn('doelwater', e); }
+  try { registerMeent(RW); } catch (e) { console.warn('meent', e); }
   // Erasmus MC: uitsnijzones (voetafdrukken) vóór het laden van de gebouwchunks
   // Maastoren: eigen replica + interieurs (lobby, woningen); voetafdruk wordt ook uitgesneden
   let mtZones = [];
@@ -936,6 +977,8 @@ async function loadBuildingChunk(kind, info, ch) {
     }
     // begaanbare interieurs: fotomodel binnen de ruimte (tot net boven het plafond) weghalen
     if (kind === 'buildings' && RW.interiors.length) cullGeometryBy(baked, (x, y, z) => { const I = RW.interiorAt(x, z, -.8); return !!I && y < I.ceil + .4; });
+    // nagebouwde panden (structures.js): fotomodel binnen de footprint weghalen
+    if (kind === 'buildings' && RW.structures.list.length) RW.stats.structCulled = (RW.stats.structCulled || 0) + cullGeometryBy(baked, (x, y, z) => RW.structures.culls(x, y, z));
     const o = new THREE.Mesh(baked, src.material);
     o.matrixAutoUpdate = false;
     root.add(o);

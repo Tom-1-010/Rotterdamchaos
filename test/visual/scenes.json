@@ -353,6 +353,9 @@
    "settleMs": 1500,
    "query": "world=rotterdam-dev&autostart=1&ao=0&gfx=high&adaptive=0"
   },
+  {"name": "doelwater", "desc": "Politiebureau Doelwater 5 (mintgroene tegelgevel, roze hoekblok) vanaf de straat", "camera": {"position": [-458, 4, -1588], "target": [-420, 9, -1632]}, "fov": 62},
+  {"name": "doelwater-hal", "desc": "Publiekshal politiebureau Doelwater, begaanbaar interieur", "camera": {"position": [-429, 1.9, -1606], "target": [-440, 1.4, -1617]}, "fov": 62},
+  {"name": "meent-garage", "desc": "Parkeergarage Meent niveau 0 (Binnenrotte 15), begaanbaar", "camera": {"position": [-285.6, 1.3, -1694.6], "target": [-259, 1.0, -1664.7]}, "fov": 62},
   {
    "name": "mt-rivier",
    "desc": "Maastoren vanaf de Boompjes over de Maas",
