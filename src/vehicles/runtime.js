@@ -108,11 +108,12 @@ export class VehicleLibrary {
     if (!this.registry) return [];
     return this.registry.list({category: 'vehicle'}).filter(a => a.vehicle && a.files?.main);
   }
-  async _texture(file, {srgb = true} = {}) {
+  async _texture(file, {srgb = true, flipY = true} = {}) {
     if (!file) return null;
     if (this.textures.has(file)) return this.textures.get(file);
     const p = new THREE.TextureLoader().loadAsync(this.loader.url(file)).then(t => {
       if (srgb) t.colorSpace = THREE.SRGBColorSpace;
+      t.flipY = flipY;
       t.anisotropy = Math.min(8, this.renderer?.capabilities?.getMaxAnisotropy?.() || 4);
       return t;
     }).catch(e => { this.errors.push({file, error: e.message}); return null; });
@@ -143,6 +144,16 @@ export class VehicleLibrary {
         };
         if (atlas.diffuse) atlas.diffuse.anisotropy = 8;
         proto.atlas = atlas;
+        // Door Meshy gegenereerde modellen: één gedeelde PBR-set (glTF-UV, dus flipY uit) op materiaal `meshy_body`
+        const mb = {map: await this._texture(texFile('meshy_base'), {srgb: true, flipY: false}), normalMap: await this._texture(texFile('meshy_normal'), {srgb: false, flipY: false}), mr: await this._texture(texFile('meshy_mr'), {srgb: false, flipY: false})};
+        if (mb.map) for (const scene of scenes) scene.traverse(o => {
+          if (!o.isMesh) return;
+          for (const m of [].concat(o.material)) {
+            if (m?.name !== 'meshy_body') continue;
+            m.map = mb.map; m.normalMap = mb.normalMap; m.metalnessMap = mb.mr; m.roughnessMap = mb.mr;
+            m.color.setHex(0xffffff); m.metalness = 0.6; m.roughness = 1.8; m.envMapIntensity = 0.45; m.needsUpdate = true;
+          }
+        });
         for (const scene of scenes) {
           applyMap(scene, 'tire', tireTex, [8, 2]);
           applyMap(scene, 'fabric', fabricTex, [3, 3]);
@@ -293,8 +304,8 @@ export class VehicleLibrary {
     const pgeo = new THREE.PlaneGeometry(.52, .114);
     const s = def.body;
     const platePos = {
-      front: [0, s.plateY ?? s.sill + .32, s.L / 2 + .075, 0],
-      rear: [0, Math.max(s.sill + .34, s.tailTop - .38), -s.L / 2 - .075, Math.PI],
+      front: [0, s.plateY ?? s.sill + .32, s.plateZF ?? s.L / 2 + .075, 0],
+      rear: [0, s.plateYR ?? Math.max(s.sill + .34, s.tailTop - .38), -(s.plateZR ?? s.L / 2 + .075), Math.PI],
     };
     const badgePos = {
       front: [0, s.badgeY ?? Math.max(s.sill + .33, s.hoodF - .30), s.L / 2 + (s.sport ? .072 : .055), 0],
