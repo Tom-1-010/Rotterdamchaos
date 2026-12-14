@@ -104,6 +104,7 @@ async function exportGLB(scene, file) {
 async function buildOne(id) {
   const def = getVehicleDef(id);
   if (!def) throw new Error('onbekend model ' + id);
+  if (def.meshy) { console.log(`  ${id}: Meshy-model, overgeslagen (zie scripts/build-meshy-audi.mjs)`); return null; }
   const dir = path.join(ASSET_ROOT, id);
   await fs.mkdir(dir, {recursive: true});
   const atlasFiles = await writeAtlas(def, dir);
@@ -155,7 +156,8 @@ async function main() {
   for (const id of ids) {
     if (!VEHICLES[id]) throw new Error('onbekend model ' + id);
     console.log('•', id);
-    records.push(await buildOne(id));
+    const rec = await buildOne(id);
+    if (rec) records.push(rec);
   }
   // bestandsgrootte per record (alle LOD's)
   for (const r of records) {

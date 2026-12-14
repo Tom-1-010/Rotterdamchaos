@@ -8,7 +8,7 @@ geen nieuwe systeemlogica per auto nodig.
 
 ## 1. Status
 
-- **21 modellen** gebouwd en geïmporteerd: VW Golf, Polo, Transporter; Volvo V60;
+- **27 modellen** gebouwd en geïmporteerd: VW Golf, Polo, Transporter; Volvo V60;
   Mercedes B-Klasse, Vito, Sprinter; BMW 3-serie; Audi A3, RS 3 Sportback; Toyota Yaris;
   Renault Clio; Opel Astra; Peugeot 208; Skoda Octavia; Ford Focus; Tesla Model 3;
   Nissan Qashqai; Citroën C3; Kia Picanto; Fiat 500.
@@ -268,3 +268,24 @@ remklauwen. `body.plateY`/`body.badgeY` plaatsen kenteken en logo in de grille.
 kleur; in het verkeer krijgt hij gewone EU-lakken (zeldzaam: gewicht 1, ook in
 de `sports`-pool). Motor: 2.5 TFSI vijfcilinder (400 pk), sneller en grippier
 dan de A3. Merklogo is de generieke badge-textuur, niet het echte merklogo.
+
+## 9. Audi RS 3 uit Meshy (`audi_rs3`, vervangt het parametrische model)
+
+`audi_rs3` is gebouwd uit een Meshy image-to-3d model (foto van de projecteigenaar,
+`meshy-7.5` + `meshy-7`, taak `01a27293-9fae-7648-a604-ea2382c0b86a`, 30 credits).
+Reproduceer met `node scripts/build-meshy-audi.mjs --raw <model.glb> --task <id>`
+(de ruwe 55 MB-GLB staat niet in git; download via `meshy download <task>`).
+
+- Wielen, vier deuren (met ruiten), motorkap, achterklep en spiegels zijn losse,
+  bewegende knooppunten uit de Meshy-mesh; ruiten zijn transparant `glass`, achterlichten
+  `taillight` (rem-/lichtlogica werkt). Het interieur (vloer, dashboard, stoelen, bank,
+  console, stuur) is eenvoudig en zichtbaar door de ruiten.
+- LOD0 ≈ 44k, LOD1 ≈ 9k, LOD2 ≈ 5,4k driehoeken. Eén gedeelde PBR-textuurset (WebP,
+  `meshy_*` in het register) wordt door de runtime op materiaal `meshy_body` gelegd.
+- Lakkleur is gebakken (Daytona-grijs); `spawn(..., {color})` heeft hier geen effect.
+- `build-vehicle-assets.mjs` slaat modellen met `meshy: true` in de catalogus over.
+- Licentie-id `Meshy-Pro` (betaald abonnement). Let op: de textuur bevat de bronfoto-details
+  (o.a. een tekstplaatje op het kenteken, dat door het spelkenteken wordt overdekt); Audi-logo
+  en -vormgeving zijn merkrechten.
+- Beperkingen: hoogglans reflecties uit de foto zitten in de textuur (donkere vlekken op de
+  motorkap); geen realistisch gemodelleerd interieur; knipperlichten/koplampen branden niet.

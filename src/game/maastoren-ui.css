@@ -1,0 +1,79 @@
+/* Maastoren: lift, makelaarsbrochure, liftrit en slaapovergang. Palet sluit aan op de HUD (papier/goud/leisteen). */
+.mt-layer{position:fixed;inset:0;z-index:70;display:flex;align-items:center;justify-content:center;pointer-events:none;font-family:Arial,Helvetica,sans-serif;color:#f8f4e9}
+.mt-layer.on{pointer-events:auto}
+.mt-dim{position:absolute;inset:0;background:radial-gradient(ellipse at 50% 40%,rgba(8,12,14,.35),rgba(4,6,8,.82));opacity:0;transition:opacity .25s;backdrop-filter:blur(3px)}
+.mt-layer.on .mt-dim{opacity:1}
+.mt-card{position:relative;background:linear-gradient(160deg,rgba(24,31,35,.96),rgba(13,17,19,.97));border:1px solid rgba(255,255,255,.14);box-shadow:0 24px 70px rgba(0,0,0,.55),inset 0 1px 0 rgba(255,255,255,.06);border-radius:6px;transform:translateY(14px) scale(.98);opacity:0;transition:transform .28s cubic-bezier(.2,.8,.2,1),opacity .22s;max-height:92vh;overflow:auto}
+.mt-layer.on .mt-card{transform:none;opacity:1}
+.mt-card::-webkit-scrollbar{width:6px}.mt-card::-webkit-scrollbar-thumb{background:#ffffff30;border-radius:3px}
+.mt-kicker{font:800 11px Arial;letter-spacing:.24em;color:#ffca71;text-transform:uppercase}
+.mt-title{font:300 30px/1.05 Arial;letter-spacing:.01em;margin:6px 0 2px}
+.mt-sub{font:400 13px Arial;color:#b9bdb8}
+.mt-x{position:absolute;top:14px;right:14px;width:30px;height:30px;border-radius:50%;border:1px solid #ffffff30;background:transparent;color:#f8f4e9;font:400 16px Arial;cursor:pointer;transition:background .15s}
+.mt-x:hover{background:#ffffff1a}
+/* ---- lift ---- */
+.mt-lift{width:min(470px,92vw);padding:24px 24px 16px}
+.mt-lift .mt-head{display:flex;gap:16px;align-items:center;padding-bottom:16px;border-bottom:1px solid #ffffff1c}
+.mt-lift .mt-tower{width:34px;height:58px;flex:none;position:relative}
+.mt-lift .mt-tower i{position:absolute;left:0;right:0;bottom:0;border-radius:2px;background:linear-gradient(180deg,#d8dadc,#3a3d42)}
+.mt-stops{list-style:none;margin:12px 0 0;padding:0}
+.mt-stop{display:flex;align-items:center;gap:14px;padding:11px 10px;margin:4px 0;border-radius:4px;cursor:pointer;border:1px solid transparent;transition:background .15s,border-color .15s}
+.mt-stop:hover,.mt-stop.sel{background:#ffffff0d;border-color:#ffffff22}
+.mt-stop.here{cursor:default;opacity:.6}
+.mt-btn{width:44px;height:44px;flex:none;border-radius:50%;display:grid;place-items:center;font:700 15px Arial;color:#20211f;background:radial-gradient(circle at 35% 30%,#fffdf7,#c9c6bd);box-shadow:inset 0 -2px 3px #0004,0 0 0 2px #2c3236,0 0 0 3px #8c8f90}
+.mt-stop.sel .mt-btn,.mt-stop:hover .mt-btn{box-shadow:inset 0 -2px 3px #0004,0 0 0 2px #2c3236,0 0 0 3px #ffca71,0 0 14px #ffca7180}
+.mt-stop .mt-name{font:600 16px Arial}
+.mt-stop .mt-meta{font:400 12px Arial;color:#aeb2ad;margin-top:2px}
+.mt-tag{margin-left:auto;text-align:right;font:800 10px Arial;letter-spacing:.14em;text-transform:uppercase;white-space:nowrap}
+.mt-tag.sale{color:#ffca71}.mt-tag.own{color:#8fe0a6}.mt-tag.here{color:#aeb2ad}
+.mt-tag b{display:block;font:300 18px Arial;letter-spacing:0;text-transform:none;color:#f8f4e9;margin-top:2px}
+.mt-foot{display:flex;justify-content:space-between;gap:10px;margin-top:12px;padding-top:12px;border-top:1px solid #ffffff1c;font:400 12px Arial;color:#9da19c}
+.mt-foot kbd{display:inline-block;min-width:16px;padding:1px 4px;margin:0 2px;border-radius:2px;background:#f3efe3;color:#111;font:800 10px Arial;text-align:center}
+.mt-foot .mt-bal{color:#8fe0a6;font-weight:700}
+/* ---- brochure ---- */
+.mt-bro{width:min(980px,95vw);display:grid;grid-template-columns:1.08fr 1fr}
+.mt-plan{padding:24px;background:linear-gradient(180deg,#f3efe5,#e6e0d2);color:#1e2124;border-radius:6px 0 0 6px;position:relative;min-height:420px}
+.mt-plan .mt-kicker{color:#8a6a2c}
+.mt-plan svg{width:100%;height:auto;display:block;margin-top:10px}
+.mt-plan .mt-legend{display:flex;gap:14px;margin-top:10px;font:600 11px Arial;color:#5b5e5f}
+.mt-plan .mt-legend i{display:inline-block;width:18px;height:4px;margin-right:6px;vertical-align:middle;background:#5fa9cc}
+.mt-plan .mt-legend i.w{background:#222}
+.mt-info{padding:26px 28px 22px;display:flex;flex-direction:column}
+.mt-price{display:flex;align-items:baseline;gap:10px;margin:14px 0 4px}
+.mt-price b{font:300 40px Arial;letter-spacing:-.01em}
+.mt-price span{font:400 12px Arial;color:#9da19c}
+.mt-specs{display:grid;grid-template-columns:repeat(3,1fr);gap:1px;background:#ffffff1a;border:1px solid #ffffff1a;border-radius:4px;overflow:hidden;margin:14px 0}
+.mt-specs div{background:#141a1d;padding:10px 12px}
+.mt-specs b{display:block;font:300 21px Arial}
+.mt-specs span{font:700 10px Arial;letter-spacing:.12em;color:#9da19c;text-transform:uppercase}
+.mt-view{font:400 13px/1.5 Arial;color:#d3d4cf;padding-left:12px;border-left:2px solid #ffca71;margin:2px 0 12px}
+.mt-feat{list-style:none;margin:0 0 16px;padding:0;columns:2;column-gap:18px}
+.mt-feat li{font:400 13px/1.35 Arial;color:#d9dad5;padding:4px 0 4px 20px;position:relative;break-inside:avoid}
+.mt-feat li::before{content:'';position:absolute;left:2px;top:9px;width:9px;height:5px;border-left:2px solid #8fe0a6;border-bottom:2px solid #8fe0a6;transform:rotate(-45deg)}
+.mt-actions{display:flex;flex-wrap:wrap;gap:10px;margin-top:auto}
+.mt-cta{flex:1 1 auto;padding:14px 18px;border-radius:3px;border:1px solid #ffffff36;background:#121a1ed9;color:#f8f4e9;font:700 14px Arial;cursor:pointer;text-align:center;transition:background .15s,transform .1s}
+.mt-cta:hover:not(:disabled){background:#1e2a30}
+.mt-cta:active:not(:disabled){transform:translateY(1px)}
+.mt-cta.gold{background:#ffca71;color:#171717;border-color:#ffca71}
+.mt-cta.gold:hover:not(:disabled){background:#ffd892}
+.mt-cta:disabled{opacity:.45;cursor:not-allowed}
+.mt-note{font:400 12px Arial;color:#ff9b8a;margin-top:8px;min-height:16px}
+.mt-note.ok{color:#8fe0a6}
+.mt-owned{display:inline-flex;align-items:center;gap:8px;margin-top:10px;padding:6px 10px;border-radius:3px;background:#8fe0a61f;color:#8fe0a6;font:800 11px Arial;letter-spacing:.14em}
+/* ---- liftrit / overgang ---- */
+.mt-ride{position:fixed;inset:0;z-index:75;background:#07090a;display:flex;flex-direction:column;align-items:center;justify-content:center;opacity:0;pointer-events:none;transition:opacity .35s;font-family:Arial,Helvetica,sans-serif;color:#f8f4e9}
+.mt-ride.on{opacity:1;pointer-events:auto}
+.mt-ride .mt-disp{display:flex;align-items:center;gap:18px;padding:18px 34px;border-radius:6px;background:#0d0f10;border:1px solid #ffffff14;box-shadow:inset 0 0 30px #000}
+.mt-ride .mt-arrow{font:400 40px Arial;color:#ffca71;animation:mtPulse 1s infinite}
+.mt-ride .mt-num{font:200 88px/1 Arial;min-width:120px;text-align:center;color:#ffd892;text-shadow:0 0 22px #ffca7166;font-variant-numeric:tabular-nums}
+.mt-ride .mt-dest{margin-top:22px;font:300 22px Arial;letter-spacing:.02em}
+.mt-ride .mt-k{margin-top:6px;font:800 11px Arial;letter-spacing:.24em;color:#8b8f8b}
+@keyframes mtPulse{50%{opacity:.35}}
+/* ---- badge in de HUD ---- */
+#mtBadge{position:absolute;top:3vh;right:2vw;display:none;padding:8px 14px 8px 12px;border-left:3px solid #ffca71;background:linear-gradient(270deg,#11181bd9,#11181b80);font:400 13px Arial;color:#f8f4e9;max-width:44vw}
+#mtBadge b{display:block;font:800 10px Arial;letter-spacing:.2em;color:#ffca71;margin-bottom:2px}
+#mtBadge.own b{color:#8fe0a6}
+@media (max-width:760px){
+  .mt-bro{grid-template-columns:1fr}.mt-plan{border-radius:6px 6px 0 0;min-height:0}
+  .mt-feat{columns:1}.mt-title{font-size:24px}.mt-price b{font-size:32px}
+}

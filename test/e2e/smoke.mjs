@@ -40,6 +40,32 @@ await step('De Après Skihut is begaanbaar (Stadhuisplein)',async()=>{
   await page.keyboard.down('w');await advance(page,2600);await page.keyboard.up('w');await advance(page,300);
   const b=await page.evaluate(()=>window.__stats());
   assert.equal(b.interior,'De Après Skihut','speler staat op '+JSON.stringify(b.player));});
+await step('Maastoren: lobby begaanbaar, lift, bezichtigen en kopen',async()=>{
+  const info=await page.evaluate(()=>window.__maastoren?.info());
+  if(!info?.built)return; // ontwikkelwereld/zonder echte stad
+  const mt=()=>state(page).then(s=>s.maastoren);
+  await page.evaluate(()=>window.__maastoren.outside(5));await advance(page,600);
+  assert.equal((await mt()).unit,null,'start buiten');
+  await page.keyboard.down('w');await advance(page,2600);await page.keyboard.up('w');await advance(page,300);
+  assert.equal((await mt()).unit,'lobby','door de entree de lobby in: '+JSON.stringify((await state(page)).position));
+  await page.evaluate(()=>window.__maastoren.teleport('lobby'));await advance(page,300);
+  assert.ok((await mt()).lift,'bij de liften');
+  await page.keyboard.press('e');await advance(page,100);
+  assert.equal((await mt()).ui,'lift','liftpaneel open');
+  await page.keyboard.press('Escape');await advance(page,100);
+  assert.equal((await mt()).ui,null,'liftpaneel dicht');
+  await page.evaluate(()=>window.__maastoren.ride('penthouse',{visit:true}));
+  await page.waitForTimeout(4200);await advance(page,400);
+  const p=await state(page);
+  assert.equal(p.maastoren.unit,'penthouse','penthouse bereikt');assert.ok(p.position.y>150,'op hoogte: '+p.position.y);
+  await page.keyboard.down('w');await advance(page,1500);await page.keyboard.up('w');
+  const q=await state(page);assert.equal(q.maastoren.unit,'penthouse','blijft binnen');assert.ok(Math.abs(q.position.y-p.position.y)<.3,'zelfde vloer');
+  assert.equal((await page.evaluate(()=>window.__maastoren.buy('maastoren.penthouse'))).reason,'saldo');
+  await page.evaluate(()=>window.__maastoren.grant(70000));
+  assert.ok((await page.evaluate(()=>window.__maastoren.buy('maastoren.penthouse'))).ok,'kopen');
+  assert.deepEqual((await mt()).owned,['maastoren.penthouse']);
+  await page.evaluate(()=>window.__maastoren.ride('lobby'));await page.waitForTimeout(4200);await advance(page,400);
+  assert.equal((await mt()).unit,'lobby','terug in de lobby');});
 await step('Stadhuisplein: pleinwanden als replica (3D BAG + Mapillary), fotomodel weggesneden',async()=>{
   const st=await page.evaluate(()=>window.__stats());
   if(!st.plein?.built)return;

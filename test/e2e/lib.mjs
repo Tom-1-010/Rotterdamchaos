@@ -25,7 +25,7 @@ export async function startServer({mode='dev',port=0}={}){
 /* Vaste random-reeks (mulberry32). Wordt vóór de game-code geïnjecteerd. */
 export const seedScript=seed=>`(()=>{let a=${seed>>>0};Math.random=function(){a|=0;a=a+0x6D2B79F5|0;let t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296;};})();`;
 
-export async function openGame(server,{width=1280,height=720,seed=1337,query='autostart=1&ao=0&gfx=high&adaptive=0',mobile=false,timeout=480000}={}){
+export async function openGame(server,{width=1280,height=720,seed=1337,query='autostart=1&ao=0&gfx=high&adaptive=0',mobile=false,timeout=+(process.env.RC_LOAD_TIMEOUT||480000)}={}){
   const {chromium}=loadPlaywright();
   const browser=await chromium.launch({args:['--use-gl=angle','--use-angle=swiftshader','--enable-unsafe-swiftshader','--ignore-gpu-blocklist','--no-sandbox']});
   const ctx=await browser.newContext({viewport:{width,height},deviceScaleFactor:1,hasTouch:mobile,isMobile:mobile});
