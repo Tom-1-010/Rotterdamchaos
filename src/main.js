@@ -18,6 +18,7 @@ import {clearPose,express,editor} from './game/life-view.js';
 import {createInventory} from './game/inventory.js';
 import {mountWheel} from './game/wheel.js';
 import {createWallet,formatEuro,START_BALANCE} from './game/money.js';
+import {makeCashPile} from './game/euro-models.js';
 import {RW,loadRealWorld,loadSkyOnly,updateRealWorld,preloadAround} from './world/realworld.js';
 import {signalJunctions,signalState} from './world/streetprops.js';
 import {ll} from './world/geo.js';
@@ -1037,12 +1038,15 @@ const pickupMeshMats={
   health:new THREE.MeshStandardMaterial({color:0xf4f6f8,roughness:.5,emissive:0x66101c,emissiveIntensity:.35}),
   armor:new THREE.MeshStandardMaterial({color:0x2277ee,roughness:.45,metalness:.4,emissive:0x0a2a66,emissiveIntensity:.5}),
 };
-function makePickupMesh(type){
+function makePickupMesh(type,amount=0){
   const g=new THREE.Group();
   if(type==='cash'){
-    const bag=new THREE.Mesh(new THREE.CylinderGeometry(.32,.42,.6,9),pickupMeshMats.cash);bag.position.y=.5;bag.castShadow=true;g.add(bag);
-    const knot=new THREE.Mesh(new THREE.CylinderGeometry(.14,.22,.22,7),pickupMeshMats.cash);knot.position.y=.88;g.add(knot);
-    const doll=textPlane('€',.55,.55,{bg:'#123b1e',fg:'#7dff9a',w:96,h:96});doll.position.set(0,.55,.42);g.add(doll);
+    // eurobiljetten en -munten naar bedrag (src/game/euro-models.js); tas bij onleesbaar/0 bedrag
+    if(amount>0){const pile=makeCashPile(amount);pile.position.y=.3;g.add(pile);}
+    else{
+      const bag=new THREE.Mesh(new THREE.CylinderGeometry(.32,.42,.6,9),pickupMeshMats.cash);bag.position.y=.5;bag.castShadow=true;g.add(bag);
+      const knot=new THREE.Mesh(new THREE.CylinderGeometry(.14,.22,.22,7),pickupMeshMats.cash);knot.position.y=.88;g.add(knot);
+    }
   }else if(type==='health'){
     box(.75,.75,.5,pickupMeshMats.health,0,.55,0,g);
     const c1=new THREE.Mesh(new THREE.BoxGeometry(.2,.55,.06),new THREE.MeshBasicMaterial({color:0xff2233}));c1.position.set(0,.55,.28);g.add(c1);
@@ -1057,7 +1061,7 @@ function makePickupMesh(type){
   return g;
 }
 function addPickup(type,x,z,amount=0,respawn=18){
-  const mesh=makePickupMesh(type);
+  const mesh=makePickupMesh(type,amount);
   mesh.position.set(x,groundHeight(x,z),z);
   scene.add(mesh);
   const p={mesh,type,x,z,amount,active:true,respawnT:0,respawnTime:respawn,phase:rand(10)};
@@ -1227,7 +1231,7 @@ function updatePickups(dt,t){
     if(d<rr){
       if(p.type==='cash'){
         addMoney(p.amount,true,'gevonden geld');AudioSys.cash();
-        showToastSmall('+ $' + p.amount);
+        showToastSmall('+ '+formatEuro(p.amount));
       }else if(p.type==='health'){
         if(player.health>=99){continue;}
         healPlayer(p.amount);showToastSmall('+ LEVEN');
