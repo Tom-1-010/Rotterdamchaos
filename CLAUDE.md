@@ -10,6 +10,7 @@ npm ci                      # eenmalig
 npm run dev                 # Vite op :5173 (legacy-wereld). ?world=rotterdam-dev = geografische ontwikkelwereld
 npm test                    # lint + unit + build + smoke  (snel, moet altijd groen zijn)
 npm run test:e2e            # api + editor + devworld (Playwright, ±2 min)
+# Trage software-WebGL (cloud/SwiftShader): RC_LOAD_TIMEOUT=1800000 npm run test:smoke  (laadgrens in ms, standaard 480000)
 npm run qa:visual           # visuele kwaliteitscontrole t.o.v. baselines (test/visual/)
 npm run rc -- help          # CLI voor assets/wereld/geo/eval/qa
 ```

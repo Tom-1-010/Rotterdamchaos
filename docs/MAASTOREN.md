@@ -38,7 +38,7 @@ test/unit/maastoren.test.js          maten, stelsels, voetafdruk, verdiepingslog
 
 ## Spel
 
-- **Entree**: aan de noordwestkop van de toren, onder de glazen luifel. De lobby is 7,2 m hoog en heeft een receptie, zitgroepen, vier liften en het hoogtebord *164,75 m*.
+- **Entree**: aan de Maaszijde (Wilhelminakade) van de toren, onder de glazen luifel, met een natuurstenen voorplein, vlaggen, plantenbakken en fietsenrekken. De lobby is 7,2 m hoog en heeft een receptie, zitgroepen, vier liften en het hoogtebord *164,75 m*.
 - **Lift** (`E`, of de knop ACTIE op touch): een liftpaneel met de lobby, de Rivierstudio (40e verdieping) en het Maas Penthouse (42e–43e). Een woning die niet van jou is, opent de makelaarsbrochure met plattegrond, specificaties, prijs, *Kopen* en *Bezichtigen*.
 - **Rivierstudio** €12.500, 95 m²: keuken met bar, slaaphoek, badkamer, zithoek aan het raam (Maas en Willemsbrug).
 - **Maas Penthouse** €65.000, 285 m²: vide van 6,6 m met glas rondom, vleugel, hangende haard, keuken met kookeiland, eettafel voor zes, master suite met inloopkast, werkkamer, badkamer met vrijstaand bad, en een galerij boven de privévertrekken.
@@ -47,6 +47,7 @@ test/unit/maastoren.test.js          maten, stelsels, voetafdruk, verdiepingslog
 
 ## Techniek
 
+- **Voorplein/kade**: het terreinraster kent de strook tussen toren en Maas als water (±0,4 m). `RW.addPlatform(ring, h)` legt daar een begaanbaar natuurstenen plateau op maaiveldhoogte (3D BAG 3,72 m NAP); `RW.height` en `RW.water` houden er rekening mee (`PLAZA` in `maastoren-data.js`).
 - Interieurs met `level: true` (`RW.addInterior`) tellen alleen mee als de hoogte binnen de verdieping valt. Daarmee kunnen lobby, studio en penthouse op dezelfde x/z boven elkaar liggen. Wandsegmenten van verdiepingen gelden alleen binnen hun hoogte (`extraSegs` met y0/y1). `I.ceilAt` geeft een plafond per plek (de galerij in het penthouse).
 - De gevel-shader werkt in wereldmaten: borstwering 1,1 m per laag, stijlen per 1,8 m, 21 tinten van antraciet naar zilverwit, lamellen bij wanden onder 25 m (podium), en glas boven het hoofddak (kroon). 's Nachts brandt licht in ongeveer 36 % van de kantoorramen.
 - Woninginterieurs zijn alleen zichtbaar als camera of speler erin staan. De lobby is zichtbaar binnen 260 m en onder 60 m hoogte.

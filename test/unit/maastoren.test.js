@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
-import {MT, floorY, UNITS, TOWER, WING, boxWorld, boxLocal, nearLift, liftSpot, unitAt, liftFloorAt, LIFT_STOPS} from '../../src/world/maastoren-data.js';
+import {MT, floorY, UNITS, TOWER, WING, boxWorld, boxLocal, nearLift, liftSpot, unitAt, liftFloorAt, LIFT_STOPS, PLAZA, plazaRing} from '../../src/world/maastoren-data.js';
 import {createPropertyStore, PROPERTIES} from '../../src/game/property.js';
 import {createWallet} from '../../src/game/money.js';
 
@@ -108,4 +108,13 @@ test('plattegronden: liftplek en bed vrij van wanden/meubels; alles binnen de un
   }
   const P = UNITS.penthouse;
   assert.equal(ceilAtLocal(P, 0, -8), P.ceil); assert.ok(ceilAtLocal(P, 0, 8) < P.ceil);
+});
+
+test('voorplein: sluit aan op de lobbydeur en bevat de looproute naar binnen', () => {
+  const L = UNITS.lobby, ring = plazaRing();
+  assert.equal(ring.length, 4);
+  assert.equal(PLAZA.v1, -L.hd, 'plein grenst aan de gevel');
+  const inRing = (x, z) => { let ins = false; for (let i = 0, j = 3; i < 4; j = i++) { const [xi, zi] = ring[i], [xj, zj] = ring[j]; if ((zi > z) !== (zj > z) && x < (xj - xi) * (z - zi) / (zj - zi) + xi) ins = !ins; } return ins; };
+  for (const d of [1, 5, 10]) assert.ok(inRing(...boxWorld(L, L.door.u, -L.hd - d)), `${d} m voor de deur`);
+  assert.ok(!inRing(...boxWorld(L, L.door.u, -L.hd + 2)), 'niet in de lobby');
 });

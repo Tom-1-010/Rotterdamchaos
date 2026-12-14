@@ -11,7 +11,7 @@
 import * as THREE from 'three';
 import {GLTFLoader} from 'three/examples/jsm/loaders/GLTFLoader.js';
 import {MeshoptDecoder} from 'three/examples/jsm/libs/meshopt_decoder.module.js';
-import {MT, UNITS, boxWorld, unitAt, nearLift, nearBed, unitSegments, ceilAtLocal, boxLocal} from './maastoren-data.js';
+import {MT, UNITS, boxWorld, unitAt, nearLift, nearBed, unitSegments, ceilAtLocal, boxLocal, PLAZA, plazaRing} from './maastoren-data.js';
 import {prepareZones, inZones} from './emc-data.js';
 import {hash, Parts, instances, canvasTex} from './parts.js';
 
@@ -42,6 +42,7 @@ export async function registerMaastoren(RW) {
     for (const [u0, v0, u1, v1] of unitSegments(Ui)) RW.addInteriorWall(I, u0, v0, u1, v1);
     Ui.interior = I; mtInfo.interiors++;
   }
+  RW.addPlatform?.(plazaRing(), UNITS.lobby.floor);
   mtInfo.registered = true;
   return ZONES;
 }
@@ -106,6 +107,7 @@ function mats(RW) {
     stone: RW.pbr('granite', {color: 0x45474a, size: 1.6, env: .5}),
     stoneLight: RW.pbr('granite', {color: 0xb9b6b0, size: 1.4, env: .55}),
     roof: RW.pbr('roof_flat', {color: 0x8b8a86, size: 4}),
+    plaza: RW.pbr('paving', {color: 0xd2cec7, size: 2.4, env: .5, polygonOffset: -2}),
     oak: warm(RW.pbr('wood_floor', {color: 0xd6b48c, size: 2.4, env: .55}).clone(), .1),
     walnut: warm(RW.pbr('wood_planks', {color: 0x6a4630, size: 1.5, env: .45}).clone(), .06),
     slats: warm(RW.pbr('wood_planks', {color: 0xb58a5e, size: 1.2, env: .4}).clone(), .12),
@@ -388,7 +390,7 @@ function buildLobby(group, RW, md) {
 }
 function buildEntrance(group, RW, F, Ui, md) {
   const m = M, P = new Parts(), Pg = new Parts(), hd = Ui.hd;
-  const gy = (u, v) => { const [x, z] = F.W(u, v); return RW.groundAt(x, z) - F.f0; };
+  const gy = (u, v) => { const [x, z] = F.W(u, v); return Math.max(RW.groundAt(x, z) - F.f0, 0); };   // op het voorplein
   // luifel: gevouwen glasplaat (twee hellende vlakken) op stalen liggers, 4,8 m hoog, 4,5 m uitstekend
   const y0 = 4.9, D = 4.6, Wd = 9.0;
   const tri = (a, b, c, mat, PP) => { const g = new THREE.BufferGeometry(); const pts = [a, b, c].flatMap(([u, y, v]) => { const [x, z] = F.W(u, v); return [x, F.f0 + y, z]; }); g.setAttribute('position', new THREE.Float32BufferAttribute(pts, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute([0, 0, 1, 0, 0, 1], 2)); g.computeVertexNormals(); PP.add(mat, g, 0, 0, 0); };
@@ -398,6 +400,9 @@ function buildEntrance(group, RW, F, Ui, md) {
     const g = new THREE.BoxGeometry(.12, .12, L); g.lookAt(new THREE.Vector3(x1 - x0, q[1] - p[1], z1 - z0)); P.add(m.blackSteel, g, (x0 + x1) / 2, F.f0 + (p[1] + q[1]) / 2, (z0 + z1) / 2); };
   for (const [p, q] of [[A, B], [B, C], [C, E], [E, Dd], [Dd, A], [A, E], [B, E]]) beam(p, q);
   for (const p of [C, Dd]) { const g0 = gy(p[0], p[2]); F.cyl(P, m.blackSteel, p[0], (g0 + p[1]) / 2, p[2], .09, .09, p[1] - g0, 12); }
+  // voorplein: natuurstenen kadeplateau op lobbyvloer-hoogte, met een kademuur tot onder het water
+  { const w = PLAZA.u1 - PLAZA.u0, d = PLAZA.v1 - PLAZA.v0, H = 4.5, S = m.plaza.userData.tileSize || 2.4;
+    F.box(P, m.plaza, (PLAZA.u0 + PLAZA.u1) / 2, -H / 2 - .01, (PLAZA.v0 + PLAZA.v1) / 2, w, H, d, S); }
   // naambord (lage natuurstenen sokkel met letters) links van de entree
   { const u = -7.5, v = -hd - 5.5, g0 = gy(u, v); F.box(P, m.stone, u, g0 + .55, v, 5.2, 1.1, .7); F.box(P, m.sign, u, g0 + .62, v - .36, 4.9, .6, .01); F.box(P, m.addr, u + 1.6, g0 + .18, v - .36, 1.4, .3, .01); }
   // vlaggenmasten (stadsvlag), plantenbakken, banken, paaltjes, fietsenrekken

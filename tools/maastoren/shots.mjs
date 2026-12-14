@@ -9,7 +9,7 @@ const arg=k=>{const i=process.argv.indexOf('--'+k);return i>0?process.argv[i+1]:
 const only=arg('only')?.split(','),time=+(arg('time')||13),pre=arg('eval');
 export const VIEWS=JSON.parse(fs.readFileSync(new URL('./views.json',import.meta.url),'utf8'));
 const server=await startServer();
-const g=await openGame(server,{width:+(arg('w')||1280),height:+(arg('h')||720)});
+const g=await openGame(server,{width:+(arg('w')||1280),height:+(arg('h')||720),timeout:1200000});
 try{
   await g.page.waitForFunction(()=>!!window.rc,null,{timeout:480000});await advance(g.page,500);
   await g.page.evaluate(()=>{document.getElementById('hud').style.visibility='hidden';});

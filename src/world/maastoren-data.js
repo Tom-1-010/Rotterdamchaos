@@ -128,6 +128,11 @@ export function unitSegments(U) {
 UNITS.lobby.liftDoors = [-4.2, -1.4, 1.4, 4.2];
 UNITS.lobby.lift.u = 0;
 
+/** Voorplein vóór de entree (lobbystelsel): natuurstenen kadeplateau op maaiveldhoogte (3D BAG 3,72 m NAP).
+ *  Het terreinraster kent deze strook als water/±0,4 m; het plateau maakt hem begaanbaar. */
+export const PLAZA = {u0: -16, u1: 18, v0: -UNITS.lobby.hd - 14, v1: -UNITS.lobby.hd};
+export const plazaRing = () => [[PLAZA.u0, PLAZA.v0], [PLAZA.u1, PLAZA.v0], [PLAZA.u1, PLAZA.v1], [PLAZA.u0, PLAZA.v1]].map(([u, v]) => boxWorld(UNITS.lobby, u, v));
+
 export const LIFT_STOPS = [
   {key: 'lobby', label: 'Lobby', floorLabel: '0', unit: 'lobby'},
   {key: 'studio', label: 'Rivierstudio', floorLabel: '40', unit: 'studio', property: 'maastoren.studio'},

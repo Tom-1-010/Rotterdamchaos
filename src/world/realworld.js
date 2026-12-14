@@ -85,8 +85,22 @@ RW.deckAt = (x, z) => {
   return best;
 };
 // Hoogte van het oppervlak waar iets op y staat (brugdek of maaiveld)
+// Begaanbare platforms (kades/voorpleinen die het terreinraster te laag of als water kent): {ring:[[x,z]…], h, bbox}
+RW.platforms = [];
+RW.platformAt = (x, z) => {
+  let h = -Infinity;
+  for (const p of RW.platforms) {
+    const b = p.bbox; if (x < b[0] || x > b[2] || z < b[1] || z > b[3] || p.h <= h) continue;
+    let inside = false; const r = p.ring;
+    for (let i = 0, j = r.length - 1; i < r.length; j = i++) { const [xi, zi] = r[i], [xj, zj] = r[j]; if ((zi > z) !== (zj > z) && x < (xj - xi) * (z - zi) / (zj - zi) + xi) inside = !inside; }
+    if (inside) h = p.h;
+  }
+  return h;
+};
+RW.addPlatform = (ring, h) => { const xs = ring.map(p => p[0]), zs = ring.map(p => p[1]); RW.platforms.push({ring, h, bbox: [Math.min(...xs), Math.min(...zs), Math.max(...xs), Math.max(...zs)]}); };
 RW.height = (x, z, y) => {
   if (RW.interiors.length) { const I = RW.interiorAt(x, z, 0, y); if (I) return I.floor; }
+  if (RW.platforms.length) { const ph = RW.platformAt(x, z); if (ph > -Infinity) return Math.max(ph, RW.groundAt(x, z)); }
   let g = RW.groundAt(x, z);
   if (g < RW.waterLevel && RW.water(x, z)) g = RW.waterLevel;
   if (y !== undefined) {
@@ -101,6 +115,7 @@ RW.water = (x, z, y) => {
   const i = cellI(x), j = cellJ(z);
   if (!inGrid(i, j)) return true;
   if (!water[j * T.width + i]) return false;
+  if (RW.platforms.length && RW.platformAt(x, z) > -Infinity) return false;
   if (y !== undefined && RW.onDeck(x, z, y)) return false;
   return true;
 };
