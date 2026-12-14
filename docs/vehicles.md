@@ -268,3 +268,15 @@ remklauwen. `body.plateY`/`body.badgeY` plaatsen kenteken en logo in de grille.
 kleur; in het verkeer krijgt hij gewone EU-lakken (zeldzaam: gewicht 1, ook in
 de `sports`-pool). Motor: 2.5 TFSI vijfcilinder (400 pk), sneller en grippier
 dan de A3. Merklogo is de generieke badge-textuur, niet het echte merklogo.
+
+## Auto's genereren met Meshy (credit-gelimiteerd)
+
+`node scripts/meshy-vehicles.mjs run --only toyota_aygo,dacia_sandero [--cap 300] [--dry-run] [--flip]`
+leest `config/meshy-vehicles.json` (alleen auto's die nog niet in de catalogus staan), genereert een
+mesh zonder textuur (text-to-3D preview, ±20 credits), splitst de wielen af (`wheel_FL/FR/RL/RR`),
+oriënteert/schaalt naar echte afmetingen en importeert via `import-vehicle`. Vereist `MESHY_API_KEY`
+als omgevingsvariabele. Het plafond (`--cap`, standaard 300) wordt vóór elke taak tegen het
+saldoverschil gecontroleerd; ruwe downloads staan in `.cache/meshy` en worden hergebruikt.
+Licentie standaard `CC-BY-4.0` (Meshy-gratisplan; controleer je abonnement). Wielsplitsing is
+heuristisch: bij `wielen niet gevonden` eerst `--flip` proberen en het resultaat in Vehicle Studio bekijken.
+Pure logica: `scripts/lib/meshy-vehicle.mjs` (test: `test/unit/meshy-vehicle.test.js`).

@@ -1,0 +1,15 @@
+{
+  "_comment": "Auto's om met Meshy te genereren (alleen wat niet al in src/vehicles/catalog.js zit). Afmetingen in meter (L=lengte, W=breedte, H=hoogte, wb=wielbasis, r=wielstraal). Volgorde = prioriteit; test eerst aygo + dacia_sandero.",
+  "vehicles": [
+    {"id": "toyota_aygo", "brand": "Toyota", "model": "Aygo", "style": "hatch", "L": 3.46, "W": 1.62, "H": 1.46, "wb": 2.34, "r": 0.27},
+    {"id": "dacia_sandero", "brand": "Dacia", "model": "Sandero", "style": "hatch", "L": 4.09, "W": 1.85, "H": 1.52, "wb": 2.59, "r": 0.3},
+    {"id": "suzuki_swift", "brand": "Suzuki", "model": "Swift", "style": "hatch", "L": 3.84, "W": 1.73, "H": 1.5, "wb": 2.45, "r": 0.3},
+    {"id": "hyundai_i10", "brand": "Hyundai", "model": "i10", "style": "hatch", "L": 3.67, "W": 1.68, "H": 1.48, "wb": 2.43, "r": 0.28},
+    {"id": "seat_ibiza", "brand": "Seat", "model": "Ibiza", "style": "hatch", "L": 4.06, "W": 1.78, "H": 1.44, "wb": 2.56, "r": 0.3},
+    {"id": "mini_cooper", "brand": "Mini", "model": "Cooper", "style": "hatch", "L": 3.86, "W": 1.73, "H": 1.43, "wb": 2.49, "r": 0.3},
+    {"id": "vw_up", "brand": "Volkswagen", "model": "up!", "style": "hatch", "L": 3.6, "W": 1.65, "H": 1.5, "wb": 2.42, "r": 0.28},
+    {"id": "ford_fiesta", "brand": "Ford", "model": "Fiesta", "style": "hatch", "L": 4.04, "W": 1.73, "H": 1.48, "wb": 2.49, "r": 0.3},
+    {"id": "opel_corsa", "brand": "Opel", "model": "Corsa", "style": "hatch", "L": 4.06, "W": 1.77, "H": 1.43, "wb": 2.54, "r": 0.3},
+    {"id": "mazda_3", "brand": "Mazda", "model": "3", "style": "hatch", "L": 4.46, "W": 1.8, "H": 1.43, "wb": 2.73, "r": 0.32}
+  ]
+}
