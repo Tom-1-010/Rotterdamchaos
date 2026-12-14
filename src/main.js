@@ -498,9 +498,10 @@ function vehicleState(v){
     pivots:{doors:(p.doors||[]).map(d=>d.id),hood:!!p.hood,trunk:!!p.trunk,mirrors:(p.mirrors||[]).map(m=>m.id),steeringWheel:!!p.steeringWheel},
   };
 }
-function spawnVehicleModel(modelId,{x=0,z=0,yaw=0,driver='parked',color=0x9aa0a6,police=false,taxi=false,y=null}={}){
+function spawnVehicleModel(modelId,{x=0,z=0,yaw=0,driver='parked',color=null,police=false,taxi=false,y=null}={}){
   const found=vehicleLibrary?.modelIds().includes(modelId)?modelId:null;
   if(!found)throw new Error('onbekend voertuigmodel '+modelId);
+  if(color==null)color=vehicleLibrary.def(found)?.paint??0x9aa0a6;
   const v=spawnVehicle(taxi?'taxi':'hatch',x,z,yaw,driver,color,police,y,found);
   if(taxi)v.controls?.setIndicator(null);
   return v;

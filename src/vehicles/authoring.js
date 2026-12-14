@@ -52,6 +52,8 @@ export function createMaterials() {
     exhaust: standard('exhaust', {color: 0x8d9196, roughness: .38, metalness: .9}),
     policeBlue: standard('police_blue', {color: 0x1c3f94, roughness: .35, metalness: .1}),
     policeWhite: standard('police_white', {color: 0xf4f6f8, roughness: .4, metalness: .05}),
+    caliper: standard('caliper', {color: 0xb3141b, roughness: .35, metalness: .25}),
+    gloss: standard('gloss_black', {color: 0x0b0c0e, roughness: .14, metalness: .3, envMapIntensity: 1.1}),
     taxiSign: standard('taxi_sign', {color: 0xf4f4f0, emissive: 0xfffef2, emissiveIntensity: .3, roughness: .35}),
   };
 }
@@ -96,7 +98,21 @@ function wheelGeometry(s, lod, side) {
     parts.push(lip);
     const spokes = s.kind === 'van' ? 6 : 5;
     const hubR = rim * .24;
-    for (let i = 0; i < spokes; i++) {
+    if (s.sport) {
+      // 5 Y-spaken: een korte stam die zich halverwege in twee armen splitst
+      const mid = hubR + (rim - hubR) * .42;
+      for (let i = 0; i < spokes; i++) {
+        const a = i / spokes * Math.PI * 2;
+        const stem = new THREE.BoxGeometry(.034, mid - hubR + .02, .062);
+        stem.translate(side * w2 * .64, hubR + (mid - hubR) / 2, 0); stem.rotateX(a); parts.push(stem);
+        for (const d of [-1, 1]) {
+          const len = rim - mid + .01;
+          const arm = new THREE.BoxGeometry(.03, len, .036);
+          arm.translate(0, len / 2, 0); arm.rotateX(d * .36); arm.translate(side * w2 * .62, mid - .01, 0); arm.rotateX(a);
+          parts.push(arm);
+        }
+      }
+    } else for (let i = 0; i < spokes; i++) {
       const a = i / spokes * Math.PI * 2;
       const sw = s.kind === 'van' ? .05 : .055;
       const sp = new THREE.BoxGeometry(.03, rim - hubR, sw);
@@ -123,7 +139,9 @@ function buildWheel(name, s, mats, {x, z, front, lod, spinName}) {
   if (lod === 0) {
     const disc = new THREE.CylinderGeometry(W.r * .72, W.r * .72, .022, 18); disc.rotateZ(Math.PI / 2); disc.translate(side * .04, 0, 0);
     pivot.add(mesh(name + '_disc', disc, mats.chrome));
-    const cal = box(name + '_caliper', .06, .12, .16, mats.rimDark, [side * .07, W.r * .5, -W.r * .35]);
+    const cal = s.sport
+      ? box(name + '_caliper', .07, .15, .22, mats.caliper, [side * .065, W.r * .42, -W.r * .38], [-.45, 0, 0])
+      : box(name + '_caliper', .06, .12, .16, mats.rimDark, [side * .07, W.r * .5, -W.r * .35]);
     pivot.add(cal);
   }
   pivot.add(spin);
@@ -357,7 +375,7 @@ function buildMirrors(s, mats, {lod}) {
     const p = empty('mirror_' + (sd < 0 ? 'L' : 'R'), [sd * (halfWidth(s, s.cowl) * .93), y, z]);
     p.userData = {part: 'mirror', side: sd, foldAngle: sd * 1.15, folded: false};
     p.add(box('mirror_arm', .07, .032, .045, mats.trim, [sd * .032, 0, 0]));
-    const housing = new THREE.Mesh(new THREE.SphereGeometry(.085, lod >= 2 ? 6 : 10, lod >= 2 ? 4 : 7), mats.paintPlain);
+    const housing = new THREE.Mesh(new THREE.SphereGeometry(.085, lod >= 2 ? 6 : 10, lod >= 2 ? 4 : 7), s.sport ? mats.gloss : mats.paintPlain);
     housing.name = 'mirror_housing'; housing.scale.set(1.35, .72, .55); housing.position.set(sd * .095, .01, -.01); housing.castShadow = true;
     p.add(housing);
     if (lod === 0) {
@@ -371,6 +389,7 @@ function buildMirrors(s, mats, {lod}) {
 }
 
 function buildBumpers(s, mats, {lod}) {
+  if (s.sport) return buildSportBumpers(s, mats, {lod});
   const g = empty('bumpers');
   const zF = s.L / 2, zR = -s.L / 2;
   g.add(box('front_bumper', s.W * .94, .22, .12, mats.paintPlain, [0, s.sill + .12, zF - .02]));
@@ -386,11 +405,69 @@ function buildBumpers(s, mats, {lod}) {
   return g;
 }
 
+/** Sportvariant (RS): grote zwarte honingraatgrille, brede zijinlaten met blad,
+ *  splitter, sideblades, diffusor met vinnen, twee ovale uitlaten en dakspoiler. */
+function buildSportBumpers(s, mats, {lod}) {
+  const g = empty('bumpers');
+  const zF = s.L / 2, zR = -s.L / 2, W = s.W;
+  // voorbumper in lak, iets naar voren voor een agressievere neus
+  g.add(box('front_bumper', W * .94, .24, .13, mats.paintPlain, [0, s.sill + .13, zF - .02]));
+  // singleframe-grille: trapezium van boxen (breder onder), glanzend zwart
+  const gTop = s.hoodF - .07, gBot = s.sill + .05, gH = gTop - gBot, gY = (gTop + gBot) / 2, gz = zF + .03;
+  const rows = 4;
+  for (let i = 0; i < rows; i++) {
+    const t = (i + .5) / rows, y = lerp(gBot, gTop, t), w = W * lerp(.58, .46, t);
+    g.add(box('grille', w, gH / rows + .004, .05, mats.gloss, [0, y, gz]));
+  }
+  g.add(box('grille_frame', W * .48, .028, .06, mats.gloss, [0, gTop, gz + .004]));
+  if (lod < 2) {
+    // honingraat: diagonale ribben in twee richtingen voor het rooster
+    const n = lod === 0 ? 9 : 5;
+    for (let i = 0; i < n; i++) for (const d of [-1, 1]) {
+      const x = lerp(-W * .2, W * .2, i / (n - 1));
+      g.add(box('grille_hex', .016, gH * .92, .012, mats.trim, [x, gY, gz + .029], [0, 0, d * .62]));
+    }
+  }
+  // zijinlaten met horizontaal blad (zwart) en een rand in lak
+  for (const sd of [-1, 1]) {
+    g.add(box('side_intake', W * .17, .21, .05, mats.gloss, [sd * W * .385, s.sill + .14, zF + .012]));
+    g.add(box('intake_blade', W * .19, .025, .07, mats.paintPlain, [sd * W * .385, s.sill + .11, zF + .028]));
+    g.add(box('intake_fin', .02, .19, .06, mats.trim, [sd * W * .30, s.sill + .14, zF + .02]));
+    // flaplijst onder de koplamp
+    g.add(box('canard', W * .16, .03, .09, mats.gloss, [sd * W * .40, s.sill + .27, zF - .005], [0, sd * .12, 0]));
+  }
+  // splitter
+  g.add(box('front_splitter', W * .92, .03, .16, mats.gloss, [0, s.sill - .025, zF - .01]));
+  // achterbumper + diffusor met vinnen en twee grote ovale uitlaten
+  g.add(box('rear_bumper', W * .95, .22, .13, mats.paintPlain, [0, s.sill + .14, zR + .02]));
+  g.add(box('rear_diffuser', W * .80, .12, .12, mats.gloss, [0, s.sill + .02, zR + .005]));
+  if (lod < 2) for (const x of [-.18, -.06, .06, .18]) g.add(box('diffuser_fin', .018, .11, .14, mats.trim, [x, s.sill + .03, zR - .005]));
+  for (const sd of [-1, 1]) {
+    const pipe = new THREE.CylinderGeometry(.062, .062, .16, lod >= 2 ? 8 : 16, 1, true);
+    pipe.rotateX(Math.PI / 2); pipe.scale(1.35, .78, 1); pipe.translate(sd * W * .33, s.sill + .03, zR - .03);
+    g.add(mesh('exhaust', pipe, mats.exhaust));
+    if (lod < 2) {
+      const inner = new THREE.CircleGeometry(.054, 14); inner.rotateY(Math.PI); inner.scale(1.35, .78, 1); inner.translate(sd * W * .33, s.sill + .03, zR + .01);
+      g.add(mesh('exhaust_inner', inner, mats.engineBay, {cast: false}));
+    }
+  }
+  // sideblades in glanzend zwart + dorpel
+  for (const sd of [-1, 1]) {
+    g.add(box('side_skirt', .06, .08, s.L * .47, mats.gloss, [sd * (s.W / 2 - .015), s.sill + .005, 0]));
+    g.add(box('side_blade', .03, .025, s.L * .40, mats.trim, [sd * (s.W / 2 + .012), s.sill - .03, 0]));
+  }
+  // dakspoiler boven de achterklep + zwarte dakrails-look
+  const roofY = topLine(s, s.roofR) - .01;
+  g.add(box('roof_spoiler', s.W * .74, .035, .24, mats.paintPlain, [0, roofY + .02, zAt(s, s.roofR) - .08], [-.12, 0, 0]));
+  if (lod < 2) for (const sd of [-1, 1]) g.add(box('spoiler_end', .03, .06, .2, mats.gloss, [sd * s.W * .37, roofY + .01, zAt(s, s.roofR) - .08]));
+  return g;
+}
+
 function buildBadges(s, mats, {lod}) {
   const g = empty('badges');
   if (lod >= 2) return g;
   const front = new THREE.Mesh(new THREE.PlaneGeometry(.16, .16), mats.badge);
-  front.name = 'badge_front'; front.position.set(0, Math.max(s.sill + .33, s.hoodF - .30), s.L / 2 + .038); g.add(front);
+  front.name = 'badge_front'; front.position.set(0, s.badgeY ?? Math.max(s.sill + .33, s.hoodF - .30), s.L / 2 + (s.sport ? .068 : .038)); g.add(front);
   const rear = new THREE.Mesh(new THREE.PlaneGeometry(.14, .14), mats.badge);
   rear.name = 'badge_rear'; rear.position.set(0, s.tailTop - .30, -s.L / 2 - .038); rear.rotation.y = Math.PI; g.add(rear);
   return g;
@@ -398,7 +475,7 @@ function buildBadges(s, mats, {lod}) {
 
 function buildAnchors(s, def) {
   const g = empty('anchors');
-  const front = empty('plate_front', [0, s.sill + .32, s.L / 2 + .075]);
+  const front = empty('plate_front', [0, s.plateY ?? s.sill + .32, s.L / 2 + .075]);
   const rear = empty('plate_rear', [0, Math.max(s.sill + .34, s.tailTop - .38), -s.L / 2 - .075]); rear.rotation.y = Math.PI;
   g.add(front, rear);
   const seatX = Math.min(s.W * .23, .40);

@@ -271,7 +271,7 @@ export function makeAtlas(s) {
   d.lineTo(sx(glassF), sy(beltY)); d.lineTo(sx(glassR), sy(beltY)); d.closePath();
   d.fillStyle = 'rgba(16,22,28,1)'; d.fill();
   // zwarte rubberrand/chroomlijst rond het glas
-  d.lineWidth = 5; d.strokeStyle = s.kind === 'sports' ? 'rgba(20,20,22,1)' : 'rgba(150,154,158,1)'; d.stroke();
+  d.lineWidth = 5; d.strokeStyle = s.kind === 'sports' || s.sport ? 'rgba(20,20,22,1)' : 'rgba(150,154,158,1)'; d.stroke();
   d.restore();
   m.save(); m.beginPath();
   for (let i = 0; i <= steps; i++) { const z = lerp(glassR, glassF, i / steps), f = (z + L / 2) / L; const y = Math.max(beltY, topLine(s, f) - .055); i ? m.lineTo(sx(z), sy(y)) : m.moveTo(sx(z), sy(y)); }
@@ -335,7 +335,7 @@ export function makeAtlas(s) {
   // grille
   const gW = s.kind === 'van' ? W * .55 : W * .42, gTop = s.hoodF - .24, gBot = Math.max(s.sill + .02, s.hoodF - .4);
   rr(d, fx(-gW / 2), fyF(gTop), fx(gW / 2) - fx(-gW / 2), fyF(gBot) - fyF(gTop), 10); d.fillStyle = 'rgba(14,15,17,1)'; d.fill();
-  d.strokeStyle = s.kind === 'taxi' ? 'rgba(20,20,22,1)' : 'rgba(170,174,178,1)'; d.lineWidth = 4; d.stroke();
+  d.strokeStyle = s.kind === 'taxi' || s.sport ? 'rgba(20,20,22,1)' : 'rgba(170,174,178,1)'; d.lineWidth = 4; d.stroke();
   d.strokeStyle = 'rgba(55,57,60,1)'; d.lineWidth = 1.5;
   for (let yy = fyF(gTop) + 6; yy < fyF(gBot) - 3; yy += 7) { d.beginPath(); d.moveTo(fx(-gW / 2) + 5, yy); d.lineTo(fx(gW / 2) - 5, yy); d.stroke(); }
   // onderste luchtinlaat en mistlampen

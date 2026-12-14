@@ -433,6 +433,178 @@
       }
     },
     {
+      "id": "rc.audi_rs3",
+      "category": "vehicle",
+      "name": "Audi RS 3 Sportback 8Y facelift",
+      "source": {
+        "provider": "rotterdamchaos",
+        "url": "",
+        "author": "Rotterdamchaos (eigen parametrisch model)",
+        "retrieved": "2026-12-14"
+      },
+      "license": {
+        "id": "CC0",
+        "url": "https://creativecommons.org/publicdomain/zero/1.0/"
+      },
+      "files": {
+        "main": "assets/vehicle/rotterdamchaos/audi_rs3/audi_rs3.glb"
+      },
+      "dimensions": {
+        "width": 1.851,
+        "height": 1.436,
+        "depth": 4.389
+      },
+      "lods": [
+        {
+          "file": "assets/vehicle/rotterdamchaos/audi_rs3/audi_rs3.glb",
+          "distance": 0,
+          "triangles": 12026,
+          "drawCalls": 42
+        },
+        {
+          "file": "assets/vehicle/rotterdamchaos/audi_rs3/audi_rs3.lod1.glb",
+          "distance": 38,
+          "triangles": 7232,
+          "drawCalls": 32
+        },
+        {
+          "file": "assets/vehicle/rotterdamchaos/audi_rs3/audi_rs3.lod2.glb",
+          "distance": 95,
+          "triangles": 3340,
+          "drawCalls": 12
+        }
+      ],
+      "colliders": [
+        {
+          "type": "box",
+          "size": [
+            1.851,
+            1.436,
+            4.389
+          ],
+          "offset": [
+            0,
+            0.718,
+            0
+          ]
+        }
+      ],
+      "textures": [
+        {
+          "role": "badge",
+          "file": "assets/vehicle/rotterdamchaos/_shared/badges/audi.webp"
+        },
+        {
+          "role": "tire_tread",
+          "file": "assets/vehicle/rotterdamchaos/_shared/tire_tread.webp"
+        },
+        {
+          "role": "fabric",
+          "file": "assets/vehicle/rotterdamchaos/_shared/fabric.webp"
+        },
+        {
+          "role": "atlas_diffuse",
+          "file": "assets/vehicle/rotterdamchaos/audi_rs3/atlas_diffuse.webp"
+        },
+        {
+          "role": "atlas_lights",
+          "file": "assets/vehicle/rotterdamchaos/audi_rs3/atlas_lights.webp"
+        },
+        {
+          "role": "atlas_rm",
+          "file": "assets/vehicle/rotterdamchaos/audi_rs3/atlas_rm.webp"
+        }
+      ],
+      "materials": [
+        "paint",
+        "fabric",
+        "chrome",
+        "paint_plain",
+        "glass",
+        "interior",
+        "indicator",
+        "trim",
+        "gloss_black",
+        "caliper",
+        "tire",
+        "rim",
+        "engine",
+        "cargo",
+        "engine_bay",
+        "dash",
+        "screen",
+        "plate_light",
+        "taillight",
+        "reverse",
+        "exhaust",
+        "badge"
+      ],
+      "animations": [],
+      "vehicle": {
+        "model": "audi_rs3",
+        "brand": "Audi",
+        "modelName": "RS 3 Sportback",
+        "generation": "8Y facelift",
+        "year": 2024,
+        "class": "hatch",
+        "dimensions": {
+          "width": 1.851,
+          "height": 1.436,
+          "depth": 4.389
+        },
+        "wheelbase": 2.631,
+        "track": 1.59,
+        "wheelRadius": 0.335,
+        "axles": {
+          "front": 1.403,
+          "rear": -1.228
+        },
+        "doors": {
+          "front": 1.031,
+          "split": -0.335,
+          "rear": -1.448,
+          "count": 5
+        },
+        "seats": 5,
+        "trunkL": 282,
+        "inventoryL": 34,
+        "commercial": false,
+        "engine": {
+          "type": "petrol",
+          "label": "2.5 TFSI 400 (vijfcilinder)",
+          "cylinders": 5,
+          "idleHz": 50,
+          "hzPerMs": 4.6,
+          "filter": 460,
+          "torque": 1.42
+        },
+        "maxSpeed": 42,
+        "accel": 17.2,
+        "mass": 1575,
+        "grip": 1.16,
+        "steerLock": 0.5,
+        "brake": 1.32,
+        "badge": "audi",
+        "plate": "yellow"
+      },
+      "tags": [
+        "vehicle",
+        "voertuig",
+        "nederland",
+        "hatchback",
+        "sportauto",
+        "benzine",
+        "nederland",
+        "audi"
+      ],
+      "cost": {
+        "triangles": 12026,
+        "drawCalls": 42,
+        "textureBytes": 31098,
+        "fileBytes": 316704
+      }
+    },
+    {
       "id": "rc.bmw_3",
       "category": "vehicle",
       "name": "BMW 3-serie G20",
