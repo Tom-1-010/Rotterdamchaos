@@ -219,14 +219,35 @@ function curtainWall(P, G, st, w, len) {
 // Interieur en meubels alleen tonen als de camera in de buurt is (scheelt honderdduizenden driehoeken op afstand).
 // Geeft een functie (camPos) => void terug die de zichtbaarheid bijwerkt.
 export function nearDetail(group, dist = 160) {
-  const near = [];
-  group.traverse(o => { if (o.isInstancedMesh || /(^|-)(int|interior)$/.test(o.name)) near.push(o); });
+  const near = [], cells = [];
+  group.traverse(o => { if (o.userData.cell) cells.push(o); else if (o.isInstancedMesh || /(^|-)(int|interior)$/.test(o.name)) near.push(o); });
   const c = new THREE.Box3().setFromObject(group).getCenter(new THREE.Vector3());
   let shown = null;
   return cam => {
     const on = Math.hypot(cam.x - c.x, cam.z - c.z) < dist;
+    for (const o of cells) { const q = o.userData.cell; o.visible = on && Math.hypot(cam.x - q.x, cam.z - q.z) < 34 && cam.y > q.y - 2.5 && cam.y < q.y + 6; }
     if (on === shown) return;
     shown = on;
     for (const o of near) o.visible = on;
   };
+}
+
+// Meubels per verdieping en cel van `cell` m als aparte InstancedMeshes: nearDetail toont alleen wat bij de camera staat.
+export function cellInstances(group, model, items, height, {cell = 24, mat = null} = {}) {
+  if (!model || !items.length) return 0;
+  const by = new Map();
+  for (const it of items) {
+    const k = Math.floor(it[0] / cell) + ',' + Math.round(it[1] * 2) + ',' + Math.floor(it[2] / cell);
+    if (!by.has(k)) by.set(k, []);
+    by.get(k).push(it);
+  }
+  const g = new THREE.Group(), mdl = mat ? {...model, materials: mat} : model;
+  for (const list of by.values()) {
+    const im = instances(g, mdl, list, height);
+    im.castShadow = false;
+    let x = 0, z = 0; for (const it of list) { x += it[0]; z += it[2]; }
+    im.userData.cell = {x: x / list.length, y: list[0][1], z: z / list.length};
+  }
+  for (const o of [...g.children]) group.add(o);
+  return by.size;
 }

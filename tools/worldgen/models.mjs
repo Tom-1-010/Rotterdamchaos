@@ -31,7 +31,7 @@ const MODELS = [
   {id: 'hanging_lamp', asset: 'hanging_industrial_lamp', ratio: 0.25},
   {id: 'chalkboard', asset: 'standing_chalkboard_01', ratio: 1},
   // politiebureau Doelwater: kantoorinrichting (hergebruik openbare CC0-bibliotheek)
-  {id: 'office_desk', asset: 'metal_office_desk', ratio: 0.3},
+  {id: 'office_desk', asset: 'metal_office_desk', ratio: 0.12},
   {id: 'drawer_cabinet', asset: 'drawer_cabinet', ratio: 0.3},
   {id: 'potted_plant', asset: 'potted_plant_01', ratio: 0.2},
   {id: 'potted_plant2', asset: 'potted_plant_02', ratio: 0.2},
@@ -46,8 +46,8 @@ const MODELS = [
   {id: 'cardboard_box', asset: 'cardboard_box_01', ratio: 0.08},
   {id: 'laptop', asset: 'classic_laptop', ratio: 0.3},
   // ontbrak in de openbare bibliotheek: eigen Meshy-generaties (meshy-6-lite preview, 5 credits per stuk)
-  {id: 'office_chair', meshy: 'ergonomische bureaustoel', task: '01a2747d-53ea-7683-a100-84af5d2e81a8', ratio: 0.5},
-  {id: 'monitor', meshy: 'beeldscherm met toetsenbord en muis', task: '01a2747e-8c39-7308-bbd5-9cb0f12ef0ce', ratio: 0.6},
+  {id: 'office_chair', meshy: 'ergonomische bureaustoel', task: '01a2747d-53ea-7683-a100-84af5d2e81a8', ratio: 0.22, error: 0.02},
+  {id: 'monitor', meshy: 'beeldscherm met toetsenbord en muis', task: '01a2747e-8c39-7308-bbd5-9cb0f12ef0ce', ratio: 0.3, error: 0.02},
   {id: 'locker', meshy: 'stalen lockerkast', task: '01a2747d-9e60-74b1-a6a4-afabb38ff727', ratio: 0.6},
   {id: 'cell_toilet', meshy: 'rvs celtoilet', task: '01a2747e-955f-753b-9446-46423ce68b87', ratio: 0.6},
   {id: 'water_cooler', meshy: 'waterkoeler', task: '01a2747e-a4eb-71eb-8eae-3167ba780104', ratio: 0.6},
@@ -79,7 +79,7 @@ async function main() {
     const before = count(doc);
     await doc.transform(
       dedup(), flatten(), join(), weld({}),
-      simplify({simplifier: MeshoptSimplifier, ratio: m.ratio, error: 0.004}),
+      simplify({simplifier: MeshoptSimplifier, ratio: m.ratio, error: m.error || 0.004}),
       textureCompress({encoder: sharp, targetFormat: 'webp', resize: [512, 512], quality: 80}),
       reorder({encoder: MeshoptEncoder}), quantize(), prune(),
     );

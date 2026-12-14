@@ -2,7 +2,7 @@
 // bouw van exterieur en interieur uit het plan in doelwater-plan.js.
 import * as THREE from 'three';
 import {DW, planDoelwater} from './doelwater-plan.js';
-import {Parts, instances, canvasTex, renderPlan, protoGeometry, instanceProto, tileTexture, noiseTexture, stdMat, nearDetail, hash} from './building-kit.js';
+import {Parts, instances, canvasTex, renderPlan, protoGeometry, instanceProto, tileTexture, noiseTexture, stdMat, nearDetail, cellInstances, hash} from './building-kit.js';
 
 let compiled = null, group = null, lod = null;
 export function doelwaterLOD(cam) { if (lod) lod(cam); }
@@ -220,11 +220,7 @@ export function buildDoelwater(scene, RW) {
   const tint = {office_chair: stdMat({color: 0x23272c, roughness: .7}), monitor: stdMat({color: 0x18191b, roughness: .35, metalness: .3}),
     locker: stdMat({color: 0x8f989f, roughness: .45, metalness: .6}), cell_toilet: stdMat({color: 0xc4c8cc, roughness: .25, metalness: .85}),
     water_cooler: stdMat({color: 0xe9e8e4, roughness: .4}), copier: stdMat({color: 0xd6d5cf, roughness: .5})};
-  for (const [k, list] of Object.entries(glb)) {
-    const model = tint[k] ? {...MD[k], materials: tint[k]} : MD[k];
-    const im = instances(group, model, list, H[k] || null);
-    if (im) im.castShadow = false;
-  }
+  for (const [k, list] of Object.entries(glb)) cellInstances(group, MD[k], list, H[k] || null, {mat: tint[k] || null});
   doelwaterInfo.models = Object.fromEntries(Object.entries(glb).map(([k, v]) => [k, v.length]));
   doelwaterInfo.furniture = Object.fromEntries(Object.entries(items).map(([k, v]) => [k, v.length]));
   // terrassets op het dakterras (Poly Haven-model)

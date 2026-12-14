@@ -16,7 +16,6 @@ CC0-modellen van Poly Haven en eigen Meshy-generaties, vereenvoudigd en gecompri
 - **hanging_lamp.glb**: Hanging Industrial Lamp — Poly Haven (Kuutti Siitonen), CC0, https://polyhaven.com/a/hanging_industrial_lamp
 - **chalkboard.glb**: Standing Chalkboard 01 — Poly Haven (ParzivalCG), CC0, https://polyhaven.com/a/standing_chalkboard_01
 - **barrel.glb**: Wine Barrel 01 — Poly Haven (James Ray Cock), CC0, https://polyhaven.com/a/wine_barrel_01
-- **office_desk.glb**: Metal Office Desk — Poly Haven (Ulan Cabanilla), CC0, https://polyhaven.com/a/metal_office_desk
 - **drawer_cabinet.glb**: Drawer Cabinet — Poly Haven (Ulan Cabanilla), CC0, https://polyhaven.com/a/drawer_cabinet
 - **potted_plant.glb**: Potted Plant 01 — Poly Haven (Rico Cilliers), CC0, https://polyhaven.com/a/potted_plant_01
 - **potted_plant2.glb**: Potted Plant 02 — Poly Haven (Rico Cilliers), CC0, https://polyhaven.com/a/potted_plant_02
@@ -30,9 +29,10 @@ CC0-modellen van Poly Haven en eigen Meshy-generaties, vereenvoudigd en gecompri
 - **security_camera.glb**: Security Camera 01 — Poly Haven (Alexander Otterbeck, Yann Kervran), CC0, https://polyhaven.com/a/security_camera_01
 - **laptop.glb**: Classic Laptop — Poly Haven (Arrangemonk), CC0, https://polyhaven.com/a/classic_laptop
 - **cardboard_box.glb**: Cardboard Box 01 — Poly Haven (Rahul Chaudhary), CC0, https://polyhaven.com/a/cardboard_box_01
-- **office_chair.glb**: ergonomische bureaustoel — eigen generatie met Meshy text-to-3D (taak 01a2747d-53ea-7683-a100-84af5d2e81a8); eigendom van de projecteigenaar volgens de Meshy-voorwaarden
-- **monitor.glb**: beeldscherm met toetsenbord en muis — eigen generatie met Meshy text-to-3D (taak 01a2747e-8c39-7308-bbd5-9cb0f12ef0ce); eigendom van de projecteigenaar volgens de Meshy-voorwaarden
 - **locker.glb**: stalen lockerkast — eigen generatie met Meshy text-to-3D (taak 01a2747d-9e60-74b1-a6a4-afabb38ff727); eigendom van de projecteigenaar volgens de Meshy-voorwaarden
 - **cell_toilet.glb**: rvs celtoilet — eigen generatie met Meshy text-to-3D (taak 01a2747e-955f-753b-9446-46423ce68b87); eigendom van de projecteigenaar volgens de Meshy-voorwaarden
 - **water_cooler.glb**: waterkoeler — eigen generatie met Meshy text-to-3D (taak 01a2747e-a4eb-71eb-8eae-3167ba780104); eigendom van de projecteigenaar volgens de Meshy-voorwaarden
 - **copier.glb**: kopieerapparaat — eigen generatie met Meshy text-to-3D (taak 01a2747d-b862-7316-9fe5-1d238727f7ab); eigendom van de projecteigenaar volgens de Meshy-voorwaarden
+- **office_desk.glb**: Metal Office Desk — Poly Haven (Ulan Cabanilla), CC0, https://polyhaven.com/a/metal_office_desk
+- **office_chair.glb**: ergonomische bureaustoel — eigen generatie met Meshy text-to-3D (taak 01a2747d-53ea-7683-a100-84af5d2e81a8); eigendom van de projecteigenaar volgens de Meshy-voorwaarden
+- **monitor.glb**: beeldscherm met toetsenbord en muis — eigen generatie met Meshy text-to-3D (taak 01a2747e-8c39-7308-bbd5-9cb0f12ef0ce); eigendom van de projecteigenaar volgens de Meshy-voorwaarden
