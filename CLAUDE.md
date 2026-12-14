@@ -10,6 +10,7 @@ npm ci                      # eenmalig
 npm run dev                 # Vite op :5173 (legacy-wereld). ?world=rotterdam-dev = geografische ontwikkelwereld
 npm test                    # lint + unit + build + smoke  (snel, moet altijd groen zijn)
 npm run test:e2e            # api + editor + devworld (Playwright, ±2 min)
+# Trage software-WebGL (cloud/SwiftShader): RC_LOAD_TIMEOUT=1800000 npm run test:smoke  (laadgrens in ms, standaard 480000)
 npm run qa:visual           # visuele kwaliteitscontrole t.o.v. baselines (test/visual/)
 npm run rc -- help          # CLI voor assets/wereld/geo/eval/qa
 ```
@@ -29,11 +30,12 @@ src/world/             geometry (water/brughoogte), navgraph (verkeersgraaf), ge
                        realworld (ECHTE stad: 3D Rotterdam-tiles, 3D BGT, NWB; dit is de hoofdwereld 'legacy'), streetprops, trams, boats,
                        osm-data (puur: koppelt public/world/osm.json — haltes, verkeerslichten, maxspeed, zebra's — aan de game),
                        stadhuisplein (Stadhuisplein + begaanbare De Après Skihut; gemeten op PDOK-luchtfoto),
+                       maastoren(-data) (Maastoren-replica uit 3D BAG LoD2.2 + lobby + koopwoningen; zie docs/MAASTOREN.md), parts (gedeelde bouwhulpen)
                        stadhuisplein-panden (pleinwanden als replica: 3D BAG LoD2.2 + gevels naar Mapillary), stadhuisplein-vloer (tegels/boomspiegels),
                        erasmus-geom (puur: Erasmusbrug-as/hoogteprofiel uit NWB + dekraster) + bridgedeck (dek, masten, bovenleiding)
 src/entities/          registry (vehicles/peds/pickups-lijsten), people (Rocketbox-avatars)
 src/systems/           audio (gesynthetiseerd), trafficlights
-src/game/              inventory (+wheel UI), legacy procedurele voertuigmodellen (fallback voor truck/bus)
+src/game/              inventory (+wheel UI), money (wallet), property (koopwoningen), maastoren-ui (lift/makelaar), legacy procedurele voertuigmodellen
 src/vehicles/         catalogus, parametrische auteur, GLB-runtime/rig, deuren/lichten/schade, voertuiginventaris, HUD
 src/assets/            schema (assetrecord+validatie+budgetten), registry (AssetRegistry), loader (GLB/PBR/HDRI + cache + refcount), materials (MaterialLibrary),
                        textures (legacy canvastexturen), providers/ (polyhaven, ambientcg, sketchfab)
@@ -74,7 +76,7 @@ Beschikbaar in dev of met `?rc=1`. Synchroon tenzij vermeld. Alles wat de editor
 | `rc.vehicles.setPart(id,part,open)/setColor/setLights/setIndicator/setDamage/setHandling/setLOD/repair` | Vehicle Studio-besturing (deuren, motorkap, klep, spiegels, lak, lampen, schade, LOD, rijeigenschappen) |
 | `rc.editor.enable()/disable()/select(id)/setTool()/place(cfg)/focus(id)/snapshot()` | Editor |
 
-Test-hooks (altijd aanwezig): `window.advanceTime(ms)` (vaste stappen + render), `window.render_game_to_text()`.
+Test-hooks (altijd aanwezig): `window.advanceTime(ms)` (vaste stappen + render), `window.render_game_to_text()`, `window.__maastoren` (teleport/ride/buy/pose, zie `docs/MAASTOREN.md`).
 
 **CLI** (`node scripts/rc.mjs …`, uitvoer = JSON, exitcode ≠ 0 bij fouten):
 `assets search|import|list|info|search-local|validate|optimize`, `world list|validate|export`, `geo fetch <3dbag|bgt> --district d --bbox minX,minY,maxX,maxY` (RD!), `geo build <district>`, `eval "<js>" [--world w] [--advance ms] [--screenshot pad]` (voert JS uit tegen `window.rc` in een headless game), `qa run|compare|list [--scene n] [--update-baseline]`.
@@ -166,6 +168,7 @@ Console-errors bij opstarten; spel niet meer startbaar (`#startBtn`, `?autostart
 | 9 Stadhuisplein-panden naar Mapillary | **Klaar en getest** (unit `stadhuisplein-panden.test.js`, smoke-stap 'pleinwanden als replica', QA-scenes `plein-zuidwand`/`plein-noordoost`/`plein-west`/`plein-nacht` op Mapillary-standpunten): zeven pleinwanden uit 3D BAG LoD 2.2 (`tools/stadhuisplein/`, `public/world/stadhuisplein/panden.json`) met parametrische gevels per waargenomen stijl, betonskelet-reliëf, luifels, nachtverlichting; fotomodel binnen de voetafdrukken weggesneden; tegelvloer met lichte banden; verzonnen monument vervangen door de echte ronde boombank. Zie `docs/STADHUISPLEIN.md`. Beperking: parametrisch (geen reclames/exacte raamaantallen), Mapillary-midden vooral 2016; Mapillary-token alleen als sessiegeheim, beelden niet in de repo. |
 | 10 Erasmusbrug 1:1 | **Klaar en getest** (unit `erasmus-geom.test.js`, smoke, QA `erasmusbrug`/`brug-vogelvlucht`): as uit beide NWB-rijrichtingen (incl. boog Vasteland), gecentreerd op de BGT-lichtmasten; glad hoogteprofiel (7,1 → 15,5 → 6,0 m NAP) dat dek-/maaiveldraster en NWB-knoophoogtes corrigeert (gaten −2…−7 m en pyloonvoet 10,8 m weg); dwarsprofiel 33,8 m opgemeten op PDOK-luchtfoto; masten op de 56 echte BGT-posities met tramdwarsdraden + rijdraden, slagbomen bij de basculeklep, basculevoeg (s≈251), leuning met spijlen, betonnen pijlers i.p.v. kapotte foto-atlas. Beperking: tuiverankeringskasten niet geplaatst (model levert geen bruikbare ankerpunten); noordelijke boog blijft fotomodel. |
 | 8 Stadhuisplein + Skihut | **Klaar en getest** (unit `stadhuisplein.test.js`, smoke-stap 'Skihut begaanbaar', QA-scenes `stadhuisplein`/`skihut`): terrasvelden, wintertuinen met echte naamborden, parasols, schermen, heaters, monumentplateau, De Après Skihut met chaletgevel en interieur. Mechanisme `RW.addInterior` (eigen wanden, deur in pandcontour, camera binnen, fotomodel weggesneden) is herbruikbaar voor andere panden. Beperking: geen Street View/Google-beelden gebruikt (niet toegankelijk/ToS); gevels zijn naar luchtfoto en OSM, interieur is een interpretatie. |
+| 11 Maastoren + koopwoningen | **Klaar en getest** (unit `maastoren.test.js`, smoke-stap 'Maastoren', QA-scenes `mt-*`): replica uit 3D BAG LoD 2.2 met gevel-shader (antraciet→zilverwit), plint/entree/luifel en omgeving, begaanbare lobby met liften, Rivierstudio (40e) en Maas Penthouse (42e–43e) volledig ingericht (CC0 Poly Haven + procedureel), kopen/bezichtigen/slapen/thuisbasis in de savegame. Interieurs met verdiepingen via `RW.addInterior({level:true})`. Beperking: geen echte interieurfoto's bereikbaar (Wikimedia 429, brochurehost geblokkeerd); woningen zijn fictief (de toren is een kantoorgebouw). |
 
 ## 14. Licenties
 

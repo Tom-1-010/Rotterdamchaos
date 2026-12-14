@@ -27,6 +27,10 @@ import {buildErasmusDeck,updateDeckNight} from './world/bridgedeck.js';
 import {buildTrams,updateTrams,tramCircles,setTramNight,placeTramNear,tramInfo,stopSignPose} from './world/trams.js';
 import {buildBoats,updateBoats,setBoatsNight,boatInfo} from './world/boats.js';
 import {buildStadhuisplein,setPleinNight,pleinUpdate,SKIHUT,pleinInfo} from './world/stadhuisplein.js';
+import {buildMaastoren,updateMaastoren,setMaastorenNight,maastorenSpot,mtInfo} from './world/maastoren.js';
+import {UNITS as MT_UNITS,LIFT_STOPS as MT_STOPS,liftSpot as mtLiftSpot,liftFloorAt as mtFloorAt,boxWorld as mtBoxWorld,MT} from './world/maastoren-data.js';
+import {createPropertyStore} from './game/property.js';
+import {createMaastorenUI} from './game/maastoren-ui.js';
 import {makeBicycle,poseCyclist,setBikeNight,BIKE} from './game/cyclists.js';
 const TRAMC=[];
 // duw een cirkel (pos, r) buiten de trams; true bij contact
@@ -637,6 +641,9 @@ function createPlayer(){
 const wallet=createWallet();
 Object.defineProperty(player,'money',{get:()=>wallet.balance,set:v=>wallet.set(v)});
 wallet.onChange(()=>{G.saveDirty=true;});
+/* Vastgoed (src/game/property.js): koopwoningen in de Maastoren, eigendom gaat mee in de savegame */
+const properties=createPropertyStore({wallet});
+properties.onChange(()=>{G.saveDirty=true;});
 function addMoney(n,quiet=false,reason=''){
   if(n>=0){const got=wallet.earn(n,reason);if(got>0&&!quiet)AudioSys.cash();return got;}
   return wallet.take(-n,reason);
@@ -1314,8 +1321,10 @@ const INPUT={enabled:true};   // false tijdens editor-modus (src/editor)
 addEventListener('keydown',e=>{
   if(!INPUT.enabled)return;
   if(['ArrowUp','ArrowDown','ArrowLeft','ArrowRight','Space'].includes(e.code))e.preventDefault();
+  if(mtUI&&(mtUI.isOpen||mtUI.busy)){if(mtUI.isOpen)mtUI.key(e);e.preventDefault();return;}
   keys[e.code]=true;
   if(!G.started||G.paused&&e.code!=='Escape'&&e.code!=='KeyP')return;
+  if(e.code==='KeyE'&&!e.repeat)maastorenAction();
   if(e.code==='Space'&&player.mode==='foot'&&!e.repeat)player.jumpQueued=true;
   if(e.code==='KeyF'&&!e.repeat)toggleVehicleAction();
   if(e.code==='KeyO'&&!e.repeat)vehicleDoorKey('door_FL');
@@ -1421,6 +1430,7 @@ if('ontouchstart' in window||navigator.maxTouchPoints>0)document.body.classList.
   };
   bindBtn('btnAct',press=>{
     if(!press||!G.started||G.paused)return;
+    if(player.mode==='foot'&&maastorenAction())return;
     if(player.enterCandidate)toggleVehicleAction();
     else if(player.mode==='foot')tryPunch();
   });
@@ -2326,7 +2336,7 @@ function updateDayCycle(dt){
   nightFactor=clamp(lerp(a.night,b.night,t)*1.15,0,1);
   if(scene.userData.starMat)scene.userData.starMat.opacity=nightFactor*.9;
   updateDeckNight(nightFactor);
-  setTramNight(nightFactor);setBoatsNight(nightFactor);setPleinNight(nightFactor);
+  setTramNight(nightFactor);setBoatsNight(nightFactor);setPleinNight(nightFactor);setMaastorenNight(nightFactor);
   setBikeNight(nightFactor);
   setEmcNight(nightFactor);
   if(RW.setFacadeGlow)RW.setFacadeGlow(.1+.32*(1-nightFactor)*clamp(sunLight.intensity/2.6,.4,1));
@@ -2696,6 +2706,74 @@ function teleportPlayer(x,z,yaw){
   poseReset(player.ch);
   CAM.yaw=yaw+Math.PI;CAM.init=false;
 }
+/* ================= MAASTOREN: LIFT, KOPEN, SLAPEN ================= */
+let mtSpot={unit:null,lift:false,bed:false},mtPrevUnit=null,mtVisit=null;
+const mtUI=createMaastorenUI({units:MT_UNITS,stops:MT_STOPS,properties,wallet,formatEuro,
+  sound:{click:()=>AudioSys.beep(1200,.03,'sine',.05),ding:()=>{AudioSys.beep(1318,.35,'sine',.08);setTimeout(()=>AudioSys.beep(1046,.5,'sine',.07),180);}},
+  onRide:(key,o)=>maastorenRide(key,o),onBuy:id=>maastorenBuy(id),
+  onOpen:()=>{for(const k in keys)keys[k]=false;},onClose:()=>{}});
+const mtBadge=document.createElement('div');mtBadge.id='mtBadge';
+($('hud')||document.body).appendChild(mtBadge);
+function teleportToUnit(key){
+  const Ui=MT_UNITS[key];if(!Ui)return false;
+  const sp=mtLiftSpot(Ui);
+  if(player.vehicle){player.vehicle.driver='parked';player.vehicle.speed=0;player.vehicle=null;}
+  player.mode='foot';player.group.visible=true;
+  player.baseY=sp.y;player.group.position.set(sp.x,sp.y+.116,sp.z);
+  player.yaw=sp.yaw;player.group.rotation.set(0,sp.yaw,0);
+  player.jumpY=0;player.vy=0;player.onGround=true;player.lastPos.copy(player.group.position);player.vel.set(0,0,0);
+  if(player.ch)poseReset(player.ch);
+  CAM.yaw=sp.yaw+Math.PI;CAM.init=false;CAM.clearance=undefined;
+  return true;
+}
+function maastorenRide(key,{visit=false}={}){
+  const st=MT_STOPS.find(s=>s.key===key);if(!st)return false;
+  const from=MT_UNITS[mtSpot.unit||'lobby']?.floorN??0,to=MT_UNITS[st.unit].floorN;
+  mtVisit=visit&&st.property&&!properties.owns(st.property)?st.property:null;
+  mtUI.rideTo({from,to,label:st.label+(mtVisit?' — bezichtiging':''),floorAt:mtFloorAt,duration:clamp(Math.abs(to-from)*55,1200,2800),
+    mid:()=>teleportToUnit(st.unit),
+    done:()=>{if(mtVisit){const p=properties.get(mtVisit);showToast('BEZICHTIGING',p.name+' • '+formatEuro(p.price),2400);}}});
+  return true;
+}
+function maastorenBuy(id){
+  const r=properties.buy(id);
+  if(r.ok){AudioSys.cash();if(mtVisit===id)mtVisit=null;showToast('GEFELICITEERD','Je bent eigenaar van '+r.property.name,3200);saveGame();}
+  return r;
+}
+function maastorenAction(){
+  if(!G.started||G.dead||player.mode!=='foot'||mtUI.isOpen||mtUI.busy)return false;
+  if(mtSpot.lift){mtUI.openLift(mtSpot.unit);return true;}
+  if(mtSpot.bed&&properties.owns(mtSpot.property)){
+    mtUI.fade('Goedemorgen, Rotterdam','08:00 · SPEL BEWAARD',()=>{
+      G.timeMinutes=8*60;player.health=100;properties.setHome(mtSpot.property);saveGame();
+    },2600);
+    return true;
+  }
+  return false;
+}
+function maastorenFrame(){
+  mtSpot=player.mode==='foot'&&player.group?maastorenSpot(player.group.position):{unit:null,lift:false,bed:false};
+  if(mtSpot.unit!==mtPrevUnit){
+    const U=mtSpot.unit&&MT_UNITS[mtSpot.unit];
+    if(U&&mtSpot.unit==='lobby')showToast('MAASTOREN',MT.adres+' • 164,75 m',2200);
+    else if(U&&!mtUI.busy&&properties.owns(U.property))showToastSmall('Thuis — '+U.name);
+    if(!U)mtVisit=null;
+    mtPrevUnit=mtSpot.unit;
+  }
+  // badge rechtsboven in een woning
+  const U=mtSpot.unit&&MT_UNITS[mtSpot.unit],own=U?.property&&properties.owns(U.property);
+  const html=!U||!U.property?'':own?`<b>THUIS</b>${U.name} · ${MT_STOPS.find(s=>s.unit===U.key).floorLabel}e verdieping`
+    :`<b>BEZICHTIGING · TE KOOP</b>${U.name} · ${formatEuro(properties.get(U.property).price)} — koop via de lift`;
+  if(mtBadge.dataset.h!==html){mtBadge.dataset.h=html;mtBadge.innerHTML=html;mtBadge.style.display=html?'block':'none';mtBadge.className=own?'own':'';}
+}
+window.__maastoren={spot:()=>({...mtSpot}),teleport:k=>teleportToUnit(k),ride:(k,o)=>maastorenRide(k,o),buy:id=>maastorenBuy(id),
+  openLift:()=>{mtUI.openLift(mtSpot.unit||'lobby');return mtUI.view;},openBrochure:id=>{mtUI.openBrochure(id);return mtUI.view;},close:()=>mtUI.close(),
+  action:()=>maastorenAction(),properties:()=>properties.list(),info:()=>({...mtInfo}),
+  // test-hooks: speler voor de entree zetten (kijkend naar de deur) en saldo aanvullen
+  outside:(d=6)=>{const L=MT_UNITS.lobby,[x,z]=mtBoxWorld(L,L.door.u,-L.hd-d);teleportPlayer(x,z,L.yaw);return [x,z];},
+  grant:n=>addMoney(n,true,'test'),
+  // camerapose in lokale unit-coördinaten (u,v,h = hoogte boven de vloer) → wereld; voor QA-scenes
+  pose:(k,[u,v,h],[tu,tv,th])=>{const U=MT_UNITS[k],[x,z]=mtBoxWorld(U,u,v),[tx,tz]=mtBoxWorld(U,tu,tv);return {position:[x,U.floor+h,z],target:[tx,U.floor+th,tz]};}};
 function endRun(type){
   wheel.cancel();
   if(G.dead)return;
@@ -2857,6 +2935,8 @@ function updateHUD(){
   if(!G.dead){
     if(G.busted>.2)prompt=`<b>REN!</b> De politie pakt je zo! (${Math.max(0,Math.ceil(3.2-G.busted))}s)`;
     else if(player.enterCandidate)prompt=`<b>[F]</b> Stap in de ${vehicleDutchName(player.enterCandidate)}`;
+    else if(mtSpot.lift)prompt=`<b>[E]</b> Lift — ${mtSpot.unit==='lobby'?'kies een verdieping':'naar beneden of andere verdieping'}`;
+    else if(mtSpot.bed&&properties.owns(mtSpot.property))prompt=`<b>[E]</b> Slapen tot 08:00 & opslaan`;
   }
   if(hudCache.prompt!==prompt){
     hudCache.prompt=prompt;
@@ -2967,6 +3047,7 @@ function mapOsm(ctx,ppm,big,txt,dot){
   ctx.restore();
   if(big&&ppm>1.4)for(const [x,z,n,k] of O.pois){dot(x,z,2.6,POI_COL[k]||'#aaa',null);if(ppm>2.3)txt(n,x,z-7/ppm,9,'#e8e4da');}
   for(const [x,z] of O.piers)dot(x,z,big?5:4.5,'#2f7fd0','#fff',1.5);
+  if(mtInfo.built){const L=MT_UNITS.lobby,own=properties.snapshot().owned.length>0;dot(L.cx,L.cz,big?7:6,own?'#2f8a52':'#3a3d42','#fff',1.5);txt(own?'⌂':'M',L.cx,L.cz,big?9:8,'#fff');if(big&&ppm>.7)txt(own?'Maastoren — thuis':'Maastoren',L.cx,L.cz-13/ppm,11,own?'#b8f0c8':'#e6e8ea');}
   if(pleinInfo.built){const [x,z]=SKIHUT.front;dot(x,z,big?6:5,'#8a5a2b','#fff',1.5);txt('⛷',x,z,big?9:8,'#fff');if(big&&ppm>.9)txt(SKIHUT.name,x,z-12/ppm,11,'#ffe2b8');}
   for(const [x,z,n] of OSM_MAP.trams){dot(x,z,big?4.5:4,'#d4202a','#fff',1.5);if(big&&ppm>1.0)txt(n,x,z-11/ppm,10,'#ffd9d9');}
   for(const [x,z,n] of O.metro){dot(x,z,big?7:6,'#e3001b','#fff',1.5);txt('M',x,z,big?9:8,'#fff');if(big&&ppm>.7)txt(n,x,z+13/ppm,11,'#ffb3b3');}
@@ -3046,7 +3127,7 @@ function saveGame(manual=false){
   if(!player.group)return;
   try{
     localStorage.setItem(SAVE_KEY,JSON.stringify({
-      inventory:inventory.snapshot(),money:player.money,missionIdx:mission.idx,health:Math.round(player.health),armor:Math.round(player.armor)
+      inventory:inventory.snapshot(),money:player.money,missionIdx:mission.idx,health:Math.round(player.health),armor:Math.round(player.armor),property:properties.snapshot()
     }));
   }catch(e){}
   G.saveDirty=false;
@@ -3059,6 +3140,7 @@ function applyLoadedSave(){
   mission.idx=clamp(parseInt(loadedSave.missionIdx||0),0,999);
   player.health=clamp(loadedSave.health||100,20,100);
   player.armor=clamp(loadedSave.armor||0,0,100);
+  properties.restore(loadedSave.property);
 }
 function resetGame(){
   wheel.cancel();
@@ -3068,7 +3150,7 @@ function resetGame(){
   const cb=$('continueBtn');if(cb)cb.style.display='none';
   for(let i=vehicles.length-1;i>=0;i--)if(vehicles[i].marked&&vehicles[i]!==player.vehicle)removeVehicle(vehicles[i]);
   mission.vehicle=null;mission.active=false;mission.def=null;mission.delayT=0;
-  wallet.set(START_BALANCE);player.health=100;player.armor=0;
+  wallet.set(START_BALANCE);player.health=100;player.armor=0;properties.restore(null);
   G.wantedPoints=0;G.busted=0;G.hiddenT=0;
   clearPoliceCars();
   G.dead=false;
@@ -3087,7 +3169,7 @@ function startGame(withSave){
   else{
     try{localStorage.removeItem(SAVE_KEY);}catch(e){}
     loadedSave=null;
-    wallet.set(START_BALANCE);mission.idx=0;
+    wallet.set(START_BALANCE);mission.idx=0;properties.restore(null);
   }
   $('titleScreen').classList.add('hidden');
   $('hud').classList.add('on');
@@ -3095,6 +3177,8 @@ function startGame(withSave){
   resetFollow(CAM,player.yaw);
   $('radioHud').textContent=AudioSys.stations[AudioSys.radio].name;
   startMission(mission.idx||0);
+  // doorgaan met een eigen woning: begin thuis (bij de lift)
+  if(withSave&&properties.home&&mtInfo.built){const st=MT_STOPS.find(s=>s.property===properties.home);if(st)teleportToUnit(st.unit);}
   saveGame();
 }
 $('startBtn').addEventListener('click',()=>startGame(false));
@@ -3146,7 +3230,7 @@ function simulate(nowMs,step,render=true){
   const dt=wheel.state.step(clamp(dtRaw,0,.05));
   dtSafe=dt;
   if(!player.group){renderer.render(scene,camera);return;}
-  if(!G.paused&&!G.mapOpen){
+  if(!G.paused&&!G.mapOpen&&!(mtUI&&(mtUI.isOpen||mtUI.busy))){
     if(G.started&&!G.dead){
       G.elapsed+=dt;
       player.enterCandidate=player.mode==='foot'?findEnterCandidate():null;
@@ -3173,6 +3257,7 @@ function simulate(nowMs,step,render=true){
     });
     tramCircles(TRAMC);
     updateBoats(dt,camera.position);
+    maastorenFrame();
     {const pu=pleinUpdate(player.group.position,RW);
       if(pu.ev==='enter')showToast(SKIHUT.name,SKIHUT.adres+' • Après-ski, het hele jaar',2600);
       else if(pu.ev==='leave')showToastSmall('Stadhuisplein');}
@@ -3199,7 +3284,7 @@ function simulate(nowMs,step,render=true){
     for(const v of vehicles)v.group.visible=v.group.position.distanceToSquared(camera.position)<450*450;
     for(let pi=0;pi<peds.length;pi++){const ped=peds[pi];ped.group.visible=pi<PERF.pedLimit&&ped.group.position.distanceToSquared(camera.position)<180*180;}
     if(worldEngine)worldEngine.runtime.update(player.group.position.x,player.group.position.z,camera.position);
-    if(!IS_DEV_WORLD){updateRealWorld(camera,dt,t,nightFactor);updateEmc(camera);}
+    if(!IS_DEV_WORLD){updateRealWorld(camera,dt,t,nightFactor);updateEmc(camera);updateMaastoren(camera,player.group.position);}
     renderer.render(scene,camera);
     if(adaptivePerf)perf.sample(dtRaw);
   }
@@ -3250,7 +3335,8 @@ window.render_game_to_text=()=>JSON.stringify({
   inventory:{active:wheel.state.active,slot:wheel.state.slot,scale:wheel.state.scale,stock:inventory.snapshot()},
   coordinates:'metres, +x east, +z south',position:player.group?player.group.position:null,
   health:player.health,money:player.money,wanted:wantedStars(),mission:mission.stage,
-  target:G.started?missionTargetPos():null,enter:!!player.enterCandidate
+  target:G.started?missionTargetPos():null,enter:!!player.enterCandidate,
+  maastoren:{unit:mtInfo.unit,lift:!!mtSpot.lift,bed:!!mtSpot.bed,ui:mtUI?.view||null,...properties.snapshot()}
 });
 /* ================= WERELD-ENGINE & AI-API ================= */
 const URLQ=new URLSearchParams(location.search);
@@ -3348,6 +3434,7 @@ async function boot(){
     try{const tr=buildTrams(scene,RW,10);console.log('trams',tr);}catch(err){console.warn('trams',err);}
     try{const bt=buildBoats(scene,RW);console.log('boten',bt);}catch(err){console.warn('boten',err);}
     try{console.log('stadhuisplein',buildStadhuisplein(scene,RW));}catch(err){console.warn('stadhuisplein',err);}
+    try{console.log('maastoren',await buildMaastoren(scene,RW));}catch(err){console.warn('maastoren',err);}
     }
     await prewarmVehicles();
     // 2) mensen
