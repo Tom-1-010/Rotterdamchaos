@@ -109,6 +109,7 @@ function protos() {
     benchOut: protoGeometry([[0, .45, 0, 1.8, .06, .45, '#8a6a46'], [0, .22, 0, 1.6, .44, .35, '#7d7d7d']]),
     light: protoGeometry([[0, 0, 0, .62, .03, .62, '#ffffff']]),
     shelf: protoGeometry([[0, .9, 0, 1.0, 1.8, .4, '#c8c3b8'], [0, .5, .02, .95, .25, .36, '#4d6a8f'], [0, 1.2, .02, .9, .25, .36, '#8f6b4d']]),
+    meetingTable: protoGeometry([[0, .74, 0, 3.2, .05, 1.2, '#cdbfa6'], [-1.3, .37, 0, .08, .74, .9, '#777'], [1.3, .37, 0, .08, .74, .9, '#777']]),
     meeting: protoGeometry([[0, .74, 0, 3.2, .05, 1.2, '#cdbfa6'], [-1.3, .37, 0, .08, .74, .9, '#777'], [1.3, .37, 0, .08, .74, .9, '#777'], ...chair(-.9, .9, Math.PI), ...chair(0, .9, Math.PI), ...chair(.9, .9, Math.PI), ...chair(-.9, -.9), ...chair(0, -.9), ...chair(.9, -.9)]),
   };
   return PROTO;
@@ -146,37 +147,85 @@ export function buildDoelwater(scene, RW) {
       }
     }
   }
-  // meubilair
-  const pr = protos(), items = {};
+  // meubilair: echte modellen (Poly Haven CC0 + eigen Meshy-generaties) waar beschikbaar, anders prototype-dozen
+  const pr = protos(), items = {}, glb = {}, MD = RW.models || {};
   const push = (k, x, y, z, yaw, s = 1) => (items[k] ||= []).push({x, y, z, yaw, s});
+  const put = (k, x, y, z, yaw) => { if (MD[k]) (glb[k] ||= []).push([x, y, z, yaw]); return !!MD[k]; };
+  const rot = (x, z, yaw, lx, lz) => [x + lx * Math.cos(yaw) + lz * Math.sin(yaw), z - lx * Math.sin(yaw) + lz * Math.cos(yaw)];
+  // werkplek: bureau, scherm, bureaustoel (+ soms lamp of laptop); de medewerker kijkt naar lokaal -z
+  const station = (x, y, z, yaw, h) => {
+    if (!MD.office_desk || !MD.office_chair || !MD.monitor) { push('workstation', x, y, z, yaw); return; }
+    put('office_desk', x, y, z, yaw);
+    const mo = rot(x, z, yaw, 0, -.15); put('monitor', mo[0], y + .76, mo[1], yaw);
+    const ch = rot(x, z, yaw, (h - .5) * .3, .62); put('office_chair', ch[0], y, ch[1], yaw + Math.PI + (h - .5) * .8);
+    if (h > .72) { const l = rot(x, z, yaw, .55, -.2); put('desk_lamp', l[0], y + .76, l[1], yaw + 2.4); }
+    else if (h < .2) { const l = rot(x, z, yaw, -.45, .05); put('laptop', l[0], y + .76, l[1], yaw); }
+  };
   for (const f of vis.furnish) {
     const along = (s, t) => [f.base[0] + f.u[0] * s + f.v[0] * t, f.base[1] + f.u[1] * s + f.v[1] * t];
     const yawOut = Math.atan2(f.v[0], f.v[1]);
     if (f.kind === 'cell') {
       const b = along(f.width / 2, Math.min(f.depth - .5, 3.0)); push('cell', b[0], f.y, b[1], yawOut + Math.PI);
-      const t = along(.5, Math.min(f.depth - .4, 3.4)); push('toilet', t[0], f.y, t[1], yawOut + Math.PI);
+      const t = along(.5, Math.min(f.depth - .4, 3.4));
+      if (!put('cell_toilet', t[0], f.y, t[1], yawOut + Math.PI)) push('toilet', t[0], f.y, t[1], yawOut + Math.PI);
       const l = along(f.width / 2, f.depth / 2); push('light', l[0], f.ceil - .01, l[1], 0);
       continue;
     }
-    const big = f.depth > 7.5, n = f.width > 3.7 ? 2 : 1, h = hash(Math.round(f.x * 7 + f.z * 13 + f.k * 31));
-    if (h < .12 && big) { const c = along(f.width / 2, f.depth / 2); push('meeting', c[0], f.y, c[1], yawOut + Math.PI / 2); }
-    else for (let i = 0; i < n; i++) {
-      const s = f.width * (i + .5) / n, d = along(s, Math.max(1.6, f.depth - 1.3)); push('workstation', d[0], f.y, d[1], yawOut);
-      if (big) { const d2 = along(s, Math.max(1.6, f.depth - 3.6)); push('workstation', d2[0], f.y, d2[1], yawOut); }
+    const big = f.depth > 7.5, n = f.width > 3.7 ? 2 : 1, h = hash(Math.round(f.x * 7 + f.z * 13 + f.k * 31)), h2 = hash(Math.round(f.x * 11 + f.z * 5 + f.k * 17));
+    if (h < .12 && big) { // vergaderkamer: tafel met stoelen
+      const c = along(f.width / 2, f.depth / 2), yaw = yawOut + Math.PI / 2;
+      push('meetingTable', c[0], f.y, c[1], yaw);
+      for (const [lx, lz, a] of [[-.9, .85, Math.PI], [0, .85, Math.PI], [.9, .85, Math.PI], [-.9, -.85, 0], [0, -.85, 0], [.9, -.85, 0]]) {
+        const p = rot(c[0], c[1], yaw, lx, lz); if (!put('office_chair', p[0], f.y, p[1], yaw + a + Math.PI)) push('workstation', p[0], f.y, p[1], yaw);
+      }
+      const w = along(.5, .5); put('water_cooler', w[0], f.y, w[1], yawOut);
+    } else if (h > .86 && h2 < .5) { // print- en archiefruimte
+      const c = along(f.width / 2, f.depth - .7); put('copier', c[0], f.y, c[1], yawOut + Math.PI);
+      const s1 = along(.45, f.depth * .45); put('steel_shelves', s1[0], f.y, s1[1], yawOut - Math.PI / 2);
+      for (let b = 0; b < 3; b++) { const bx = along(f.width - .5, 1.2 + b * .55); put('cardboard_box', bx[0], f.y, bx[1], yawOut + b); }
+      const w = along(f.width - .45, f.depth - .5); put('water_cooler', w[0], f.y, w[1], yawOut + Math.PI);
+    } else if (h > .86) { // pauzeruimte
+      const s1 = along(f.width / 2, f.depth - .6); put('sofa', s1[0], f.y, s1[1], yawOut + Math.PI);
+      const t = along(f.width / 2, f.depth - 1.7); put('coffee_table', t[0], f.y, t[1], yawOut);
+      const w = along(.45, .6); put('water_cooler', w[0], f.y, w[1], yawOut);
+      const p = along(f.width - .45, f.depth - .5); put('potted_plant2', p[0], f.y, p[1], h2 * 6);
+    } else {
+      for (let i = 0; i < n; i++) {
+        const s = f.width * (i + .5) / n, d = along(s, Math.max(1.6, f.depth - 1.3)); station(d[0], f.y, d[1], yawOut, hash(i + h * 97));
+        if (big) { const d2 = along(s, Math.max(1.6, f.depth - 3.6)); station(d2[0], f.y, d2[1], yawOut, hash(i + h * 53)); }
+      }
+      const c = along(f.width - .45, .55), cab = h > .5 ? (h2 > .55 ? 'locker' : 'drawer_cabinet') : 'steel_shelves';
+      if (!put(cab, c[0], f.y, c[1], yawOut - Math.PI / 2)) push(h > .5 ? 'cabinet' : 'shelf', c[0], f.y, c[1], yawOut - Math.PI / 2);
     }
-    const c = along(f.width - .45, .55); push(h > .5 ? 'cabinet' : 'shelf', c[0], f.y, c[1], yawOut - Math.PI / 2);
-    if (h > .7) { const p = along(.45, f.depth - .5); push('plant', p[0], f.y, p[1], 0, .8); }
+    if (h > .7 || h2 > .8) { const p = along(.45, f.depth - .5); if (!put(h2 > .5 ? 'potted_plant' : 'potted_plant2', p[0], f.y, p[1], h * 6)) push('plant', p[0], f.y, p[1], 0, .8); }
+    if (h2 < .18) { const e = along(.3, .35); put('extinguisher', e[0], f.y, e[1], yawOut); }
+    if (h2 > .6 && h2 < .7) { const wc = along(f.width / 2, .12); put('wall_clock', wc[0], f.y + 2.2, wc[1], yawOut); }
     for (const t of big ? [.33, .7] : [.55]) { const l = along(f.width / 2, f.depth * t); push('light', l[0], f.ceil - .01, l[1], 0); }
   }
   const special = new Set(['logo', 'spire', 'cylinder', 'terraceSet', 'counter']);
   for (const p of vis.props) {
     if (p.kind === 'counter') push('counter', p.x, p.y, p.z, p.yaw);
+    else if (p.kind === 'plant' && put(hash(p.x) > .5 ? 'potted_plant' : 'potted_plant2', p.x, p.y, p.z, p.x)) continue;
     else if (!special.has(p.kind) && pr[p.kind]) push(p.kind, p.x, p.y, p.z, p.yaw, p.s);
   }
+  // publiekshal: waterkoeler en camera bij de balie
+  { const h = DW.hall; put('water_cooler', h.x - 3.2, L[0], h.z + 1.2, h.yaw); }
   for (const [k, list] of Object.entries(items)) {
     if (k === 'light') instanceProto(group, pr.light, list, {mat: m.lightPanel});
     else instanceProto(group, pr[k], list, {shadow: ['tree', 'planterBig', 'benchOut'].includes(k)});
   }
+  // echte hoogtes (m) en materialen voor de ongetextureerde Meshy-modellen
+  const H = {office_desk: .76, monitor: .5, office_chair: 1.12, desk_lamp: .45, laptop: .25, drawer_cabinet: 1.3, locker: 1.85, steel_shelves: 1.9, cell_toilet: .8,
+    water_cooler: 1.3, copier: 1.2, cardboard_box: .35, sofa: .85, coffee_table: .45, potted_plant: 1.1, potted_plant2: 1.3, extinguisher: .55, wall_clock: .35};
+  const tint = {office_chair: stdMat({color: 0x23272c, roughness: .7}), monitor: stdMat({color: 0x18191b, roughness: .35, metalness: .3}),
+    locker: stdMat({color: 0x8f989f, roughness: .45, metalness: .6}), cell_toilet: stdMat({color: 0xc4c8cc, roughness: .25, metalness: .85}),
+    water_cooler: stdMat({color: 0xe9e8e4, roughness: .4}), copier: stdMat({color: 0xd6d5cf, roughness: .5})};
+  for (const [k, list] of Object.entries(glb)) {
+    const model = tint[k] ? {...MD[k], materials: tint[k]} : MD[k];
+    const im = instances(group, model, list, H[k] || null);
+    if (im) im.castShadow = false;
+  }
+  doelwaterInfo.models = Object.fromEntries(Object.entries(glb).map(([k, v]) => [k, v.length]));
   doelwaterInfo.furniture = Object.fromEntries(Object.entries(items).map(([k, v]) => [k, v.length]));
   // terrassets op het dakterras (Poly Haven-model)
   instances(group, RW.models.terrace_set, vis.props.filter(p => p.kind === 'terraceSet').map(p => [p.x, p.y, p.z, p.yaw]));

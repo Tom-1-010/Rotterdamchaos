@@ -534,7 +534,10 @@ export async function loadRealWorld(ctx, onProgress = () => {}) {
   // modellen voor straatmeubilair
   step(.12, 'straatmeubilair');
   RW.models = {};
-  await Promise.all(['utility_box', 'trash_can', 'shrub', 'bench', 'terrace_set', 'planter', 'barrel', 'wood_table', 'stool', 'bar_stool', 'hanging_lamp', 'chalkboard'].map(async id => {
+  await Promise.all(['utility_box', 'trash_can', 'shrub', 'bench', 'terrace_set', 'planter', 'barrel', 'wood_table', 'stool', 'bar_stool', 'hanging_lamp', 'chalkboard',
+    // politiebureau Doelwater (Poly Haven CC0 + eigen Meshy-generaties)
+    'office_desk', 'drawer_cabinet', 'potted_plant', 'potted_plant2', 'steel_shelves', 'desk_lamp', 'wall_clock', 'extinguisher', 'sofa', 'coffee_table',
+    'school_chair', 'cardboard_box', 'laptop', 'office_chair', 'monitor', 'locker', 'cell_toilet', 'water_cooler', 'copier'].map(async id => {
     try { RW.models[id] = extractModel(await gltf.loadAsync(MURL + id + '.glb')); } catch (e) { console.warn('model', id, e); }
   }));
   // begaanbare interieurs (De Après Skihut) vóór de winkelpuien
