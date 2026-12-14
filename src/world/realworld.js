@@ -12,6 +12,7 @@ import {buildProps, updatePropsNight} from './streetprops.js';
 import {loadEmcData, EMC_URL, prepareZones, cullGeometry, cullGeometryBy} from './emc-data.js';
 import {services, buildStorefronts, updateStorefrontsNight} from './storefronts.js';
 import {registerStadhuisplein} from './stadhuisplein.js';
+import {centerline, heightProfile, locate, atS, HALF_WIDTH} from './erasmus-geom.js';
 
 const BASE = (import.meta.env && import.meta.env.BASE_URL) || '/';
 const WURL = BASE + 'world/', TURL = BASE + 'textures/', MURL = BASE + 'models/props/';
@@ -454,6 +455,184 @@ function cleanDeck() {
   RW.stats.deckFixed = fixed;
 }
 
+/* ---------------- Erasmusbrug: as, hoogteprofiel en rastercorrectie ---------------- */
+// De as volgt de twee NWB-rijrichtingen (incl. de boog van de noordelijke aanbrug), het profiel is
+// het gladgestreken brugdekraster. Binnen de brug (van de noordelijke kademuur/basculevoeg tot het
+// zuidelijke landhoofd) schrijft dit het dek- en maaiveldraster opnieuw, zodat er geen gaten (−2…−7 m)
+// en geen 'maaiveld' van de pyloonvoet (10,8 m) boven het rijdek (±8 m) meer zitten.
+const ERASMUS_DECK_FROM = 180;   // s (m vanaf het Vasteland): noordelijke kademuur/basculevoeg (gemeten op de PDOK-luchtfoto)
+function buildErasmusAxis(nodes, props) {
+  let st = centerline(nodes);
+  if (!st || st.length < 50) return;
+  // De NWB-assen liggen niet exact symmetrisch: centreer op de BGT-lichtmasten, die in paren op de
+  // verhoogde strook aan weerszijden staan (gemiddeld ±0,5 m verschoven t.o.v. het NWB-midden).
+  const shift = deckShift(st, props?.lamp || []);
+  if (shift) st = st.map(p => ({...p, x: p.x + p.rx * shift, z: p.z + p.rz * shift}));
+  const P = heightProfile(st, (x, z) => RW.deckAt(x, z), (x, z) => RW.groundAt(x, z));
+  if (!P) return;
+  const h = P.h, sMax = st[P.last].s;
+  const iFrom = st.findIndex(p => p.s >= ERASMUS_DECK_FROM);
+  const A = {st, h, first: P.first, last: P.last, iFrom: Math.max(P.first, iFrom), iTo: P.last, sFrom: Math.max(st[P.first].s, ERASMUS_DECK_FROM), sTo: sMax};
+  A.heightAt = s => atS(st, h.map(v => (isNaN(v) ? 0 : v)), s);
+  RW.erasmusAxis = A;
+  // dek- en maaiveldraster langs de hele brug
+  const HW = HALF_WIDTH + .6;
+  let cells = 0;
+  for (let i = A.first; i <= A.last; i++) {
+    const p = st[i], hh = h[i], onDeck = i >= A.iFrom;
+    // referentiemaaiveld naast de brug (laagste van beide kanten)
+    const ref = Math.min(RW.groundAt(p.x + p.rx * (HW + 8), p.z + p.rz * (HW + 8)), RW.groundAt(p.x - p.rx * (HW + 8), p.z - p.rz * (HW + 8)));
+    for (let o = -HW; o <= HW; o += .7) for (const a of [-1.2, -.4, .4, 1.2]) {
+      const x = p.x + p.rx * o + p.dx * a, z = p.z + p.rz * o + p.dz * a, ci = cellI(x), cj = cellJ(z);
+      if (!inGrid(ci, cj)) continue;
+      const k = cj * T.width + ci;
+      // in de boog alleen bestaande dekcellen corrigeren (vorm komt daar uit het model)
+      if (!onDeck && isNaN(deck[k])) continue;
+      if (ground[k] > hh - 1.6) ground[k] = Math.min(ref, hh - 3);
+      deck[k] = hh; cells++;
+    }
+  }
+  // NWB-knopen op de brug: hoogte uit het profiel (bron had −7…−2 m in de voegen)
+  let fixedNodes = 0, hint = -1;
+  for (const n of nodes) {
+    if (n[5] !== 'Erasmusbrug') continue;
+    const L = locate(st, n[0], n[1], -1);
+    hint = L.i;
+    if (Math.abs(L.o) > HW || L.i < A.first || L.i > A.last) continue;
+    const hh = A.heightAt(L.s);
+    if (Math.abs(n[2] - hh) > .05) { n[2] = +hh.toFixed(2); fixedNodes++; }
+  }
+  RW.stats.erasmus = {shift: +shift.toFixed(2), stations: st.length, from: +A.sFrom.toFixed(0), to: +A.sTo.toFixed(0), top: +Math.max(...h.filter(v => !isNaN(v))).toFixed(2), cells, fixedNodes};
+}
+function deckShift(st, lamps) {
+  const pos = [], neg = [];
+  for (const [x, z] of lamps) {
+    const L = locate(st, x, z);
+    if (L.s < ERASMUS_DECK_FROM || Math.abs(L.along) > 2.2) continue;
+    if (L.o > 8 && L.o < 13.5) pos.push(L.o); else if (L.o < -8 && L.o > -13.5) neg.push(L.o);
+  }
+  if (pos.length < 5 || neg.length < 5) return 0;
+  const med = a => a.sort((p, q) => p - q)[a.length >> 1];
+  const sh = (med(pos) + med(neg)) / 2;
+  return Math.abs(sh) < 1.5 ? sh : 0;
+}
+// ligt (x,z) binnen het eigen brugdek? → {s, o, h} of null
+RW.erasmusAt = (x, z, pad = 0) => {
+  const A = RW.erasmusAxis;
+  if (!A) return null;
+  const p0 = A.st[A.iFrom], p1 = A.st[A.iTo];
+  // snelle voorselectie: binnen de omhullende van het rechte deel
+  const mx = (p0.x + p1.x) / 2, mz = (p0.z + p1.z) / 2, R = Math.hypot(p1.x - p0.x, p1.z - p0.z) / 2 + 30;
+  if ((x - mx) ** 2 + (z - mz) ** 2 > R * R) return null;
+  const L = locate(A.st, x, z);
+  if (L.i < A.iFrom || L.i > A.iTo || Math.abs(L.o) > HALF_WIDTH + pad) return null;
+  if (L.s < A.sFrom - pad || L.s > A.sTo + pad) return null;
+  return {s: L.s, o: L.o, h: A.heightAt(L.s)};
+};
+// fotomodel van de brug binnen het eigen dek: rijdek, stoepranden en leuningen weg (pyloon, tuien,
+// onderzijde en pijlers blijven). Verankeringspunten van de tuien worden onthouden voor bridgedeck.js.
+function cullErasmusModel(geo) {
+  const A = RW.erasmusAxis;
+  if (!A) return 0;
+  // tuiverankeringen: vertices van het model vlak boven de verhoogde strook (tuien lopen van hier naar de pyloon)
+  A.anchorHits = A.anchorHits || [];
+  const pos = geo.attributes.position;
+  for (let i = 0; i < pos.count; i++) {
+    const x = pos.getX(i), y = pos.getY(i), z = pos.getZ(i), E = RW.erasmusAt(x, z, .3);
+    if (!E) continue;
+    const dy = y - E.h, ao = Math.abs(E.o);
+    if (dy > .3 && dy < 3 && ao > 5 && ao < 14) A.anchorHits.push(E.s, E.o, dy);
+  }
+  return cullTris(geo, (x, y, z, ny) => {
+    const E = RW.erasmusAt(x, z, .3);
+    if (!E) return false;
+    const dy = y - E.h, ao = Math.abs(E.o);
+    if (dy > -1 && dy < .75) return true;                      // rijdek, stoepen, stoepranden, voegen
+    if (dy >= .75 && dy < 1.7 && ao > 15.2) return true;       // buitenleuning van het model
+    if (dy >= .75 && dy < 4.5 && Math.abs(ny) > .8) return true; // losse platen boven het dek (pyloonvoet/landhoofd)
+    return false;
+  });
+}
+// gebouwentileset: fotomodeldelen van de brug (pijlers, pyloonvoet, basculekelder) krijgen beton;
+// platen die boven het rijdek zweven gaan weg. Geeft de betonnen delen als aparte geometrie terug.
+function splitErasmusBuildings(geo) {
+  const A = RW.erasmusAxis;
+  if (!A) return null;
+  return extractTris(geo, (x, y, z) => {
+    const E = RW.erasmusAt(x, z, 14);
+    if (!E || E.s < A.sFrom || E.s > A.sTo - 25) return 0;
+    return Math.abs(E.o) <= HALF_WIDTH + .3 && y - E.h > -1 ? -1 : 1;
+  });
+}
+// bruggentileset: pijlerkoppen en fundaties op waterniveau (foto-atlas is daar onbruikbaar) → beton
+function splitErasmusPiers(geo) {
+  const A = RW.erasmusAxis;
+  if (!A) return null;
+  return extractTris(geo, (x, y, z) => {
+    if (y > 6) return 0;
+    const E = RW.erasmusAt(x, z, 26);
+    return E && E.s >= A.sFrom - 10 && E.s <= A.sTo ? 1 : 0;
+  });
+}
+// pred → 0 houden, −1 weghalen, 1 eruit halen naar de teruggegeven (beton)geometrie
+function extractTris(geo, pred) {
+  const pos = geo.attributes.position, idx = geo.index, get = idx ? (i => idx.getX(i)) : (i => i);
+  const cls = new Map();
+  cullGeometryBy(geo, (x, y, z, t) => { const c = pred(x, y, z); if (c) cls.set(t, c); return false; });
+  if (!cls.size) return null;
+  const out = [];
+  for (const [t, c] of cls) if (c === 1) for (let k = 0; k < 3; k++) { const v = get(t * 3 + k); out.push(pos.getX(v), pos.getY(v), pos.getZ(v)); }
+  RW.stats.erasmusBld = (RW.stats.erasmusBld || 0) + cls.size;
+  cullGeometryBy(geo, (x, y, z, t) => cls.has(t));
+  if (!out.length) return null;
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.Float32BufferAttribute(out, 3));
+  g.computeVertexNormals();
+  worldUV(g, 3);
+  return g;
+}
+// BGT-'pijler'/kademuurvlakken rond de brug hebben verzonnen hoogtes (tot 12,6 m, ook als grote driehoeken
+// over het dek heen): vertices boven het rijdek omlaag naar het niveau van de pijlerkoppen (±4,8 m NAP)
+function clampErasmusWalls(geo) {
+  const A = RW.erasmusAxis, pos = geo.attributes.position;
+  if (!A || !pos) return 0;
+  let n = 0;
+  for (let i = 0; i < pos.count; i++) {
+    const y = pos.getY(i);
+    if (y < 5) continue;
+    const E = RW.erasmusAt(pos.getX(i), pos.getZ(i), 26);
+    if (!E || E.s < A.sFrom || E.s > A.sTo - 20 || y < E.h - 1.8) continue;
+    pos.setY(i, 4.8); n++;
+  }
+  if (n) { pos.needsUpdate = true; geo.computeVertexNormals(); geo.computeBoundingSphere(); }
+  return n;
+}
+// grond-chunks: BGT-vlakken die door het brugdek steken weghalen, en naast het dek de 'pijler'-vlakken
+// met een verzonnen hoogte (10–12 m bij de pyloon; de echte fundaties liggen op ±4,8 m NAP)
+function cullErasmusGround(geo) {
+  const A = RW.erasmusAxis;
+  if (!A) return 0;
+  return cullTris(geo, (x, y, z) => {
+    const E = RW.erasmusAt(x, z, 14);
+    if (!E || E.s < A.sFrom || E.s > A.sTo) return false;
+    if (Math.abs(E.o) <= HALF_WIDTH + .4) return y > E.h - 1.8;
+    return E.s < A.sTo - 30 && y > E.h - 1;
+  });
+}
+// driehoeken weghalen op zwaartepunt + normaal-y
+function cullTris(geo, pred) {
+  const pos = geo.attributes.position;
+  if (!pos) return 0;
+  const a = new THREE.Vector3(), b = new THREE.Vector3(), c = new THREE.Vector3(), n = new THREE.Vector3();
+  const idx = geo.index, get = idx ? (i => idx.getX(i)) : (i => i);
+  return cullGeometryBy(geo, (x, y, z, t) => {
+    a.fromBufferAttribute(pos, get(t * 3)); b.fromBufferAttribute(pos, get(t * 3 + 1)); c.fromBufferAttribute(pos, get(t * 3 + 2));
+    n.subVectors(c, b).cross(b.clone().sub(a));
+    const l = n.length();
+    return pred(x, y, z, l > 1e-9 ? n.y / l : 0, t);
+  });
+}
+
 /* ---------------- laden ---------------- */
 const getJSON = async u => (await fetch(u)).json();
 export async function loadRealWorld(ctx, onProgress = () => {}) {
@@ -479,6 +658,7 @@ export async function loadRealWorld(ctx, onProgress = () => {}) {
   decodeHeights(r, true, roof, null);
   for (let i = 0; i < n; i++) surf[i] = s.data[i * 4];
   buildSegGrid(colBuf);
+  try { buildErasmusAxis(roads.nodes, props); } catch (e) { console.warn('Erasmusbrug-as', e); }
   RW.roads = roads.nodes; RW.props = props; RW.labels = props.labels || []; RW.parking = parking; RW.texManifest = texManifest;
   RW.mapImage = await new Promise(res => { const im = new Image(); im.onload = () => res(im); im.onerror = () => res(null); im.src = WURL + 'map.webp'; });
   step(.08, 'hemel');
@@ -628,6 +808,15 @@ async function loadBuildingChunk(kind, info, ch) {
   for (const src of list) {
     const baked = bakeWorld(src.geometry, src.matrixWorld);
     if (emcZones?.length) RW.stats.emcCulled += cullGeometry(baked, emcZones);   // Erasmus MC: eigen replica i.p.v. fotomodel (emc.js)
+    if (kind === 'bridges' && RW.erasmusAxis) RW.stats.erasmusCulled = (RW.stats.erasmusCulled || 0) + cullErasmusModel(baked);
+    if (kind === 'buildings' && RW.erasmusAxis) {
+      const conc = splitErasmusBuildings(baked);
+      if (conc) { const cm = new THREE.Mesh(conc, pbr('concrete', {color: 0xb4b2aa, size: 3, env: .5})); cm.castShadow = cm.receiveShadow = true; cm.matrixAutoUpdate = false; root.add(cm); }
+    }
+    if (kind === 'bridges' && RW.erasmusAxis && src.material?.map) {
+      const conc = splitErasmusPiers(baked);
+      if (conc) { const cm = new THREE.Mesh(conc, pbr('concrete', {color: 0xb4b2aa, size: 3, env: .5})); cm.castShadow = cm.receiveShadow = true; cm.matrixAutoUpdate = false; root.add(cm); }
+    }
     // begaanbare interieurs: fotomodel binnen de ruimte (tot net boven het plafond) weghalen
     if (kind === 'buildings' && RW.interiors.length) cullGeometryBy(baked, (x, y, z) => { const I = RW.interiorAt(x, z, -.8); return !!I && y < I.ceil + .4; });
     const o = new THREE.Mesh(baked, src.material);
@@ -772,6 +961,7 @@ async function loadGroundChunk(ch) {
       const cls = +(o.material.name || 's6').slice(1);
       const mat = surfaceMaterial(cls);
       const geo = bakeWorld(o.geometry, o.matrixWorld);
+      if (RW.erasmusAxis && Math.hypot(ch.x - RW.erasmusAxis.st[RW.erasmusAxis.iFrom].x, ch.z - RW.erasmusAxis.st[RW.erasmusAxis.iFrom].z) < 900) { if (cls === SURF.WALL) clampErasmusWalls(geo); RW.stats.erasmusGround = (RW.stats.erasmusGround || 0) + cullErasmusGround(geo); }
       worldUV(geo, cls === SURF.WATER ? 1 : (mat.userData.tileSize || 2)); // water: UV in meters (golfschaal via repeat)
       const mesh = new THREE.Mesh(geo, mat);
       mesh.receiveShadow = true;

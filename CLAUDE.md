@@ -28,7 +28,8 @@ src/world/             geometry (water/brughoogte), navgraph (verkeersgraaf), ge
                        format (compacte JSON), details/materials/rotterdam/shopping-street (legacy procedurele bouwers),
                        realworld (ECHTE stad: 3D Rotterdam-tiles, 3D BGT, NWB; dit is de hoofdwereld 'legacy'), streetprops, trams, boats,
                        osm-data (puur: koppelt public/world/osm.json — haltes, verkeerslichten, maxspeed, zebra's — aan de game),
-                       stadhuisplein (Stadhuisplein + begaanbare De Après Skihut; gemeten op PDOK-luchtfoto)
+                       stadhuisplein (Stadhuisplein + begaanbare De Après Skihut; gemeten op PDOK-luchtfoto),
+                       erasmus-geom (puur: Erasmusbrug-as/hoogteprofiel uit NWB + dekraster) + bridgedeck (dek, masten, bovenleiding)
 src/entities/          registry (vehicles/peds/pickups-lijsten), people (Rocketbox-avatars)
 src/systems/           audio (gesynthetiseerd), trafficlights
 src/game/              inventory (+wheel UI), legacy procedurele voertuigmodellen (fallback voor truck/bus)
@@ -161,6 +162,7 @@ Console-errors bij opstarten; spel niet meer startbaar (`#startBtn`, `?autostart
 | 5 Hoogwaardige assets/voertuigen/personages/geluid | **Voertuigen gestart/werkend:** 20 CC0 GLB-modellen via `src/vehicles/` + `scripts/build-vehicle-assets.mjs`, met LOD/Meshopt/WebP, deuren, wielen, interieur, verlichting, schade, inventaris en Vehicle Studio. Zie `docs/vehicles.md`. Personages/geluid ongewijzigd. |
 | 6 Overige stadsdelen | **Niet gestart.** |
 | 7 OSM-verrijking echte stad | **Klaar en getest** (unit `osm-data.test.js`, smoke, visuele QA): echte tramhaltes + haltepalen + bestemmingsborden, 137 echte verkeerslichtkruisingen, OSM-maxsnelheden voor AI-verkeer, veerdienst/waterbus/watertaxi's, kaartlaag, bezorgklussen naar echte zaken, zebrapaden op 687 OSM-oversteekplaatsen, winkelborden met echte zaaknamen (bordatlas per chunk). Beperking: lijnnummers maar deels uit OSM; bootmodellen procedureel. |
+| 9 Erasmusbrug 1:1 | **Klaar en getest** (unit `erasmus-geom.test.js`, smoke, QA `erasmusbrug`/`brug-vogelvlucht`): as uit beide NWB-rijrichtingen (incl. boog Vasteland), gecentreerd op de BGT-lichtmasten; glad hoogteprofiel (7,1 → 15,5 → 6,0 m NAP) dat dek-/maaiveldraster en NWB-knoophoogtes corrigeert (gaten −2…−7 m en pyloonvoet 10,8 m weg); dwarsprofiel 33,8 m opgemeten op PDOK-luchtfoto; masten op de 56 echte BGT-posities met tramdwarsdraden + rijdraden, slagbomen bij de basculeklep, basculevoeg (s≈251), leuning met spijlen, betonnen pijlers i.p.v. kapotte foto-atlas. Beperking: tuiverankeringskasten niet geplaatst (model levert geen bruikbare ankerpunten); noordelijke boog blijft fotomodel. |
 | 8 Stadhuisplein + Skihut | **Klaar en getest** (unit `stadhuisplein.test.js`, smoke-stap 'Skihut begaanbaar', QA-scenes `stadhuisplein`/`skihut`): terrasvelden, wintertuinen met echte naamborden, parasols, schermen, heaters, monumentplateau, De Après Skihut met chaletgevel en interieur. Mechanisme `RW.addInterior` (eigen wanden, deur in pandcontour, camera binnen, fotomodel weggesneden) is herbruikbaar voor andere panden. Beperking: geen Street View/Google-beelden gebruikt (niet toegankelijk/ToS); gevels zijn naar luchtfoto en OSM, interieur is een interpretatie. |
 
 ## 14. Licenties
