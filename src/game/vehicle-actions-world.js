@@ -361,7 +361,7 @@ export function openVehicleMenu(){
 // Bouwt het menu voor een voertuig; een auto op de grond (eigen voertuig) of 'car'.
 export function openVehicleMenuFor(car){
   // expliciet gedoeld voertuig (API/editor) of zelf zoeken bij de speler
-  const target=car||player.mode!=='foot'?null:vehicleMenuTarget({player:ctx().player,vehicles,camera});
+  const target=car||ctx().player.mode!=='foot'?null:vehicleMenuTarget({player:ctx().player,vehicles,camera});
   const v=car||target?.v||null;
   if(!v)return false;
   const entries=vehicleMenuEntries(v,target&&target.v===v?target:null).map(e=>({...e,disabled:!!e.disabled}));
