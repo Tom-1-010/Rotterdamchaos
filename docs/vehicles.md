@@ -8,7 +8,7 @@ geen nieuwe systeemlogica per auto nodig.
 
 ## 1. Status
 
-- **21 modellen** gebouwd en geïmporteerd: VW Golf, Polo, Transporter; Volvo V60;
+- **27 modellen** gebouwd en geïmporteerd: VW Golf, Polo, Transporter; Volvo V60;
   Mercedes B-Klasse, Vito, Sprinter; BMW 3-serie; Audi A3, RS 3 Sportback; Toyota Yaris;
   Renault Clio; Opel Astra; Peugeot 208; Skoda Octavia; Ford Focus; Tesla Model 3;
   Nissan Qashqai; Citroën C3; Kia Picanto; Fiat 500.
