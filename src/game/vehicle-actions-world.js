@@ -146,9 +146,10 @@ export function loadCarrying(v,slotId){
   const st=stateOf(v);
   const res=vehicleAC.put(v,st,slotId,c.entry.id,c.entry.qty||1,{hidden:c.entry.hidden,hint:c.entry.hint});
   if(res.ok){
-    releaseCarrying();
+    // het voorwerp is nu in de opslag: het visuele object in de handen weg
+    releaseCarrying(false);
     ctx().player.hasPackage=false;
-    AudioSys.door();
+    AudioSys.panel?.door?.(false);
   }
   return res;
 }
@@ -436,6 +437,11 @@ export function interactAction(){
   if(window.rcVehiclePanels&&window.rcVehiclePanels.open)return false;
   if(ctx().player.carrying){
     const c=ctx().player.carrying;
+    if(c.mission&&ctx().canDeliverPackage&&ctx().canDeliverPackage()){
+      ctx().deliverPackage();
+      scene.remove(c.mesh);ctx().player.carrying=null;
+      return true;
+    }
     const near=nearestVehicle(ctx().player.group.position,9);
     if(near){const slot=Object.values(stateOf(near).storage).find(s=>(s.id==='trunk'||s.id==='cargo'||s.id==='passenger'||s.id==='rear'));if(slot&&loadCarrying(near,slot.id).ok)return true;}
     const pos=ctx().player.group.position;

@@ -22,6 +22,7 @@ import {signalJunctions,signalState} from './world/streetprops.js';
 import {ll} from './world/geo.js';
 import {buildErasmusDeck,updateDeckNight} from './world/bridgedeck.js';
 import {vehicleMenuTarget} from './game/vehicle-target.js';
+import {itemVisual} from './game/vehicle-items-view.js';
 import {nearestEntry as nearestWorldEntry} from './game/item-target.js';
 import {buildTrams,updateTrams,tramCircles,setTramNight,placeTramNear} from './world/trams.js';
 import {makeBicycle,poseCyclist,setBikeNight,BIKE} from './game/cyclists.js';
@@ -1507,6 +1508,10 @@ function enterVehicle(v){
   }
   v.driver='player';
   player.mode='car';player.vehicle=v;
+  const st=stateOf(v);
+  st.setOwner('player');
+  if(!st.fuel)st.fuel={level:1,capacity:55};
+  if(st.fuel.level<=.02)showSubtitle('De tank is leeg. Benzine tanken kan niet in een pechbak zonder geld.',2400,'RICO');
   poseSeated(player.ch);
   if(v.health<35)showSubtitle('Deze bak valt zo uit elkaar…',1800);
   CAM.autoT=Math.max(CAM.autoT,.8);
@@ -1529,6 +1534,16 @@ function exitVehicle(forced=false){
   player.yaw=v.yaw;
   player.mode='foot';player.group.visible=true;
   v.driver='parked';v.speed=forced?0:v.speed*.4;
+  const st=stateOf(v);
+  st.setOwner('player');
+  // de deur waar je uitstapt: bestuurdersdeur links
+  const pane=v.group.userData.parts.panels&&v.group.userData.parts.panels.doorFL;
+  if(pane&&!st.isBroken('doorFL')){
+    st.openPart('doorFL');
+    const vis=vehicleVisuals.get(v);
+    if(vis)vis.setDraw('doorFL',Infinity);
+    setTimeout(()=>{st.closePart('doorFL');const vis2=vehicleVisuals.get(v);if(vis2)vis2.setDraw('doorFL',0);},900);
+  }
   player.vehicle=null;
   poseReset(player.ch);
   player.jumpY=0;player.vy=0;player.onGround=true;
@@ -2327,6 +2342,15 @@ function updateMission(dt){
         mission.stage='dropoff';
         player.hasPackage=true;
         if(packageMesh)packageMesh.visible=false;
+        // het pakket komt fysiek in de handen; E zet het in de wagen of op de grond
+        const has=stateOf(vehicles.find(v=>v===player.vehicle)||null||vehicles[0])&&false;
+        void has;
+        const boxEntry=makeEntry('customBox',1,{hint:'missiepakket'});
+        const mesh=itemVisual(boxEntry.id,1.2);
+        mesh.scale.setScalar(.9);
+        scene.add(mesh);
+        player.carrying={entry:boxEntry,mesh};
+        player.carrying.mission=true;
         AudioSys.pickup();
         setMarker(def.dropoff[0],def.dropoff[1],'cash',0xff2e88);
         const dest=def.dropoffName||'de bestemming';
@@ -2884,9 +2908,15 @@ function connectVehicles(){
     showToastSmall,showSubtitle,showToast,addCrime,policeNear,setTrafficTarget,
     groundHeight,inWater,pointInAnyCollider,collideCircle,vehicleForward,vehicleRight,
     tramCircles:()=>TRAMC,
-    animateWalk,playGesture,enterVehicle,exitVehicle,packageMesh,
+    animateWalk,playGesture,enterVehicle,exitVehicle,
     get packageMesh(){return packageMesh;},
     refreshSearchPanel,
+    canDeliverPackage:()=>{
+      if(!mission.active||mission.type!=='delivery'||mission.stage!=='dropoff')return false;
+      const pp=player.group.position,d=mission.def.dropoff;
+      return dist2d(pp.x,pp.z,d[0],d[1])<3.2;
+    },
+    deliverPackage:()=>{if(mission.active&&mission.proc==='loaded'){mission.stage='loaded';}completeMission();},
   };
   attachVehicleWorld(ctxWorld);
   installVehicleActions(ctxWorld);
