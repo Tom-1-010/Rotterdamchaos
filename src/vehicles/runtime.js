@@ -12,7 +12,7 @@ import {paintMaterial, lampProxy} from '../game/vehicles.js';
 
 const TYPE_POOL = {
   compact: ['vw_polo', 'toyota_yaris', 'renault_clio', 'peugeot_208', 'citroen_c3', 'kia_picanto', 'fiat_500'],
-  hatch: ['vw_golf', 'audi_a3', 'opel_astra', 'ford_focus'],
+  hatch: ['vw_golf', 'audi_a3', 'opel_astra', 'ford_focus', 'audi_rs3'],
   sedan: ['bmw_3', 'tesla_model3', 'skoda_octavia'],
   liftback: ['skoda_octavia'],
   estate: ['volvo_v60'],
@@ -20,7 +20,7 @@ const TYPE_POOL = {
   suv: ['nissan_qashqai'],
   van: ['vw_transporter', 'mercedes_vito', 'mercedes_sprinter'],
   taxi: ['skoda_octavia', 'tesla_model3'],
-  sports: ['bmw_3'],
+  sports: ['bmw_3', 'audi_rs3'],
   police: ['volvo_v60'],
   truck: [],
   bus: [],
@@ -182,9 +182,11 @@ export class VehicleLibrary {
   }
 
   /** Maak een instantie. Retourneert een THREE.Group met `userData.parts` en `vehicleModel`. */
-  create(modelId, {color = 0x9aa0a6, police = false, taxi = false, plate = null} = {}) {
+  create(modelId, {color, police = false, taxi = false, plate = null} = {}) {
     const def = this.def(modelId);
     if (!def) throw new Error('onbekend voertuigmodel ' + modelId);
+    // standaardlak uit de catalogus (bijv. Daytona-grijs voor de RS 3)
+    if (color == null) color = def.paint ?? 0x9aa0a6;
     const proto = this.models.get(modelId) || this._fallback(modelId);
     if (!proto) throw new Error('geen model voor ' + modelId);
     const root = new THREE.Group(); root.name = 'vehicle';
@@ -291,11 +293,11 @@ export class VehicleLibrary {
     const pgeo = new THREE.PlaneGeometry(.52, .114);
     const s = def.body;
     const platePos = {
-      front: [0, s.sill + .32, s.L / 2 + .075, 0],
+      front: [0, s.plateY ?? s.sill + .32, s.L / 2 + .075, 0],
       rear: [0, Math.max(s.sill + .34, s.tailTop - .38), -s.L / 2 - .075, Math.PI],
     };
     const badgePos = {
-      front: [0, Math.max(s.sill + .33, s.hoodF - .30), s.L / 2 + .055, 0],
+      front: [0, s.badgeY ?? Math.max(s.sill + .33, s.hoodF - .30), s.L / 2 + (s.sport ? .072 : .055), 0],
       rear: [0, Math.max(s.sill + .38, s.tailTop - .34), -s.L / 2 - .055, Math.PI],
     };
     for (const g of lodGroups.slice(0, 2)) {

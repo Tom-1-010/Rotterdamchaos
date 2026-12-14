@@ -56,6 +56,7 @@ const ENGINES = {
   tdi: {type: 'diesel', label: '2.0 TDI 150', cylinders: 4, idleHz: 32, hzPerMs: 2.9, filter: 210, torque: 1.18},
   diesel: {type: 'diesel', label: '2.1 CDI 170', cylinders: 4, idleHz: 30, hzPerMs: 2.7, filter: 190, torque: 1.22},
   six: {type: 'petrol', label: '2.0 320i 184', cylinders: 6, idleHz: 48, hzPerMs: 4.2, filter: 360, torque: 1.12},
+  rs5: {type: 'petrol', label: '2.5 TFSI 400 (vijfcilinder)', cylinders: 5, idleHz: 50, hzPerMs: 4.6, filter: 460, torque: 1.42},
   five: {type: 'petrol', label: '2.5 TFSI 340', cylinders: 5, idleHz: 46, hzPerMs: 4.3, filter: 380, torque: 1.28},
   hybrid: {type: 'hybrid', label: '1.8 Hybrid 122', cylinders: 4, idleHz: 38, hzPerMs: 3.2, filter: 300, torque: .95},
   ev: {type: 'ev', label: 'Elektrisch 283', cylinders: 0, idleHz: 900, hzPerMs: 26, filter: 2800, torque: 1.35},
@@ -120,6 +121,16 @@ export const VEHICLES = {
     engine: ENGINES.tsi, maxSpeed: 33, accel: 13.2, mass: 1355, grip: 1.05, steerLock: .52, brake: 1.16,
     seats: 5, doors: 5, trunkL: 380, inventoryL: 42, badge: 'audi', plate: 'yellow',
     tags: ['hatchback', 'benzine', 'nederland', 'audi'], trafficWeight: 5, parkedWeight: 6,
+  },
+  // RS 3 Sportback (8Y facelift, 2024): Daytona-grijs, zwarte honingraatgrille,
+  // 19" Y-spaakvelgen, rode remklauwen, dakspoiler, twee ovale uitlaten.
+  // `body.sport` schakelt de sportdetails in (authoring.js + detailatlas).
+  audi_rs3: {
+    brand: 'Audi', model: 'RS 3 Sportback', generation: '8Y facelift', year: 2024, segment: 'C', style: 'hatch',
+    body: {...B.hatch, L: 4.389, W: 1.851, H: 1.436, wb: 2.631, r: .335, sill: .27, belt: .93, hoodF: .68, hoodR: .89, glassR: .07, sport: 'rs', plateY: .40, badgeY: .555},
+    engine: ENGINES.rs5, maxSpeed: 42, accel: 17.2, mass: 1575, grip: 1.16, steerLock: .50, brake: 1.32,
+    seats: 5, doors: 5, trunkL: 282, inventoryL: 34, badge: 'audi', plate: 'yellow', paint: 0x4a4e52,
+    tags: ['hatchback', 'sportauto', 'benzine', 'nederland', 'audi'], trafficWeight: 1, parkedWeight: 1,
   },
   toyota_yaris: {
     brand: 'Toyota', model: 'Yaris', generation: 'XP210', year: 2020, segment: 'B', style: 'compact', body: {...B.compact, L: 3.94, W: 1.75, H: 1.51, wb: 2.51},
