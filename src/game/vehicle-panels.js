@@ -38,7 +38,7 @@ export function stepPanels(parts, state, dt) {
       const sag = p && p.damage >= 85 && pane.kind === 'door' ? .06 : 0;
       pane.pivot.rotation[pane.pivot.userData.axis] = (max * ease(now.v)) + sag * ease(now.v);
     }
-    if (p) p.open = Math.round(now.v * 100) / 100;
+    // p.open is de stand; p.target de intentie. Een animatie overwrijft nooit de intentie.
   }
   return busy;
 }

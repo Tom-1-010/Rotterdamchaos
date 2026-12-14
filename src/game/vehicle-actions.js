@@ -17,16 +17,21 @@ export class VehicleActions{
   say(text){this.ui.say?.(text);}
   visuals(v){return this.visibles.find(x=>x.vehicle===v)||null;}
   /** Openen/sluiten. force = met geweld (alarm, schade). Geeft {ok, reason}. */
-  toggle(v,st,key,{force=false,anim=true}={}){
+  toggle(v,st,key,{force=false,anim=true,close=false}={}){
     const p=st.part(key);
+    window.__tgDebug={st:!!st,hasIntent:typeof st.intent,key,intent:st.intent?st.intent(key):null,open:p&&p.open,target:p&&p.target};
     if(!p)return {ok:false,reason:'Dit onderdeel zit niet op deze wagen'};
     const def=st.partDef(key);
-    // de doeldstand telt: een deur die halverwege open/dicht is mag niet "vastklikken"
-    // de stand in p-open is leidend (mid-animatie is p-open al de eindstand van de lopende beweging)
-    const opening=!!st.intent?st.intent(key)!==1:!p.open;
+    // De intentie (p.target) is leidend: midden in de animatie is p.open nog de oude stand, terwijl de
+    // speler de omgekeerde beweging al bedoelt.
+    // 'close' komt van de UI (de knop die de speler koos) en is dan doorslaggevend; anders de intentie
+    // de knop bepaalde de richting (close van de UI); zonder UI-hint telt de intentie
+    const opening=typeof close==='boolean'?!close:st.intent(key)!==1;
+    window.__closePre={intent:st.intent(key),target:p.target,open:p.open};
     let res;
-    if(opening)res=st.openPart(key,{force});
+    if(opening)res=st.openPart(key,{force,silent:true});
     else res=st.closePart(key);
+    window.__tRes=[opening,st.intent(key),JSON.stringify(p),JSON.stringify(res)];
     if(!res.ok){this.say(res.reason);return res;}
     res.closed=!opening;
     if(this.audio?.panel)this.audio.panel[DOOR_SOUND[key]||'door']?.(opening);

@@ -148,6 +148,9 @@ export function maintainParked(dt,force=false){
   for(let i=vehicles.length-1;i>=0;i--){
     const v=vehicles[i];if(v.driver!=='parked')continue;
     if(dist2d(v.group.position.x,v.group.position.z,pp.x,pp.z)>PARK_OUT&&v!==player.vehicle){
+      const st=vehicleState.get(v);
+      // eigen auto of spullen erin: nooit stil opruimen (inventaris en stand gaan anders verloren)
+      if(st&&(st.owner==='player'||st.summary().items>0))continue;
       if(v.slot!==undefined)parkedUsed.delete(v.slot);
       removeVehicle(v);continue;
     }

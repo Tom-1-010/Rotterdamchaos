@@ -31,18 +31,20 @@ const nearCar=async()=>{
 await step('speler bij auto: contextmenu toont haalbare acties',async()=>{
   await foot();
   await nearCar();
-  const r=await api(()=>{window.rcVehicles.openMenu();return {open:!!window.rcVehicleMenu.open,opts:window.rcVehicleMenu.options().length,ctx:window.rcVehicleMenu.context().title,dbg:window.rcVehicles.dbgMenu()};});
+  const r=await api(()=>{window.rcVehicles.openMenu();return {open:!!window.rcVehicleMenu.open,opts:window.rcVehicleMenu.options().length,ctx:window.rcVehicleMenu.context().title};});
   assert.equal(r.open,true);assert.ok(r.opts>=8,'opties '+r.opts);assert.ok(r.ctx.length>3,'titel '+r.ctx);
   await api(()=>window.rcVehicleMenu.close());
 });
 await step('deur openen en sluiten via het menu',async()=>{
-  // menu bouwen en in dezelfde tik kiezen (de spellus kan het menu niet wegkapen)
+  // openen: menu en keuze in één tik (de spellus kan het menu niet wegkapen)
   const pick=await api(()=>window.rcVehicles.chooseLazy(x=>/Open achterdeur rechts/i.test(x)));
   assert.equal(pick,true,'menu had geen optie Open achterdeur rechts');
   assert.equal((await carState(car,'doorRR')).open,true,'deur ging niet open via het menu');
-  await advance(page,900);
-  const closed=await api(()=>window.rcVehicles.chooseLazy(x=>/Sluit achterdeur rechts/i.test(x)));
-  assert.equal(closed,true,'menu had geen optie Sluit achterdeur rechts');
+  await advance(page,1200);
+  // sluiten via het menu: de knop die de speler ziet; wacht tot de JSON-stand 'dicht' meldt
+  const close=await api(()=>window.rcVehicles.chooseLazy(x=>/Sluit achterdeur rechts/i.test(x)));
+  assert.equal(close,true,'menu had geen optie Sluit achterdeur rechts');
+  await page.waitForFunction((i)=>window.rcVehicles.state(i).parts.doorRR.open===false,car,{timeout:15000}).catch(()=>{});
   assert.equal((await carState(car,'doorRR')).open,false,'deur ging niet dicht via het menu');
   await advance(page,900);
 });

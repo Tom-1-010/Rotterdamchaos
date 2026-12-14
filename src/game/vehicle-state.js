@@ -65,7 +65,7 @@ export class VoertuigOpslag {
     if ((p.damage || 0) >= DAMAGE.ruined && !this.isGlass(key)) return {ok: false, reason: 'Dit onderdeel is total loss'};
     if ((p.damage || 0) >= DAMAGE.jammed && !this.isGlass(key)) return {ok: false, reason: 'Het onderdeel zit klem (schade)'};
     if (this.isLocked(key)) return {ok: false, reason: 'Op slot', locked: true};
-    if (p.open) return {ok: false, reason: 'Al open'};
+    if (this.isOpen(key)) return {ok: false, reason: 'Al open'};
     return {ok: true};
   }
   setLock(key, locked) {
@@ -90,7 +90,7 @@ export class VoertuigOpslag {
   /** Doelstand van een onderdeel (0 of 1), ook midden in de animatie. */
   intent(key) { const p = this.parts[key]; return p ? (p.target ?? (p.open ? 1 : 0)) : 0; }
   /** Probeer te openen (met optioneel geweld: force). Geweld breekt het slot en kan schade geven. */
-  openPart(key, {force = false} = {}) {
+  openPart(key, {force = false, silent = false} = {}) {
     const p = this.parts[key], def = this.partDef(key);
     if (!p || !def) return {ok: false, reason: 'Onbekend onderdeel'};
     if (def.kind === 'mechanical') return {ok: false, reason: 'Dit onderdeel kan niet open'};
@@ -109,7 +109,8 @@ export class VoertuigOpslag {
     }
     p.open = true; p.target = 1; p.progress = 0;
     this.rev++; this.dirty = true;
-    return {ok: true, forced: force, silently: this.alarm};
+    if (silent) this.alarm = false;
+    return {ok: true, forced: force, silently: silent ? false : this.alarm};
   }
   closePart(key) {
     const p = this.parts[key];

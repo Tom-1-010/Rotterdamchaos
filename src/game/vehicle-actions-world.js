@@ -115,7 +115,7 @@ export async function doPartToggle(v,key,force=false){
     vehicleAC.say('Daar staat iets (of iemand) in de weg. Eerst ruimte maken.');return {ok:false,reason:'obstakel'};
   }
   await vehicleBusy(v,420);
-  const res=vehicleAC.toggle(v,st,key,{force,anim:true});
+  const res=vehicleAC.toggle(v,st,key,{force,anim:true,close:st.intent(key)===1});
   // de animatie loopt in de overlay, maar na het sluiten moet de stand meteen kloppen
   if(res.ok&&res.closed){const vis=vehicleVisuals.get(v);if(vis)vis.applyState();}
   return res;
@@ -319,6 +319,7 @@ export function chooseVehicleMenu(id){
 }
 // Kiest een item zonder frame-onderbreking: menu bouwen en meteen kiezen in één aanroep (tests/API).
 export function chooseVehicleMenuLazy(match){
+  window.__lazyCalls=(window.__lazyCalls||0)+1;
   const car=ctx().player.mode==='car'?ctx().player.vehicle:null;
   if(!openVehicleMenuFor(car))return false;
   const o=(window.rcVehicleMenu?.options()||[]).find(x=>match(x.label));
