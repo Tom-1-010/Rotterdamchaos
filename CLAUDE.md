@@ -29,6 +29,9 @@ src/world/             geometry (water/brughoogte), navgraph (verkeersgraaf), ge
                        realworld (ECHTE stad: 3D Rotterdam-tiles, 3D BGT, NWB; dit is de hoofdwereld 'legacy'), streetprops, trams, boats,
                        osm-data (puur: koppelt public/world/osm.json — haltes, verkeerslichten, maxspeed, zebra's — aan de game),
                        stadhuisplein (Stadhuisplein + begaanbare De Après Skihut; gemeten op PDOK-luchtfoto)
+                       structures (puur: meerlaagse loopvlakken/hellingen/wanden per y-bereik, camera-clip) + building-plan (puur: verdiepingen, vleugels,
+                       trappenhuizen, deuren → structure + visual) + building-kit (three: renderPlan, gedeelde bouwhulpen),
+                       doelwater(-plan) (politiebureau Doelwater 5, 8 lagen + dakterras) en meent-garage/meent-plan (parkeergarage Meent, 2 dekken + woningpodium)
 src/entities/          registry (vehicles/peds/pickups-lijsten), people (Rocketbox-avatars)
 src/systems/           audio (gesynthetiseerd), trafficlights
 src/game/              inventory (+wheel UI), legacy procedurele voertuigmodellen (fallback voor truck/bus)
@@ -162,6 +165,7 @@ Console-errors bij opstarten; spel niet meer startbaar (`#startBtn`, `?autostart
 | 6 Overige stadsdelen | **Niet gestart.** |
 | 7 OSM-verrijking echte stad | **Klaar en getest** (unit `osm-data.test.js`, smoke, visuele QA): echte tramhaltes + haltepalen + bestemmingsborden, 137 echte verkeerslichtkruisingen, OSM-maxsnelheden voor AI-verkeer, veerdienst/waterbus/watertaxi's, kaartlaag, bezorgklussen naar echte zaken, zebrapaden op 687 OSM-oversteekplaatsen, winkelborden met echte zaaknamen (bordatlas per chunk). Beperking: lijnnummers maar deels uit OSM; bootmodellen procedureel. |
 | 8 Stadhuisplein + Skihut | **Klaar en getest** (unit `stadhuisplein.test.js`, smoke-stap 'Skihut begaanbaar', QA-scenes `stadhuisplein`/`skihut`): terrasvelden, wintertuinen met echte naamborden, parasols, schermen, heaters, monumentplateau, De Après Skihut met chaletgevel en interieur. Mechanisme `RW.addInterior` (eigen wanden, deur in pandcontour, camera binnen, fotomodel weggesneden) is herbruikbaar voor andere panden. Beperking: geen Street View/Google-beelden gebruikt (niet toegankelijk/ToS); gevels zijn naar luchtfoto en OSM, interieur is een interpretatie. |
+| 9 Politiebureau Doelwater + parkeergarage Meent | **Klaar en getest** (unit `structures.test.js`, `buildings.test.js` met looptest vanaf de straat naar elke verdieping/dak; smoke-stap; QA-scenes `doelwater`, `doelwater-hal`, `meent-garage`): BAG-contouren, alle 7 verdiepingen + dakterras met trappenhuizen, cellencomplex, binnenhof-dienstgarage, oostvleugel 1935; garage met 2 dekken, helling, 528 vakken (geparkeerde auto's), woningen op het podium. Motor `RW.addStructure` (meerdere verdiepingen) is herbruikbaar. Beperking: geen binnenfoto's gevonden → interieur is een interpretatie; gevels naar Commons-foto's/luchtfoto. Het laden met `gfx=high` duurt in deze container ±8 min (bestond al); `E2E_TIMEOUT` (ms) verhoogt de e2e-grens. |
 
 ## 14. Licenties
 

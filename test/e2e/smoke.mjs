@@ -40,6 +40,16 @@ await step('De Après Skihut is begaanbaar (Stadhuisplein)',async()=>{
   await page.keyboard.down('w');await advance(page,2600);await page.keyboard.up('w');await advance(page,300);
   const b=await page.evaluate(()=>window.__stats());
   assert.equal(b.interior,'De Après Skihut','speler staat op '+JSON.stringify(b.player));});
+await step('Politiebureau Doelwater en garage Meent begaanbaar',async()=>{
+  const st=await page.evaluate(()=>window.__stats());
+  if(!st.doelwater?.built)return;
+  await page.evaluate(()=>window.__debugView({loc:'police'}));await advance(page,600);
+  const a=await page.evaluate(()=>window.__stats());
+  assert.ok(/Publieksbalie/.test(a.structure||''),'hal: '+a.structure+' '+JSON.stringify(a.player));
+  if(!st.meent?.built)return;
+  await page.evaluate(()=>window.__debugView({player:[-278.0,-1685.3,0]}));await advance(page,600);
+  const b=await page.evaluate(()=>window.__stats());
+  assert.ok(/niveau 0|Niveau 0/i.test(b.structure||''),'garage: '+b.structure+' '+JSON.stringify(b.player));});
 await step('geen console-errors',async()=>{assert.deepEqual(g.errors,[]);});
 await step('draw calls onder budget',async()=>{
   const dc=await page.evaluate(()=>window.rc?.performance?.getStats?.().drawCalls??0);

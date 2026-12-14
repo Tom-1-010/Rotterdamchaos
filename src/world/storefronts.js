@@ -285,6 +285,7 @@ export function buildStorefronts(ch, RW) {
     if (!(roof - g0 > 5.5)) continue;
     // eigen gevels (De Après Skihut) en het Stadhuisplein-terrasveld niet overschrijven
     if (RW.interiorAt && (RW.interiorAt(mx - nx * 1.2, mz - nz * 1.2) || RW.interiorAt(mx + nx * .4, mz + nz * .4))) continue;
+    if (RW.structures && (RW.structures.at(mx - nx * 1.2, mz - nz * 1.2, 1.5) || RW.structures.at(mx + nx * .4, mz + nz * .4, 1.5))) continue; // nagebouwde panden (bureau, garage)
     let poi = hasReal ? poiForFacade(P, ax, az, bx, bz, nx, nz, used) : -1;
     if (poi < 0 && inPlein(mx, mz)) continue; // op het Stadhuisplein alleen echte zaken (zie stadhuisplein.js)
     if (poi < 0 && hash(id * 3 + 1) < .22) continue;

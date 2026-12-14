@@ -26,6 +26,8 @@ import {buildErasmusDeck,updateDeckNight} from './world/bridgedeck.js';
 import {buildTrams,updateTrams,tramCircles,setTramNight,placeTramNear,tramInfo,stopSignPose} from './world/trams.js';
 import {buildBoats,updateBoats,setBoatsNight,boatInfo} from './world/boats.js';
 import {buildStadhuisplein,setPleinNight,pleinUpdate,SKIHUT,pleinInfo} from './world/stadhuisplein.js';
+import {doelwaterLOD,buildDoelwater,setDoelwaterNight,doelwaterUpdate,doelwaterInfo,DW} from './world/doelwater.js';
+import {meentLOD,buildMeent,setMeentNight,meentUpdate,meentInfo,MG} from './world/meent-garage.js';
 import {makeBicycle,poseCyclist,setBikeNight,BIKE} from './game/cyclists.js';
 const TRAMC=[];
 // duw een cirkel (pos, r) buiten de trams; true bij contact
@@ -567,7 +569,7 @@ function maintainParked(dt,force=false){
     const [x,z,yaw,y]=RW.parking[si];
     if(d<28&&!force)continue; // niet vlak voor de neus laten verschijnen
     let clash=false;
-    for(const v of vehicles)if(dist2d(x,z,v.group.position.x,v.group.position.z)<4.2){clash=true;break;}
+    for(const v of vehicles)if(dist2d(x,z,v.group.position.x,v.group.position.z)<4.2&&(y===undefined||Math.abs(v.group.position.y-y)<2)){clash=true;break;}
     if(clash||RW.solidAt(x,z))continue;
     const type=randomParkedType();
     const col=randomPaint();
@@ -1600,6 +1602,7 @@ function collideVehiclesWithPoint(pos,r,isPlayer){
   if(player.mode==='car')return;
   for(const v of vehicles){
     if(v.wrecked)continue;
+    if(pos.y!==undefined&&Math.abs(v.group.position.y-pos.y)>2)continue; // andere verdieping (garage/bureau)
     const f=vehicleForward(v);
     for(const s of [1,-1]){
       const cx=v.group.position.x+f.x*s*(v.len/2-.9),cz=v.group.position.z+f.z*s*(v.len/2-.9);
@@ -2087,7 +2090,7 @@ function collideVehiclePairs(dt){
     for(let j=i+1;j<vehicles.length;j++){
       const b=vehicles[j];
       const d=dist2d(a.group.position.x,a.group.position.z,b.group.position.x,b.group.position.z);
-      if(d>(a.len+b.len)*.62)continue;
+      if(d>(a.len+b.len)*.62||Math.abs(a.group.position.y-b.group.position.y)>2)continue;
       const bf=vehicleForward(b);
       const bPts=[{x:b.group.position.x+bf.x*(b.len/2-.9),z:b.group.position.z+bf.z*(b.len/2-.9)},{x:b.group.position.x-bf.x*(b.len/2-.9),z:b.group.position.z-bf.z*(b.len/2-.9)}];
       let pushed=false;
@@ -2321,7 +2324,7 @@ function updateDayCycle(dt){
   nightFactor=clamp(lerp(a.night,b.night,t)*1.15,0,1);
   if(scene.userData.starMat)scene.userData.starMat.opacity=nightFactor*.9;
   updateDeckNight(nightFactor);
-  setTramNight(nightFactor);setBoatsNight(nightFactor);setPleinNight(nightFactor);
+  setTramNight(nightFactor);setBoatsNight(nightFactor);setPleinNight(nightFactor);setDoelwaterNight(nightFactor);setMeentNight(nightFactor);
   setBikeNight(nightFactor);
   setEmcNight(nightFactor);
   if(RW.setFacadeGlow)RW.setFacadeGlow(.1+.32*(1-nightFactor)*clamp(sunLight.intensity/2.6,.4,1));
@@ -2962,6 +2965,7 @@ function mapOsm(ctx,ppm,big,txt,dot){
   ctx.restore();
   if(big&&ppm>1.4)for(const [x,z,n,k] of O.pois){dot(x,z,2.6,POI_COL[k]||'#aaa',null);if(ppm>2.3)txt(n,x,z-7/ppm,9,'#e8e4da');}
   for(const [x,z] of O.piers)dot(x,z,big?5:4.5,'#2f7fd0','#fff',1.5);
+  if(meentInfo.built){const [x,z]=MG.C;dot(x,z,big?6:5,'#1d4f91','#fff',1.5);txt('P',x,z,big?9:8,'#fff');if(big&&ppm>.9)txt('Parkeergarage Meent',x,z-12/ppm,11,'#cfe2ff');}
   if(pleinInfo.built){const [x,z]=SKIHUT.front;dot(x,z,big?6:5,'#8a5a2b','#fff',1.5);txt('⛷',x,z,big?9:8,'#fff');if(big&&ppm>.9)txt(SKIHUT.name,x,z-12/ppm,11,'#ffe2b8');}
   for(const [x,z,n] of OSM_MAP.trams){dot(x,z,big?4.5:4,'#d4202a','#fff',1.5);if(big&&ppm>1.0)txt(n,x,z-11/ppm,10,'#ffd9d9');}
   for(const [x,z,n] of O.metro){dot(x,z,big?7:6,'#e3001b','#fff',1.5);txt('M',x,z,big?9:8,'#fff');if(big&&ppm>.7)txt(n,x,z+13/ppm,11,'#ffb3b3');}
@@ -3115,6 +3119,8 @@ function initWorld(){
   }
   buildGraph();
   resolveLocations();
+  // politiebureau Doelwater is nagebouwd: 'gepakt' en de kaart wijzen naar de publiekshal
+  if(DW.structure){const h=DW.hall;LOC.police={...LOC.police,x:h.x,z:h.z,y:h.y,yaw:h.yaw};}
   resolveMissions();
   // start: op de stoep bij de noordelijke aanlanding van de Erasmusbrug, kijkend naar de brug
   {const st=LOC.start,br=snapNode(51.9086,4.4857,'Erasmusbrug');st.startYaw=Math.atan2(br.x-st.x,br.z-st.z);}
@@ -3171,6 +3177,10 @@ function simulate(nowMs,step,render=true){
     {const pu=pleinUpdate(player.group.position,RW);
       if(pu.ev==='enter')showToast(SKIHUT.name,SKIHUT.adres+' • Après-ski, het hele jaar',2600);
       else if(pu.ev==='leave')showToastSmall('Stadhuisplein');}
+    doelwaterLOD(camera.position);meentLOD(camera.position);
+    {const pp=player.group.position,dw=doelwaterUpdate(pp,RW).ev,mg=meentUpdate(pp,RW).ev;
+      if(dw){if(dw.entered)showToast('Politiebureau Doelwater','Doelwater 5 • '+dw.label,2400);else if(dw.left)showToastSmall('Doelwater');else showToastSmall(dw.label);}
+      if(mg){if(mg.entered)showToast('Parkeergarage Meent','Binnenrotte 15 • '+mg.label,2400);else if(mg.left)showToastSmall('Meent');else showToastSmall(mg.label);}}
     maintainCyclists(dt);
     updateCyclists(dt);
     updatePeds(dt);
@@ -3226,7 +3236,7 @@ window.__debugView=v=>{
 };
 window.__stopPose=name=>stopSignPose(name);
 window.__stats=()=>({calls:renderer.info.render.calls,tris:renderer.info.render.triangles,geos:renderer.info.memory.geometries,texs:renderer.info.memory.textures,
-  rw:RW.stats,trams:tramInfo(),boats:boatInfo(),plein:pleinInfo,interior:(RW.interiorAt&&RW.interiorAt(player.group.position.x,player.group.position.z)?.name)||null,vehicles:vehicles.length,peds:peds.length,cyclists:cyclists.length,player:player.group.position.toArray().map(v=>+v.toFixed(1))});
+  rw:RW.stats,trams:tramInfo(),boats:boatInfo(),plein:pleinInfo,doelwater:doelwaterInfo,meent:meentInfo,structure:(RW.structures&&RW.structures.zoneAt(player.group.position.x,player.group.position.y-.1,player.group.position.z)?.zone.name)||null,interior:(RW.interiorAt&&RW.interiorAt(player.group.position.x,player.group.position.z)?.name)||null,vehicles:vehicles.length,peds:peds.length,cyclists:cyclists.length,player:player.group.position.toArray().map(v=>+v.toFixed(1))});
 // testhaak: wat ligt er onder schermpunt (nx, ny in -1..1)?
 window.__pick=(nx,ny)=>{
   const rc=new THREE.Raycaster();rc.setFromCamera(new THREE.Vector2(nx,ny),camera);
@@ -3343,6 +3353,8 @@ async function boot(){
     try{const tr=buildTrams(scene,RW,10);console.log('trams',tr);}catch(err){console.warn('trams',err);}
     try{const bt=buildBoats(scene,RW);console.log('boten',bt);}catch(err){console.warn('boten',err);}
     try{console.log('stadhuisplein',buildStadhuisplein(scene,RW));}catch(err){console.warn('stadhuisplein',err);}
+    try{console.log('doelwater',buildDoelwater(scene,RW));}catch(err){console.warn('doelwater',err);}
+    try{console.log('meent',buildMeent(scene,RW));}catch(err){console.warn('meent',err);}
     }
     await prewarmVehicles();
     // 2) mensen
