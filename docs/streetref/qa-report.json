@@ -1,0 +1,269 @@
+{
+ "date": "2026-12-13",
+ "viewport": "800x500",
+ "hfov": 67.1,
+ "renderer": "SwiftShader (software-WebGL) — afwijkend van echte GPU",
+ "samples": [
+  {
+   "image": "commons.186171405",
+   "license": "CC BY-SA 4.0",
+   "author": "tumblecow",
+   "url": "https://commons.wikimedia.org/wiki/File:Mapillary_(494707842929359,_2xLVDRJEoAHer831c5Ffzi)_(tumblecow)_2024-07-18_15H44M34S360.jpg",
+   "azimuth": 334,
+   "dev": [
+    96.4,
+    442.5
+   ],
+   "pano": {
+    "r": 0.723,
+    "margin": 0.18
+   },
+   "meanDeltaE": [
+    0,
+    0,
+    0,
+    0
+   ]
+  },
+  {
+   "image": "commons.186171685",
+   "license": "CC BY-SA 4.0",
+   "author": "tumblecow",
+   "url": "https://commons.wikimedia.org/wiki/File:Mapillary_(1222882329026844,_2xLVDRJEoAHer831c5Ffzi)_(tumblecow)_2024-07-18_15H44M37S296.jpg",
+   "azimuth": 300,
+   "dev": [
+    79,
+    460.7
+   ],
+   "pano": {
+    "r": 0.817,
+    "margin": 0.138
+   },
+   "meanDeltaE": [
+    0,
+    0,
+    0,
+    0
+   ]
+  },
+  {
+   "image": "commons.186170676",
+   "license": "CC BY-SA 4.0",
+   "author": "tumblecow",
+   "url": "https://commons.wikimedia.org/wiki/File:Mapillary_(1006231871056347,_2xLVDRJEoAHer831c5Ffzi)_(tumblecow)_2024-07-18_15H44M25S952.jpg",
+   "azimuth": 302,
+   "dev": [
+    143.9,
+    402.2
+   ],
+   "pano": {
+    "r": 0.554,
+    "margin": 0.142
+   },
+   "meanDeltaE": [
+    0,
+    0,
+    0,
+    0
+   ]
+  },
+  {
+   "image": "commons.152409816",
+   "license": "CC BY 4.0",
+   "author": "JakobHosp",
+   "url": "https://commons.wikimedia.org/wiki/File:Wereldhavendagen_Erasmusbrug_Rotterdam_2024_9.jpg",
+   "azimuth": 150,
+   "dev": [
+    87.6,
+    369.3
+   ],
+   "pano": null,
+   "meanDeltaE": [
+    0,
+    0,
+    0,
+    0
+   ]
+  },
+  {
+   "image": "commons.48304539",
+   "license": "CC BY 2.0",
+   "author": "Frans Berkelaar",
+   "url": "https://commons.wikimedia.org/wiki/File:Ovation_of_the_Seas_-_Nieuwe_Maas_-_Port_of_Rotterdam_(26175888100).jpg",
+   "azimuth": 153,
+   "dev": [
+    33.7,
+    407.2
+   ],
+   "pano": null,
+   "meanDeltaE": [
+    0,
+    0,
+    0,
+    0
+   ]
+  },
+  {
+   "image": "commons.128555132",
+   "license": "CC BY-SA 4.0",
+   "author": "Vera de Kok",
+   "url": "https://commons.wikimedia.org/wiki/File:Coen_Janssen_-_Rotterdam_Art_Week_2023.jpg",
+   "azimuth": 137,
+   "dev": [
+    67.3,
+    418.1
+   ],
+   "pano": null,
+   "meanDeltaE": [
+    0,
+    0,
+    0,
+    0
+   ]
+  },
+  {
+   "image": "commons.48940683",
+   "license": "CC BY 2.0",
+   "author": "Frans Berkelaar",
+   "url": "https://commons.wikimedia.org/wiki/File:Koningsdam_(ship,_2016)_014.jpg",
+   "azimuth": 108,
+   "dev": [
+    -1.1,
+    422.9
+   ],
+   "pano": null,
+   "meanDeltaE": [
+    0,
+    0,
+    0,
+    0
+   ]
+  },
+  {
+   "image": "commons.177698032",
+   "license": "CC BY-SA 4.0",
+   "author": "Stck w",
+   "url": "https://commons.wikimedia.org/wiki/File:Erasmus_bridge,_Rotterdam_(28-09-2025).jpg",
+   "azimuth": 31,
+   "dev": [
+    -22.5,
+    452.9
+   ],
+   "pano": null,
+   "meanDeltaE": [
+    0,
+    0,
+    0,
+    0
+   ]
+  },
+  {
+   "image": "commons.186170420",
+   "license": "CC BY-SA 4.0",
+   "author": "tumblecow",
+   "url": "https://commons.wikimedia.org/wiki/File:Mapillary_(492211163172515,_2xLVDRJEoAHer831c5Ffzi)_(tumblecow)_2024-07-18_15H44M23S249.jpg",
+   "azimuth": 284,
+   "dev": [
+    162,
+    389.9
+   ],
+   "pano": {
+    "r": 0.634,
+    "margin": 0.208
+   },
+   "meanDeltaE": [
+    0,
+    0,
+    0,
+    0
+   ]
+  },
+  {
+   "image": "commons.186170165",
+   "license": "CC BY-SA 4.0",
+   "author": "tumblecow",
+   "url": "https://commons.wikimedia.org/wiki/File:Mapillary_(1255170368788909,_2xLVDRJEoAHer831c5Ffzi)_(tumblecow)_2024-07-18_15H44M20S513.jpg",
+   "azimuth": 255,
+   "dev": [
+    179.2,
+    376.4
+   ],
+   "pano": {
+    "r": 0.711,
+    "margin": 0.122
+   },
+   "meanDeltaE": [
+    0,
+    0,
+    0,
+    0
+   ]
+  }
+ ],
+ "rounds": [
+  {
+   "round": 0,
+   "label": "baseline (standaardkleuren)",
+   "meanDeltaE": 0,
+   "targets": 0
+  },
+  {
+   "round": 1,
+   "label": "voorstellen toegepast",
+   "meanDeltaE": 0,
+   "targets": 0
+  },
+  {
+   "round": 2,
+   "label": "gekalibreerd op belichting",
+   "meanDeltaE": 0,
+   "targets": 0
+  },
+  {
+   "round": 3,
+   "label": "gekalibreerd op belichting",
+   "meanDeltaE": 0,
+   "targets": 0
+  }
+ ],
+ "sheets": [
+  "docs/streetref/vergelijking-1.jpg",
+  "docs/streetref/vergelijking-2.jpg",
+  "docs/streetref/vergelijking-3.jpg",
+  "docs/streetref/vergelijking-4.jpg",
+  "docs/streetref/vergelijking-5.jpg",
+  "docs/streetref/vergelijking-6.jpg",
+  "docs/streetref/vergelijking-7.jpg",
+  "docs/streetref/vergelijking-8.jpg",
+  "docs/streetref/vergelijking-9.jpg",
+  "docs/streetref/vergelijking-10.jpg"
+ ],
+ "probe": [
+  {
+   "image": "commons.186171405",
+   "featureId": "a326ccb7-caaa-558a-8c1f-90b36a283258#10",
+   "magentaShare": 0
+  },
+  {
+   "image": "commons.186171685",
+   "featureId": "a326ccb7-caaa-558a-8c1f-90b36a283258#10",
+   "magentaShare": 0
+  },
+  {
+   "image": "commons.186170676",
+   "featureId": "a326ccb7-caaa-558a-8c1f-90b36a283258#10",
+   "magentaShare": 0
+  },
+  {
+   "image": "commons.186170420",
+   "featureId": "a326ccb7-caaa-558a-8c1f-90b36a283258#10",
+   "magentaShare": 0
+  },
+  {
+   "image": "commons.186170165",
+   "featureId": "a326ccb7-caaa-558a-8c1f-90b36a283258#10",
+   "magentaShare": 0
+  }
+ ],
+ "consoleErrors": 0
+}

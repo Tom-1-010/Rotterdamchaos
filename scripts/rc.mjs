@@ -14,10 +14,12 @@ const out=o=>console.log(typeof o==='string'?o:JSON.stringify(o,null,2));
 const HELP=`rc — Rotterdamchaos CLI
   assets search <zoekterm> [--type model|material|hdri] [--source polyhaven,ambientcg,sketchfab] [--limit 10]
   assets import <provider:id> [--type model|material|hdri] [--res 1k] [--category prop|vehicle|...]
+  assets import-vehicle <bestand.glb> [--id x] [--name x] [--license CC0] [--author x] [--brand x] [--style hatch|van|...]
   assets list [--category x] | info <id> | search-local <term> | validate | optimize <id> [--max-tex 1024]
   world list [--district id] | validate | export     (leest config/worlds/**/*.json)
   geo fetch <overpass|3dbag|pdok> --bbox south,west,north,east --out <bestand>    (echte data, zie scripts/lib/geo.mjs)
   geo build <districtId>                              (ruwe data -> config/worlds/<wereld>/<district>.json)
+  streetref <sources|points|collect|download|analyze|aerial|propose|proposals|accept|reject|apply|revert|images|coverage|report|qa>   (straatfoto's → wereldverbetering; zie docs/streetref.md)
   eval "<js>"                                         (voert JS uit tegen window.rc in headless game, zie CLAUDE.md)
   qa run [--scene naam] [--update-baseline] | qa compare | qa list`;
 try{
@@ -31,6 +33,14 @@ try{
     else if(cmd==='validate'){
       const reg=await loadRegistry();const res=reg.validate({checkFiles:p=>fsSyncExists(path.join(ROOT,'public',p))});
       out({assets:reg.map.size,issues:res});process.exitCode=res.some(r=>r.errors.length)?1:0;}
+    else if(cmd==='import-vehicle'){
+      const {importVehicleAsset}=await import('./lib/vehicle-import.mjs');
+      const r=await importVehicleAsset(pos[0],{
+        id:flags.id,name:flags.name,license:flags.license||'CC0',licenseUrl:flags['license-url']||'',
+        author:flags.author||'onbekend',sourceUrl:flags.url||'',brand:flags.brand||'',modelName:flags.model||'',
+        style:flags.style||'hatch',log:console.error});
+      out({imported:r.record.id,record:r.record,warnings:r.warnings});
+    }
     else if(cmd==='optimize'){
       const reg=await loadRegistry();const a=reg.get(pos[0]);if(!a)throw new Error('onbekend asset');
       const f=path.join(ROOT,'public',a.files.main);const meta=await optimizeModel(f,f+'.opt',{maxTex:+flags['max-tex']||1024});
@@ -44,6 +54,7 @@ try{
     else out(HELP);
   }
   else if(group==='geo'){const g=await import('./lib/geo.mjs');out(await g.run(cmd,pos,flags));}
+  else if(group==='streetref'){const g=await import('./lib/streetref/cli.mjs');out(await g.run(cmd,pos,flags));}
   else if(group==='eval'||group==='qa'){const m=await import('./lib/browser-cli.mjs');out(await m.run(group,cmd,pos,flags));}
   else out(HELP);
 }catch(e){console.error('FOUT:',e.message);process.exit(1);}

@@ -39,7 +39,10 @@ function pushFromTrams(pos,r){
   return hit;
 }
 import {PEOPLE,loadPeople,makeRealPerson,updatePerson,playGesture} from './entities/people.js';
-import {makeVehicleModel,SPECS as VSPECS,TYPE_NAMES,randomTrafficType,randomParkedType,randomPaint,prewarmVehicles} from './game/vehicles.js';
+import {makeVehicleModel as makeProceduralVehicleModel,SPECS as VSPECS,TYPE_NAMES,randomTrafficType,randomParkedType,randomPaint,prewarmVehicles as prewarmProceduralVehicles} from './game/vehicles.js';
+import {VehicleLibrary} from './vehicles/runtime.js';
+import {createVehicleControls} from './vehicles/interaction.js';
+import {toggleVehicleInventory} from './vehicles/hud.js';
 import {mergeGeometries} from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 
 /* ================= ECHTE WERELD (3D Rotterdam + BGT + NWB) ================= */
@@ -420,31 +423,87 @@ function poseReset(ch){
 }
 
 /* ================= VOERTUIGEN ================= */
-function makeVehicleMesh(type,colorHex,isPolice){
-  // gedetailleerde modellen (src/game/vehicles.js)
-  return makeVehicleModel(isPolice?'estate':type,isPolice?0xf4f6f8:colorHex,{police:isPolice});
+/* Universele Vehicle Asset Pipeline: modellen komen uit public/assets/vehicle/**
+   via het AssetRegistry en de bestaande AssetLoader (Meshopt). Zonder geladen
+   asset valt de bibliotheek terug op de parametrische auteur. */
+let vehicleLibrary=null;
+async function prewarmVehicles(){
+  try{
+    const records=(await (await fetch(import.meta.env.BASE_URL+'assets/registry.json')).json()).assets||[];
+    const [{AssetRegistry},{AssetLoader}]=await Promise.all([import('./assets/registry.js'),import('./assets/loader.js')]);
+    const registry=AssetRegistry.fromJSON({assets:records});
+    const assetLoader=new AssetLoader({registry,baseUrl:import.meta.env.BASE_URL,renderer});
+    vehicleLibrary=new VehicleLibrary({registry,assetLoader,renderer,baseUrl:import.meta.env.BASE_URL});
+    const r=await vehicleLibrary.preload();
+    console.log(`Voertuigassets: ${r.loaded}/${r.total} modellen geladen${r.errors?`, ${r.errors} fouten`:''}`);
+  }catch(err){
+    console.warn('Vehicle Asset Pipeline niet beschikbaar; parametrische voertuigen worden gebruikt.',err);
+    vehicleLibrary=null;
+  }
+  try{prewarmProceduralVehicles();}catch{}
 }
-function spawnVehicle(type,x,z,yaw,driver,colorHex,isPolice=false,y){
-  const mesh=makeVehicleMesh(type,colorHex,isPolice);
+function makeVehicleMesh(type,colorHex,isPolice,modelId=null){
+  if(type==='truck'||type==='bus')return makeProceduralVehicleModel(type,colorHex,{police:isPolice});
+  const taxi=type==='taxi';
+  if(vehicleLibrary){
+    try{
+      const mesh=vehicleLibrary.createForType(type,{color:isPolice?0xf4f6f8:(colorHex??0x9aa0a6),police:isPolice,taxi,modelId});
+      if(mesh)return mesh;
+    }catch(err){console.warn('Voertuigmodel maken mislukt',err);}
+  }
+  return makeProceduralVehicleModel(isPolice?'estate':type,isPolice?0xf4f6f8:colorHex,{police:isPolice});
+}
+let nextVehicleId=0;
+function spawnVehicle(type,x,z,yaw,driver,colorHex,isPolice=false,y,modelId=null){
+  const mesh=makeVehicleMesh(type,colorHex,isPolice,modelId);
   mesh.position.set(x,groundHeight(x,z,y),z);mesh.rotation.y=yaw;
   scene.add(mesh);
-  const vs=VSPECS[isPolice?'estate':type]||VSPECS.hatch;
-  const spec={max:isPolice?34:vs.max,acc:isPolice?15:vs.acc,len:vs.L,wid:vs.W};
+  const info=mesh.userData.vehicleModel;
+  const def=info?.def;
+  const vs=VSPECS[info?.class||type]||VSPECS.hatch;
+  const spec=def?{max:def.maxSpeed,acc:def.accel,len:def.body.L,wid:def.body.W}:{max:isPolice?34:vs.max,acc:isPolice?15:vs.acc,len:vs.L,wid:vs.W};
   const v={
-    group:mesh,type,yaw,speed:0,steer:0,health:100,
+    id:++nextVehicleId,
+    group:mesh,type:def?.style||type,yaw,speed:0,steer:0,health:100,
     maxSpeed:spec.max*(isPolice?1.18:rand(.92,1.05)),accel:spec.acc,len:spec.len,wid:spec.wid,
     driver,color:colorHex,isPolice,
+    modelId:info?.id||null,modelName:info?.name||TYPE_NAMES[def?.style||type]||'wagen',plate:info?.plate||null,
+    engineProfile:def?.engine||null,mass:def?.mass||1200,
     node:null,prevNode:null,targetNode:null,path:null,pathIdx:0,
     stuckT:0,reverseT:0,hitCool:0,smokeT:0,hornT:rand(4,20),
-    desiredSpeed:0,marked:false,wrecked:false,
+    desiredSpeed:0,marked:false,wrecked:false,controls:null,
   };
+  v.controls=createVehicleControls(v,def||{style:def?.style||type,inventoryL:40});
   mesh.userData.vehicle=v;
   vehicles.push(v);
   return v;
 }
 function removeVehicle(v){
+  if(!v)return;
   scene.remove(v.group);
   const i=vehicles.indexOf(v);if(i>=0)vehicles.splice(i,1);
+}
+function vehicleById(id){return vehicles.find(v=>v.id===id)||null;}
+function vehicleState(v){
+  if(!v)return null;
+  const p=v.group.userData.parts||{};
+  return {
+    id:v.id,model:v.modelId,modelName:v.modelName,plate:v.plate || v.controls?.plate,
+    driver:v.driver,police:!!v.isPolice,type:v.type,health:+v.health.toFixed(1),wrecked:!!v.wrecked,
+    position:[+v.group.position.x.toFixed(3),+v.group.position.y.toFixed(3),+v.group.position.z.toFixed(3)],
+    yaw:+v.yaw.toFixed(4),speed:+v.speed.toFixed(3),maxSpeed:+v.maxSpeed.toFixed(2),accel:+v.accel.toFixed(2),
+    dimensions:{length:v.len,width:v.wid},lod:p.lodLevel??0,wheels:(p.wheels||[]).length,
+    seats:p.seatOffsets||{},cabZ:p.cabZ??0,
+    controls:v.controls?.state()||null,
+    pivots:{doors:(p.doors||[]).map(d=>d.id),hood:!!p.hood,trunk:!!p.trunk,mirrors:(p.mirrors||[]).map(m=>m.id),steeringWheel:!!p.steeringWheel},
+  };
+}
+function spawnVehicleModel(modelId,{x=0,z=0,yaw=0,driver='parked',color=0x9aa0a6,police=false,taxi=false,y=null}={}){
+  const found=vehicleLibrary?.modelIds().includes(modelId)?modelId:null;
+  if(!found)throw new Error('onbekend voertuigmodel '+modelId);
+  const v=spawnVehicle(taxi?'taxi':'hatch',x,z,yaw,driver,color,police,y,found);
+  if(taxi)v.controls?.setIndicator(null);
+  return v;
 }
 function vehicleForward(v){return new THREE.Vector3(Math.sin(v.yaw),0,Math.cos(v.yaw));}
 function vehicleRight(v){return new THREE.Vector3(Math.cos(v.yaw),0,-Math.sin(v.yaw));}
@@ -633,6 +692,7 @@ function wreckVehicle(v,silent=false){
   if(v.wrecked)return;
   v.wrecked=true;v.health=0;
   const wasPlayer=(player.vehicle===v&&player.mode==='car');
+  v.controls?.wreck();
   v.group.traverse(o=>{
     if(o.isMesh&&o.material&&o.material.isMeshStandardMaterial&&o.material.metalness===.65)o.material.color.setHex(0x2b2b30);
   });
@@ -1253,6 +1313,15 @@ addEventListener('keydown',e=>{
   if(!G.started||G.paused&&e.code!=='Escape'&&e.code!=='KeyP')return;
   if(e.code==='Space'&&player.mode==='foot'&&!e.repeat)player.jumpQueued=true;
   if(e.code==='KeyF'&&!e.repeat)toggleVehicleAction();
+  if(e.code==='KeyO'&&!e.repeat)vehicleDoorKey('door_FL');
+  if(e.code==='KeyU'&&!e.repeat)vehicleDoorKey('door_FR');
+  if(e.code==='KeyK'&&!e.repeat)vehiclePartKey('hood');
+  if(e.code==='KeyL'&&!e.repeat)vehiclePartKey('trunk');
+  if(e.code==='KeyI'&&!e.repeat)vehicleLightsKey();
+  if(e.code==='KeyZ'&&!e.repeat)vehicleIndicatorKey('left');
+  if(e.code==='KeyX'&&!e.repeat)vehicleIndicatorKey('right');
+  if(e.code==='KeyJ'&&!e.repeat)vehicleMirrorKey();
+  if(e.code==='KeyB'&&!e.repeat)vehicleInventoryKey();
   if(e.code==='KeyR'&&!e.repeat)cycleRadioStation();
   if(e.code==='KeyM'&&!e.repeat)toggleBigMap();
   if(e.code==='KeyH'&&!e.repeat)AudioSys.horn();
@@ -1375,6 +1444,15 @@ function applyPerf(s){
 applyPerf(perf.state);
 
 const CAM_OVERRIDE={active:false,position:new THREE.Vector3(),target:new THREE.Vector3(),fov:56};
+function rcCameraLook(v,{distance=5.2,height=1.65,fov=58}={}){
+  const p=v.group.position,fx=Math.sin(v.yaw),fz=Math.cos(v.yaw);
+  CAM_OVERRIDE.active=true;
+  CAM_OVERRIDE.position.set(p.x-fx*distance,p.y+height,p.z-fz*distance);
+  CAM_OVERRIDE.target.set(p.x,p.y+.72,p.z);
+  CAM_OVERRIDE.fov=fov;
+  camera.position.copy(CAM_OVERRIDE.position);camera.lookAt(CAM_OVERRIDE.target);
+  camera.fov=fov;camera.updateProjectionMatrix();
+}
 const LIGHT={scale:1,timeFrozen:false};
 function updateCamera(dt,t){
   if(CAM_OVERRIDE.active){   // AI-API / visuele tests: vaste camera (rc.camera.setPosition)
@@ -1587,8 +1665,44 @@ function toggleVehicleAction(){
   if(!v)return;
   enterVehicle(v);
 }
+function interactionVehicle(){
+  const v=player.mode==='car'?player.vehicle:(player.enterCandidate||findEnterCandidate());
+  return v&&v.controls?v:null;
+}
+function vehicleDoorKey(id){
+  const v=interactionVehicle();if(!v)return;
+  const d=v.controls.door(id);if(!d)return;
+  const opened=v.controls.toggleDoor(id);
+  AudioSys.door();
+  showSubtitle(opened?'Deur open.':'Deur dicht.',950);
+}
+function vehiclePartKey(part){
+  const v=interactionVehicle();if(!v)return;
+  if(part==='hood'){if(!v.controls.hood)return;const open=!v.controls.hood.target;v.controls.toggleHood();showSubtitle(open?'Motorkap open.':'Motorkap dicht.',950);AudioSys.door();}
+  else if(part==='trunk'){if(!v.controls.trunk)return;const open=!v.controls.trunk.target;v.controls.toggleTrunk();showSubtitle(open?`Kofferbak open — ${v.controls.inventory.freeL.toFixed(0)} L vrij.`:'Kofferbak dicht.',1200);AudioSys.door();}
+}
+function vehicleLightsKey(){
+  const v=interactionVehicle();if(!v)return;
+  const on=v.controls.setLights();AudioSys.beep(520,.05,'square',.06);
+  showSubtitle(on?'Verlichting aan.':'Verlichting uit.',850);
+}
+function vehicleIndicatorKey(side){
+  const v=interactionVehicle();if(!v)return;
+  const s=v.controls.setIndicator(side);
+  showSubtitle(s==='left'?'Richtingaanwijzer links.':s==='right'?'Richtingaanwijzer rechts.':'Richtingaanwijzer uit.',850);
+}
+function vehicleMirrorKey(){
+  const v=interactionVehicle();if(!v)return;
+  const folded=v.controls.toggleMirrors();
+  showSubtitle(folded?'Spiegels ingeklapt.':'Spiegels uitgeklapt.',900);
+}
+function vehicleInventoryKey(){
+  const v=interactionVehicle();if(!v)return;
+  toggleVehicleInventory(v,{AudioSys,showSubtitle});
+}
 function enterVehicle(v){
   AudioSys.door();
+  v.controls?.openDoor('door_FL',{autoClose:.85});
   const prevDriver=v.driver;
   if(prevDriver==='traffic'){
     spawnPedAtDoor(v,true);
@@ -1611,6 +1725,7 @@ function enterVehicle(v){
 function exitVehicle(forced=false){
   const v=player.vehicle;if(!v)return;
   AudioSys.door();
+  v.controls?.openDoor('door_FL',{autoClose:1.4});
   const f=vehicleForward(v),r=vehicleRight(v);
   const candidates=[-1,1];
   let placed=null;
@@ -1654,7 +1769,7 @@ function updatePlayerInCar(dt){
   // speler meenemen in de stoel (verborgen: het realistische model past niet onder elk dak)
   player.group.visible=false;
   const f=vehicleForward(v),r=vehicleRight(v);
-  const cabZ=v.group.userData.parts.cabZ||0;
+  const cabZ=v.group.userData.parts?.cabZ||0;
   const sx=v.group.position.x-r.x*.45+f.x*cabZ;
   const sz=v.group.position.z-r.z*.45+f.z*cabZ;
   player.lastPos.copy(player.group.position);
@@ -1664,7 +1779,7 @@ function updatePlayerInCar(dt){
   player.vel.set((sx-player.lastPos.x)/Math.max(dt,.001),0,(sz-player.lastPos.z)/Math.max(dt,.001));
   player.speedNow=Math.abs(v.speed);
   poseSeated(player.ch);
-  AudioSys.setEngine(v.speed,v.maxSpeed,!v.wrecked);
+  AudioSys.setEngine(v.speed,v.maxSpeed,!v.wrecked,v.engineProfile);
   if(v.health<=0&&!v.wrecked)wreckVehicle(v);
   if(v.wrecked&&player.mode==='car')exitVehicle(true);
 }
@@ -1723,6 +1838,7 @@ function updateVehiclePhysics(v,dt,controls,isPlayerDriven=false){
     const impact=Math.abs(prevSpeed);
     v.hitCool=.55;
     v.health-=clamp((impact-4)*1.1,0,34);
+    v.controls?.impact(prevSpeed<0?'rear':'front',clamp((impact-4)*1.15,0,40));
     v.speed*=Math.max(.12,1-impact/70);
     CAM.shake=Math.max(CAM.shake,isPlayerDriven?clamp(impact/38,0,.9):0);
     if(dist2d(pos.x,pos.z,player.group.position.x,player.group.position.z)<70){
@@ -1744,12 +1860,13 @@ function updateVehiclePhysics(v,dt,controls,isPlayerDriven=false){
   // wielen
   const parts=v.group.userData.parts;
   const wheelR=parts.wheelR||.33;
-  for(const w of parts.wheels){
+  for(const w of parts.wheels||[]){
+    if(!w?.spin)continue;
     w.spin.rotation.x+=v.speed/wheelR*dt;
-    if(w.front)w.pivot.rotation.y=v.steerVis*.42;
+    if(w.front&&w.pivot)w.pivot.rotation.y=v.steerVis*.42;
   }
   const braking=thr<-0.05||controls.handbrake||(v.desiredSpeed!==undefined&&v.desiredSpeed<Math.abs(v.speed)*.6&&Math.abs(v.speed)>2);
-  parts.tailMat.emissiveIntensity=braking?3.2:.4;
+  if(parts.tailMat)parts.tailMat.emissiveIntensity=braking?3.2:.4;
   if(v.smokeT>0)v.smokeT-=dt;
   if((v.health<42||v.wrecked)&&v.smokeT<=0){
     v.smokeT=v.wrecked?.05:.14;
@@ -1923,6 +2040,8 @@ function updateVehicles(dt){
   // speler-rijgedrag eerst
   if(player.mode==='car'&&player.vehicle)updatePlayerInCar(dt);
   for(const v of vehicles){
+    v.controls?.update(dt);
+    if(vehicleLibrary)vehicleLibrary.updateLOD(v,camera,{force:v===player.vehicle,override:v.lodOverride});
     if(v===player.vehicle)continue;
     if(v.wrecked){updateVehiclePhysics(v,dt,{});continue;}
     if(v.driver==='parked'){
@@ -1987,8 +2106,9 @@ function collideVehiclePairs(dt){
         const avg=(a.speed+b.speed)/2;
         a.speed=lerp(a.speed,avg*.6,.5);b.speed=lerp(b.speed,avg*.6,.5);
         if(rel>6){
-          if(a.hitCool<=0){a.health-=clamp((rel-5)*.9,0,26);a.hitCool=.6;}
-          if(b.hitCool<=0){b.health-=clamp((rel-5)*.9,0,26);b.hitCool=.6;}
+          const dmg=clamp((rel-5)*.9,0,26);
+          if(a.hitCool<=0){a.health-=dmg;a.hitCool=.6;a.controls?.impact(a.group.position.x<b.group.position.x?'right':'left',dmg*.8);}
+          if(b.hitCool<=0){b.health-=dmg;b.hitCool=.6;b.controls?.impact(b.group.position.x<a.group.position.x?'right':'left',dmg*.8);}
           const nearP=player.vehicle===a||player.vehicle===b;
           if(nearP){
             CAM.shake=Math.max(CAM.shake,clamp(rel/30,0,.8));
@@ -2207,7 +2327,7 @@ function updateDayCycle(dt){
   if(RW.setFacadeGlow)RW.setFacadeGlow(.1+.32*(1-nightFactor)*clamp(sunLight.intensity/2.6,.4,1));
   for(const v of vehicles){
     const parts=v.group.userData.parts;
-    if(parts.headMat)parts.headMat.emissiveIntensity=.3+nightFactor*2.6;
+    if(parts?.headMat)parts.headMat.emissiveIntensity=v.controls?.lightsOn?3.1:.3+nightFactor*2.6;
   }
   // gedeelde koplampbundel volgt de wagen van de speler
   if(player.mode==='car'&&player.vehicle){
@@ -2700,7 +2820,7 @@ const hudCache={};
 function vehicleDutchName(v){
   if(!v)return'';
   if(v.isPolice)return'politieauto';
-  return TYPE_NAMES[v.type]||'wagen';
+  return v.modelName||TYPE_NAMES[v.type]||'wagen';
 }
 function updateHUD(){
   const moneyTxt=wallet.format();
@@ -3148,8 +3268,42 @@ async function initWorldEngine(){
   if(IS_DEV_WORLD&&spawn&&player.group){player.group.position.set(spawn[0],0,spawn[1]);player.yaw=spawn[2]||0;CAM.init=false;CAM.yaw=(spawn[2]||0)+Math.PI;}
   worldEngine={world,runtime,assetLoader,materials,firstDistrict};
   if(import.meta.env.DEV||URLQ.has('rc')){
-    const ctx={registry:world.registry,runtime,assets:world.assets,assetLoader,materials,perf,renderer,scene,camera,THREE,activeDistrict:firstDistrict,projection:world.projection,
+    const ctx={registry:world.registry,runtime,assets:world.assets,assetLoader,materials,perf,renderer,scene,camera,THREE,activeDistrict:firstDistrict,projection:world.projection,vehicleLibrary,
       budgets:{drawCalls:2500,triangles:1500000,fpsDesktop:60,fpsMobile:30},
+      vehicles:{
+        list:()=>vehicleLibrary?.modelIds().map(id=>{const d=vehicleLibrary.def(id);return {id,name:d?`${d.brand} ${d.model}`:id,brand:d?.brand,model:d?.model,class:d?.style,segment:d?.segment,loaded:!!vehicleLibrary?.models?.has(id)};})||[],
+        pipeline:()=>vehicleLibrary?.stats()||{models:0},
+        instances:()=>vehicles.map(vehicleState),
+        state:id=>vehicleState(vehicleById(id)||vehicles[0]),
+        spawn:(modelId,opts={})=>{const v=spawnVehicleModel(modelId,opts);return vehicleState(v);},
+        studio:(modelId,opts={})=>{
+          const f=new THREE.Vector3();camera.getWorldDirection(f);
+          const x=camera.position.x+f.x*7,z=camera.position.z+f.z*7;
+          const v=spawnVehicleModel(modelId,{...opts,x,z,yaw:Math.atan2(-f.x,-f.z),driver:'parked'});
+          if(opts.lockCamera!==false){
+            rcCameraLook(v);
+          }
+          return vehicleState(v);
+        },
+        remove:id=>{const v=vehicleById(id);if(v)removeVehicle(v);return !!v;},
+        setPart:(id,part,open=true)=>{const v=vehicleById(id);if(!v||!v.controls)throw new Error('geen voertuig '+id);const c=v.controls;
+          if(part==='hood'){if(open){c.hood&&(c.hood.target=c.hood.openAngle);}else if(c.hood)c.hood.target=0;}
+          else if(part==='trunk'){if(open){c.trunk&&(c.trunk.target=c.trunk.openAngle);}else if(c.trunk)c.trunk.target=0;}
+          else if(part==='mirrors'){if(c.mirrorsFolded!==!!open)c.toggleMirrors();}
+          else{const d=c.door(part);if(!d)throw new Error('geen deur '+part);if(open)c.openDoor(part);else c.closeDoor(part);}
+          return vehicleState(v);},
+        setColor:(id,hex)=>{const v=vehicleById(id);if(!v)throw new Error('geen voertuig');const mats=v.group.userData.parts?.paintMaterials||[];if(!mats.length)throw new Error('geen lakmateriaal');for(const m of mats){m.color.setHex(hex);if(m.userData)m.userData.baseColor=hex;}return vehicleState(v);},
+        setLights:(id,on)=>{const v=vehicleById(id);if(!v?.controls)throw new Error('geen voertuig');v.controls.setLights(on);return vehicleState(v);},
+        setIndicator:(id,side)=>{const v=vehicleById(id);if(!v?.controls)throw new Error('geen voertuig');v.controls.setIndicator(side);return vehicleState(v);},
+        setDamage:(id,zone,value)=>{const v=vehicleById(id);if(!v?.controls)throw new Error('geen voertuig');v.controls.damage[zone]=clamp(value,0,100);v.controls._applyDamageVisuals();return vehicleState(v);},
+        setHandling:(id,{maxSpeed,accel,mass}={})=>{const v=vehicleById(id);if(!v)throw new Error('geen voertuig');if(maxSpeed!==undefined)v.maxSpeed=+maxSpeed;if(accel!==undefined)v.accel=+accel;if(mass!==undefined)v.mass=+mass;return vehicleState(v);},
+        setLOD:(id,level)=>{const v=vehicleById(id);if(!v)throw new Error('geen voertuig');v.lodOverride=level;v.group.userData.parts?.setLOD?.(level);return vehicleState(v);},
+        repair:id=>{const v=vehicleById(id);if(!v)throw new Error('geen voertuig');v.health=100;v.wrecked=false;v.controls?.repair();return vehicleState(v);},
+        inventory:(id,op='list',arg)=>{const v=vehicleById(id);if(!v?.controls)throw new Error('geen voertuig');const inv=v.controls.inventory;
+          if(op==='add')inv.add(arg);else if(op==='remove')inv.remove(arg.id||arg,arg.qty||1);else if(op==='clear')inv.clear();
+          return inv.snapshot();},
+        modelInfo:id=>{const d=vehicleLibrary?.def(id);return d?{...d,assetId:d.assetId}:null;},
+      },
       game:{
         setTime:h=>{G.timeMinutes=((h%24)+24)%24*60;updateDayCycle(0);},getTime:()=>+(G.timeMinutes/60).toFixed(3),
         freezeTime:f=>{LIGHT.timeFrozen=f;},isTimeFrozen:()=>LIGHT.timeFrozen,setLightScale:v=>{LIGHT.scale=v;updateDayCycle(0);},
@@ -3161,7 +3315,7 @@ async function initWorldEngine(){
         isCameraLocked:()=>CAM_OVERRIDE.active,
         setInputEnabled:v=>{INPUT.enabled=v;if(!v)for(const k in keys)keys[k]=false;},
         getCamera:()=>camera,
-        entities:()=>({vehicles:vehicles.map((v,i)=>({i,driver:v.driver,police:!!v.isPolice,x:+v.group.position.x.toFixed(2),y:+v.group.position.y.toFixed(2),z:+v.group.position.z.toFixed(2),yaw:+v.yaw.toFixed(3)})),peds:peds.map((p,i)=>({i,x:+p.group.position.x.toFixed(2),y:+p.group.position.y.toFixed(2),z:+p.group.position.z.toFixed(2)}))}),
+        entities:()=>({vehicles:vehicles.map((v,i)=>({i,driver:v.driver,police:!!v.isPolice,model:v.modelId,modelName:v.modelName,plate:v.plate,health:Math.round(v.health),x:+v.group.position.x.toFixed(2),y:+v.group.position.y.toFixed(2),z:+v.group.position.z.toFixed(2),yaw:+v.yaw.toFixed(3)})),peds:peds.map((p,i)=>({i,x:+p.group.position.x.toFixed(2),y:+p.group.position.y.toFixed(2),z:+p.group.position.z.toFixed(2)}))}),
         teleport:(x,z)=>{player.group.position.set(x,groundHeight(x,z),z);CAM.init=false;return true;}
       }};
     const [{createApi},{createEditor}]=await Promise.all([import('./api/index.js'),import('./editor/index.js')]);   // dev-only chunks: niet in het speelpad
@@ -3190,7 +3344,7 @@ async function boot(){
     try{const bt=buildBoats(scene,RW);console.log('boten',bt);}catch(err){console.warn('boten',err);}
     try{console.log('stadhuisplein',buildStadhuisplein(scene,RW));}catch(err){console.warn('stadhuisplein',err);}
     }
-    prewarmVehicles();
+    await prewarmVehicles();
     // 2) mensen
     say('Mensen laden…');
     try{await loadPeople(f=>say(`Mensen laden… ${Math.round(f*100)}%`));}

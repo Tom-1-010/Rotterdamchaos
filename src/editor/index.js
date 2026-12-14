@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import {TransformControls} from 'three/examples/jsm/controls/TransformControls.js';
 import {FlyCam} from './flycam.js';
 import {el,mountShell} from './ui.js';
+import {renderStreetRef} from './streetref-panel.js';
 
 /* Geïntegreerde World Editor (dev-modus). F2 of ?editor=1 of rc.editor.enable().
    Alles wat de UI doet loopt via rc.world.* / registry — Claude kan dus alles ook zonder UI (zie CLAUDE.md). */
@@ -10,7 +11,7 @@ const deg=r=>+(r*180/Math.PI).toFixed(2),rad=d=>d*Math.PI/180;
 
 export function createEditor(ctx){
   const {registry,runtime,scene,camera,renderer,game,assets}=ctx;
-  const S={enabled:false,selected:null,tool:'translate',filter:'',tab:'assets',snap:0,logs:[],errors:[],assetFilter:'',assetCat:'',remote:[],shell:null,gizmo:null,dragging:false,fps:[],collapsed:new Set()};
+  const S={enabled:false,selected:null,tool:'translate',filter:'',tab:'assets',snap:0,logs:[],errors:[],assetFilter:'',assetCat:'',remote:[],shell:null,gizmo:null,dragging:false,fps:[],collapsed:new Set(),vehicleId:null,vehicleModel:null};
   const fly=new FlyCam(renderer.domElement,{onChange:(p,t)=>game.setCameraOverride({position:p,target:t,fov:camera.fov})});
   const ray=new THREE.Raycaster(),mouse=new THREE.Vector2();
   let rafId=0,last=0,unsub=null;
@@ -43,7 +44,7 @@ export function createEditor(ctx){
   const focus=id=>{const o=runtime.object3D(id)||null;if(!o)return;const bb=new THREE.Box3().setFromObject(o),c=bb.getCenter(new THREE.Vector3()),r=Math.max(3,bb.getSize(new THREE.Vector3()).length());const f=fly.forward();fly.setFrom([c.x-f[0]*r*1.5,c.y-f[1]*r*1.5+2,c.z-f[2]*r*1.5],[c.x,c.y,c.z]);};
 
   // ---------- UI ----------
-  function renderToolbar(){
+  function renderToolbar(){if(!S.shell)return;
     const t=S.shell.toolbar;t.replaceChildren(
       el('b',{},'Rotterdamchaos Editor'),
       el('button',{class:S.enabled?'on':'',onclick:()=>disable()},'▶ Speelmodus (F2)'),
@@ -56,7 +57,7 @@ export function createEditor(ctx){
       el('button',{onclick:()=>{const v=registry.validate();log('validate',{ok:v.ok,errors:v.errors.slice(0,5),warnings:v.warnings.length});S.tab='errors';renderBottom();}},'Valideer')
     );
   }
-  function renderLeft(){
+  function renderLeft(){if(!S.shell)return;
     const L=S.shell.left;const all=registry.listObjects().filter(o=>!S.filter||(o.id+o.name+(o.asset||'')).toLowerCase().includes(S.filter));
     const groups=KIND_GROUPS.map(([k,label])=>[k,label,all.filter(o=>o.kind===k)]);
     L.replaceChildren(
@@ -72,7 +73,7 @@ export function createEditor(ctx){
     );
   }
   const num=(label,val,on,step=.1)=>el('div',{class:'row'},el('label',{},label),el('input',{type:'number',step,value:val,onchange:e=>on(+e.target.value)}));
-  function renderRight(){
+  function renderRight(){if(!S.shell)return;if(S.shell.right.contains(document.activeElement)){document.activeElement.blur();renderer.domElement.tabIndex=-1;renderer.domElement.focus?.();}
     const R=S.shell.right,o=S.selected&&registry.getObject(S.selected);
     if(!o){R.replaceChildren(el('h4',{},'Eigenschappen'),el('div',{class:'row'},'Niets geselecteerd. Klik een object in de wereld of in de hiërarchie.'));return;}
     const upd=p=>{try{registry.updateObject(o.id,p);}catch(e){fail(e.message);log('FOUT',e.message);}renderRight();};
@@ -107,7 +108,7 @@ export function createEditor(ctx){
         el('input',{placeholder:'zoek lokaal…',value:S.assetFilter,oninput:e=>{S.assetFilter=e.target.value;renderBottom();}}),
         el('input',{id:'rc-remote',placeholder:'zoek Poly Haven / ambientCG…'}),
         el('button',{onclick:async()=>{const q=document.getElementById('rc-remote').value;log('zoeken',q);const r=await ctx.api.assets.search(q,{remote:true,limit:8});S.remote=r.remote;r.errors.forEach(e=>fail(e.provider+': '+e.error));renderBottom();}},'Zoek online')),
-      ...list.map(a=>el('div',{class:'it',onclick:()=>{if(['material','hdri','audio','animation'].includes(a.category)){log('gebruik via rc.materials.create({asset:"'+a.id+'"})');return;}place({kind:a.category==='prop'?'prop':a.category,asset:a.id,name:a.name});},title:`${a.license.id} · ${a.cost?.triangles||0} tris`},`＋ ${a.id} — ${a.category} ${a.dimensions?`(${a.dimensions.width}×${a.dimensions.height}×${a.dimensions.depth} m)`:''}`)),
+      ...list.map(a=>el('div',{class:'it',onclick:()=>{if(a.category==='vehicle'){try{const s=ctx.api.vehicles.studio(a.vehicle?.model||a.id.replace(/^rc\./,''));S.vehicleId=s.id;S.vehicleModel=s.model;S.tab='vehicle';renderBottom();log('Vehicle Studio',s.model);}catch(e){fail(e.message);}return;}if(['material','hdri','audio','animation'].includes(a.category)){log('gebruik via rc.materials.create({asset:"'+a.id+'"})');return;}place({kind:a.category==='prop'?'prop':a.category,asset:a.id,name:a.name});},title:`${a.license.id} · ${a.cost?.triangles||0} tris`},`＋ ${a.id} — ${a.category} ${a.dimensions?`(${a.dimensions.width}×${a.dimensions.height}×${a.dimensions.depth} m)`:''}`)),
       ...S.remote.map(r=>el('div',{class:'it',onclick:async()=>{log('importeren',r.provider+':'+r.id);try{const x=await ctx.api.assets.import(`${r.provider}:${r.id}`,{type:r.type});log('geïmporteerd',x.id,x.dimensions);}catch(e){fail(e.message);}renderBottom();}},`⬇ importeer ${r.provider}:${r.id} (${r.type}${r.polycount?`, ${r.polycount} tris`:''})`)));
   }
   function renderProfiler(body){
@@ -118,12 +119,47 @@ export function createEditor(ctx){
     const c=el('canvas',{width:600,height:60});body.append(c);const g=c.getContext('2d');g.strokeStyle='#5b95f0';g.beginPath();
     S.fps.forEach((v,i)=>{const y=60-Math.min(60,v);i?g.lineTo(i*3,y):g.moveTo(0,y);});g.stroke();
   }
-  function renderBottom(){
-    const B=S.shell.bottom,tabs=[['assets','Assetbibliotheek'],['console','Console'],['profiler','Profiler'],['errors',`Fouten (${S.errors.length})`],['io','Import / Export']];
+  function renderVehicleStudio(body){
+    const api=ctx.api;if(!api?.vehicles){body.append(el('div',{},'Vehicle Studio vereist de rc-API (dev-modus).'));return;}
+    const models=api.vehicles.list(),instances=api.vehicles.instances();
+    if(!S.vehicleId&&instances.length)S.vehicleId=instances[0].id;
+    const state=S.vehicleId?api.vehicles.state(S.vehicleId):null;
+    const spawn=(modelId)=>{try{const s=api.vehicles.studio(modelId,{color:0x2b4d78});S.vehicleId=s.id;S.vehicleModel=modelId;renderBottom();}catch(e){fail(e.message);renderBottom();}};
+    const row=(...kids)=>el('div',{class:'row'},...kids);
+    body.replaceChildren(
+      row(el('label',{},'Model'),el('select',{onchange:e=>spawn(e.target.value)},...models.map(m=>el('option',{value:m.id,selected:m.id===(state?.model||S.vehicleModel)},`${m.name}${m.loaded?'':' (fallback)'}`))),el('button',{onclick:()=>spawn(state?.model||models[0]?.id)},'＋ Studio')),
+      ...(state?[
+        el('div',{class:'vstudio-title'},`${state.modelName} · ${state.plate} · ${state.type} · LOD ${state.lod}`),
+        row(el('label',{},'Kleur'),el('input',{type:'color',value:'#2b4d78',onchange:e=>api.vehicles.setColor(S.vehicleId,parseInt(e.target.value.slice(1),16))})),
+        row(el('label',{},'Deuren'),el('button',{onclick:()=>api.vehicles.setPart(S.vehicleId,'door_FL',true)},'FL open'),el('button',{onclick:()=>api.vehicles.setPart(S.vehicleId,'door_FR',true)},'FR open'),el('button',{onclick:()=>api.vehicles.setPart(S.vehicleId,'door_FL',false)},'dicht')),
+        row(el('label',{},'Klep/motorkap'),el('button',{onclick:()=>{api.vehicles.setPart(S.vehicleId,'hood',true);api.vehicles.setPart(S.vehicleId,'trunk',true);}}, 'open'),el('button',{onclick:()=>{api.vehicles.setPart(S.vehicleId,'hood',false);api.vehicles.setPart(S.vehicleId,'trunk',false);}},'dicht')),
+        row(el('label',{},'Verlichting'),el('button',{onclick:()=>api.vehicles.setLights(S.vehicleId,!state.controls.lightsOn)},state.controls.lightsOn?'licht uit':'licht aan'),
+          el('button',{onclick:()=>api.vehicles.setIndicator(S.vehicleId,'left')},'◀ knipper'),el('button',{onclick:()=>api.vehicles.setIndicator(S.vehicleId,'right')},'knipper ▶')),
+        row(el('label',{},'Spiegels'),el('button',{onclick:()=>api.vehicles.setPart(S.vehicleId,'mirrors',!state.controls.mirrorsFolded)},state.controls.mirrorsFolded?'uitklappen':'inklappen'),
+          el('button',{onclick:()=>api.vehicles.repair(S.vehicleId)},'repareren')),
+        row(el('label',{},'LOD'),...[0,1,2].map(l=>el('button',{class:state.lod===l?'on':'',onclick:()=>api.vehicles.setLOD(S.vehicleId,l)},String(l)))),
+        el('h4',{},'Schade per onderdeel'),
+        ...Object.keys(state.controls.damage).map(k=>row(el('label',{},k),el('input',{type:'range',min:0,max:100,value:Math.round(state.controls.damage[k]),oninput:e=>api.vehicles.setDamage(S.vehicleId,k,+e.target.value)}),el('span',{},Math.round(state.controls.damage[k])))),
+        el('h4',{},'Rijeigenschappen'),
+        row(el('label',{},'Max m/s'),el('input',{type:'number',step:.5,value:state.maxSpeed,onchange:e=>api.vehicles.setHandling(S.vehicleId,{maxSpeed:+e.target.value})}),el('label',{},'Accel'),el('input',{type:'number',step:.2,value:state.accel,onchange:e=>api.vehicles.setHandling(S.vehicleId,{accel:+e.target.value})})),
+        el('h4',{},'Inventaris'),
+        el('div',{},`${state.controls.inventory.items.length} items · ${state.controls.inventory.capacityL} L · ${state.controls.inventory.items.reduce((n,i)=>n+i.quantity,0)} stuks`),
+        row(el('button',{onclick:()=>{api.vehicles.inventory(S.vehicleId,'add',{id:'tools',name:'Gereedschap',weightL:3});renderBottom();}},'＋ gereedschap'),el('button',{onclick:()=>{api.vehicles.inventory(S.vehicleId,'clear');renderBottom();}},'leegmaken')),
+        el('h4',{},'Draaipunten'),
+        el('div',{},`deuren: ${state.pivots.doors.join(', ')||'—'} · motorkap: ${state.pivots.hood?'ja':'nee'} · kofferbak: ${state.pivots.trunk?'ja':'nee'} · spiegels: ${state.pivots.mirrors.join(', ')||'—'} · stuur: ${state.pivots.steeringWheel?'ja':'nee'}`),
+        el('div',{},`afmetingen ${state.dimensions.length}×${state.dimensions.width} m · wielen ${state.wheels} · health ${state.health}`),
+      ]:[]),
+      el('div',{},`Pipeline: ${JSON.stringify(api.vehicles.pipeline())} · instanties: ${instances.length}`)
+    );
+  }
+  function renderBottom(){if(!S.shell)return;if(S.shell.bottom.contains(document.activeElement))document.activeElement.blur();
+    const B=S.shell.bottom,tabs=[['assets','Assetbibliotheek'],['vehicle','Vehicle Studio'],['streetref','Street Reference'],['console','Console'],['profiler','Profiler'],['errors',`Fouten (${S.errors.length})`],['io','Import / Export']];
     const body=el('div',{class:'body'});
     B.replaceChildren(el('div',{class:'tabs'},...tabs.map(([k,l])=>el('button',{class:S.tab===k?'on':'',onclick:()=>{S.tab=k;renderBottom();}},l))),body);
     if(S.tab==='assets')renderAssets(body);
-    else if(S.tab==='console'){
+    else if(S.tab==='vehicle')renderVehicleStudio(body);
+    else if(S.tab==='streetref')renderStreetRef(body,{ctx,S,log,fail,rerender:renderBottom});
+   else if(S.tab==='console'){
       body.append(...S.logs.slice(-80).map(l=>el('div',{class:'log'},new Date(l.t).toLocaleTimeString()+' '+l.m)),
         el('div',{class:'row'},el('input',{id:'rc-cmd',style:'width:100%',placeholder:'JS, bv. rc.world.listObjects().length  (Enter)',onkeydown:async e=>{if(e.key!=='Enter')return;const c=e.target.value;e.target.value='';log('> '+c);try{const r=await (0,eval)(c);log('←',r===undefined?'ok':r);}catch(x){fail(x.message);log('FOUT',x.message);}renderBottom();document.getElementById('rc-cmd')?.focus();}})));
       body.scrollTop=body.scrollHeight;

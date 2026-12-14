@@ -1,5 +1,6 @@
 import {searchAll} from '../assets/providers/index.js';
 import {WORLD_ASSET_REGISTRY_URL} from './constants.js';
+import {createStreetRef} from './streetref.js';
 
 /* AI Development Interface — `window.rc` (alleen in dev of met ?rc=1).
    Eén programmeerbaar oppervlak voor Claude, de editor en tests. Alle methoden zijn synchroon tenzij ze een Promise teruggeven.
@@ -45,6 +46,25 @@ export function createApi(ctx){
       reload:async()=>{const j=await (await fetch(WORLD_ASSET_REGISTRY_URL+'?t='+Date.now())).json();assets.map.clear();for(const a of j.assets)assets.map.set(a.id,a);return assets.map.size;},
       loadStats:()=>assetLoader.stats(),
       validate:()=>assets.validate()
+    },
+    vehicles:{
+      list:()=>ctx.vehicles?.list?.()||[],
+      pipeline:()=>ctx.vehicles?.pipeline?.()||{models:0},
+      instances:()=>ctx.vehicles?.instances?.()||[],
+      state:id=>ctx.vehicles?.state?.(id)||null,
+      spawn:(modelId,opts)=>ctx.vehicles?.spawn?.(modelId,opts),
+      studio:(modelId,opts)=>ctx.vehicles?.studio?.(modelId,opts),
+      remove:id=>ctx.vehicles?.remove?.(id),
+      setPart:(id,part,open)=>ctx.vehicles?.setPart?.(id,part,open),
+      setColor:(id,hex)=>ctx.vehicles?.setColor?.(id,hex),
+      setLights:(id,on)=>ctx.vehicles?.setLights?.(id,on),
+      setIndicator:(id,side)=>ctx.vehicles?.setIndicator?.(id,side),
+      setDamage:(id,zone,v)=>ctx.vehicles?.setDamage?.(id,zone,v),
+      setHandling:(id,patch)=>ctx.vehicles?.setHandling?.(id,patch),
+      setLOD:(id,level)=>ctx.vehicles?.setLOD?.(id,level),
+      repair:id=>ctx.vehicles?.repair?.(id),
+      inventory:(id,op,arg)=>ctx.vehicles?.inventory?.(id,op,arg),
+      modelInfo:id=>ctx.vehicles?.modelInfo?.(id)||null,
     },
     materials:{
       create:cfg=>materials.create(cfg).id,
@@ -96,5 +116,6 @@ export function createApi(ctx){
     },
     version:'1'
   };
+  api.streetref=createStreetRef(ctx);
   return api;
 }

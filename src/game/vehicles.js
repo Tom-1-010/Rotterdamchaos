@@ -241,7 +241,7 @@ function smoothNormals(geo, crease = .55) {
 const ATLAS = 1024;
 function canvas(w, h) { const c = document.createElement('canvas'); c.width = w; c.height = h; return c; }
 function rr(x, X, Y, W, H, R) { x.beginPath(); x.roundRect ? x.roundRect(X, Y, W, H, R) : x.rect(X, Y, W, H); }
-function makeAtlas(s) {
+export function makeAtlas(s) {
   const S = ATLAS, dc = canvas(S, S), lc = canvas(S, S), mc = canvas(S, S);
   const d = dc.getContext('2d'), l = lc.getContext('2d'), m = mc.getContext('2d');
   d.clearRect(0, 0, S, S); l.fillStyle = '#000'; l.fillRect(0, 0, S, S);
@@ -259,7 +259,9 @@ function makeAtlas(s) {
   // ---------- ZIJKANT ----------
   // ruiten: tussen gordellijn en daklijn, tussen voorruitvoet en achterruit (glas: donker, glanzend, licht metallic)
   const zAt = f => f * L - L / 2;
-  const glassF = zAt(s.glassF), glassR = zAt(s.glassR);
+  const glassF = zAt(s.glassF);
+  // bij bestelbussen alleen het voorste cabinegedeelte glas; de laadruimte blijft lak
+  const glassR = zAt(s.kind === 'van' ? s.glassF - .30 : s.glassR);
   const beltY = s.belt + .02;
   // ruitvorm per kolom volgen we met topLine
   d.save();
@@ -389,15 +391,28 @@ function makeAtlas(s) {
   // achterbumper: zwarte diffusor en reflectoren
   d.fillStyle = 'rgba(20,21,23,1)'; d.fillRect(fx(-hw * .7), fyR(s.sill + .02), fx(hw * .7) - fx(-hw * .7), fyR(s.sill - .1) - fyR(s.sill + .02));
   for (const side of [-1, 1]) { d.fillStyle = 'rgba(150,10,10,1)'; d.fillRect(fx(side * hw * .78) - 12, fyR(s.sill + .12), 24, 5); }
-  // achterruit (hatch/estate/van: grote ruit in de klep)
+  // achterruit (hatch/estate: grote ruit in de klep; bestelbus: twee kleine ruiten in de achterdeuren)
   if (s.kind === 'hatch' || s.kind === 'estate' || s.kind === 'van') {
-    const top = s.H - .06, bot = Math.max(tY + tH / 2 + .05, s.tailTop + (s.kind === 'van' ? -.95 : -.0));
-    const ww = hw * .78;
-    rr(d, fx(-ww), fyR(top), fx(ww) - fx(-ww), fyR(bot) - fyR(top), 14); d.fillStyle = 'rgba(16,22,28,1)'; d.fill();
-    m.fillStyle = 'rgb(0,12,0)'; m.fillRect(fx(-ww), fyR(top), fx(ww) - fx(-ww), fyR(bot) - fyR(top));
-    // derde remlicht
-    d.fillStyle = 'rgba(140,10,14,1)'; d.fillRect(fx(-.18), fyR(top + .015), fx(.18) - fx(-.18), 5);
-    l.fillStyle = 'rgb(0,255,0)'; l.fillRect(fx(-.18), fyR(top + .015), fx(.18) - fx(-.18), 5);
+    if (s.kind === 'van') {
+      const top = s.H - .12, bot = top - .30, ww = hw * .34;
+      for (const sd of [-1, 1]) {
+        const x0 = fx(sd * hw * .07), x1 = fx(sd * (hw * .07 + ww));
+        rr(d, Math.min(x0, x1), fyR(top), Math.abs(x1 - x0), fyR(bot) - fyR(top), 8);
+        d.fillStyle = 'rgba(16,22,28,1)'; d.fill();
+      }
+      // dubbele achterdeur: naad en grepen
+      d.strokeStyle = 'rgba(10,10,10,.9)'; d.lineWidth = 4;
+      d.beginPath(); d.moveTo(fx(0), fyR(top + .05)); d.lineTo(fx(0), fyR(s.sill + .04)); d.stroke();
+      d.fillStyle = 'rgba(30,30,32,.9)'; d.fillRect(fx(-.10), fyR(s.belt + .06), 26, 5); d.fillRect(fx(.04), fyR(s.belt + .06), 26, 5);
+    } else {
+      const top = s.H - .06, bot = Math.max(tY + tH / 2 + .05, s.tailTop);
+      const ww = hw * .78;
+      rr(d, fx(-ww), fyR(top), fx(ww) - fx(-ww), fyR(bot) - fyR(top), 14); d.fillStyle = 'rgba(16,22,28,1)'; d.fill();
+      m.fillStyle = 'rgb(0,12,0)'; m.fillRect(fx(-ww), fyR(top), fx(ww) - fx(-ww), fyR(bot) - fyR(top));
+      // derde remlicht
+      d.fillStyle = 'rgba(140,10,14,1)'; d.fillRect(fx(-.18), fyR(top + .015), fx(.18) - fx(-.18), 5);
+      l.fillStyle = 'rgb(0,255,0)'; l.fillRect(fx(-.18), fyR(top + .015), fx(.18) - fx(-.18), 5);
+    }
   }
   // ---------- BOVENAANZICHT: voorruit, dak (zwart panoramadak bij sommige), achterruit ----------
   const roofF = zAt(s.roofF), roofR = zAt(s.roofR), cowl = zAt(s.cowl);
@@ -413,9 +428,8 @@ function makeAtlas(s) {
     d.fillStyle = 'rgba(16,22,28,1)'; d.fillRect(tx(-hw * .74), tz(roofR + .02), tx(hw * .74) - tx(-hw * .74), tz(deck + .06) - tz(roofR + .02));
     m.fillStyle = 'rgb(0,12,0)'; m.fillRect(tx(-hw * .74), tz(roofR + .02), tx(hw * .74) - tx(-hw * .74), tz(deck + .06) - tz(roofR + .02));
   }
-  if (s.kind === 'hatch' || s.kind === 'estate') {
-    d.fillStyle = 'rgba(16,22,28,1)'; d.fillRect(tx(-hw * .74), tz(roofR + .02), tx(hw * .74) - tx(-hw * .74), tz(zAt(s.tail + .02)) - tz(roofR + .02));
-  }
+  // hatch/estate: de achterruit zit op de aparte klep (trunk_glass); op het dak
+  // zou de top-projectie een zwarte vlek geven. Daarom hier bewust geen ruit. 
   // panoramadak (zwart glas) bij taxi en een deel van de sedans
   if (s === SPECS.taxi) { d.fillStyle = 'rgba(14,18,22,1)'; d.fillRect(tx(-hw * .7), tz(roofF - .05), tx(hw * .7) - tx(-hw * .7), tz(roofR + .05) - tz(roofF - .05)); }
   // motorkapnaad
@@ -428,7 +442,7 @@ function makeAtlas(s) {
 /* ------------------------------------------------------------------ */
 /* Lakmateriaal met detail-override en lampkanalen                     */
 /* ------------------------------------------------------------------ */
-function paintMaterial(atlas, color, opts = {}) {
+export function paintMaterial(atlas, color, opts = {}) {
   const m = new THREE.MeshPhysicalMaterial({
     color, map: atlas.diffuse, roughnessMap: atlas.rm, metalnessMap: atlas.rm, roughness: 1, metalness: 1,
     clearcoat: opts.clearcoat ?? 1, clearcoatRoughness: .06, envMapIntensity: 1.0,
@@ -448,7 +462,7 @@ function paintMaterial(atlas, color, opts = {}) {
   return m;
 }
 // proxy zodat de bestaande game-code 'headMat.emissiveIntensity = x' kan blijven gebruiken
-function lampProxy(u, key) { return {get emissiveIntensity() { return u[key].value; }, set emissiveIntensity(v) { u[key].value = v; }}; }
+export function lampProxy(u, key) { return {get emissiveIntensity() { return u[key].value; }, set emissiveIntensity(v) { u[key].value = v; }}; }
 
 /* ------------------------------------------------------------------ */
 /* Wielen                                                              */
