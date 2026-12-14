@@ -132,6 +132,42 @@ export const VEHICLES = {
     seats: 5, doors: 5, trunkL: 282, inventoryL: 34, badge: 'audi', plate: 'yellow', paint: 0x4a4e52,
     tags: ['hatchback', 'sportauto', 'benzine', 'nederland', 'audi'], trafficWeight: 1, parkedWeight: 1, meshy: true,
   },
+  toyota_aygo: {
+    brand: 'Toyota', model: 'Aygo X', generation: 'AB70', year: 2022, segment: 'A', style: 'compact', body: {...B.compact, L: 3.70, W: 1.74, H: 1.53, wb: 2.43, r: .30},
+    engine: ENGINES.small, maxSpeed: 28, accel: 10.2, mass: 1010, grip: 1.0, steerLock: .55, brake: 1.05,
+    seats: 4, doors: 5, trunkL: 231, inventoryL: 26, badge: 'toyota', plate: 'yellow',
+    tags: ['stadsauto', 'benzine', 'nederland', 'toyota', 'aygo'], trafficWeight: 5, parkedWeight: 6,
+  },
+  bmw_1: {
+    brand: 'BMW', model: '1-serie', generation: 'F40', year: 2019, segment: 'C', style: 'hatch', body: {...B.hatch, L: 4.32, W: 1.80, H: 1.43, wb: 2.67},
+    engine: ENGINES.tsi, maxSpeed: 34, accel: 13.0, mass: 1370, grip: 1.06, steerLock: .52, brake: 1.15,
+    seats: 5, doors: 5, trunkL: 380, inventoryL: 40, badge: 'bmw', plate: 'yellow',
+    tags: ['hatchback', 'benzine', 'nederland', 'bmw'], trafficWeight: 4, parkedWeight: 5,
+  },
+  bmw_x1: {
+    brand: 'BMW', model: 'X1', generation: 'U11', year: 2022, segment: 'SUV', style: 'suv', body: {...B.suv, L: 4.50, W: 1.85, H: 1.64, wb: 2.69},
+    engine: ENGINES.tsi, maxSpeed: 33, accel: 12.0, mass: 1630, grip: 1.02, steerLock: .50, brake: 1.12,
+    seats: 5, doors: 5, trunkL: 540, inventoryL: 56, badge: 'bmw', plate: 'yellow',
+    tags: ['suv', 'benzine', 'nederland', 'bmw'], trafficWeight: 3, parkedWeight: 4,
+  },
+  vw_up: {
+    brand: 'Volkswagen', model: 'up!', generation: '121', year: 2016, segment: 'A', style: 'compact', body: {...B.compact, L: 3.60, W: 1.65, H: 1.50, wb: 2.42, r: .29},
+    engine: ENGINES.small, maxSpeed: 27, accel: 9.6, mass: 960, grip: .98, steerLock: .56, brake: 1.04,
+    seats: 4, doors: 5, trunkL: 251, inventoryL: 24, badge: 'vw', plate: 'yellow',
+    tags: ['stadsauto', 'benzine', 'nederland', 'volkswagen'], trafficWeight: 6, parkedWeight: 7,
+  },
+  vw_tiguan: {
+    brand: 'Volkswagen', model: 'Tiguan', generation: 'AD1', year: 2020, segment: 'SUV', style: 'suv', body: {...B.suv, L: 4.51, W: 1.84, H: 1.67, wb: 2.68},
+    engine: ENGINES.tdi, maxSpeed: 32, accel: 10.6, mass: 1640, grip: 1.0, steerLock: .50, brake: 1.1,
+    seats: 5, doors: 5, trunkL: 615, inventoryL: 60, badge: 'vw', plate: 'yellow',
+    tags: ['suv', 'diesel', 'nederland', 'volkswagen'], trafficWeight: 5, parkedWeight: 6,
+  },
+  vw_passat: {
+    brand: 'Volkswagen', model: 'Passat Variant', generation: 'B8', year: 2019, segment: 'D', style: 'estate', body: {...B.estate, L: 4.77, W: 1.83, H: 1.52, wb: 2.79},
+    engine: ENGINES.tdi, maxSpeed: 34, accel: 11.6, mass: 1580, grip: 1.03, steerLock: .50, brake: 1.12,
+    seats: 5, doors: 5, trunkL: 650, inventoryL: 62, badge: 'vw', plate: 'yellow',
+    tags: ['stationwagen', 'diesel', 'nederland', 'volkswagen'], trafficWeight: 5, parkedWeight: 6,
+  },
   toyota_yaris: {
     brand: 'Toyota', model: 'Yaris', generation: 'XP210', year: 2020, segment: 'B', style: 'compact', body: {...B.compact, L: 3.94, W: 1.75, H: 1.51, wb: 2.51},
     engine: ENGINES.hybrid, maxSpeed: 30, accel: 11.8, mass: 1195, grip: 1.02, steerLock: .54, brake: 1.1,

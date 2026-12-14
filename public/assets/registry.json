@@ -595,6 +595,176 @@
       }
     },
     {
+      "id": "rc.bmw_1",
+      "category": "vehicle",
+      "name": "BMW 1-serie F40",
+      "source": {
+        "provider": "rotterdamchaos",
+        "url": "",
+        "author": "Rotterdamchaos (eigen parametrisch model)",
+        "retrieved": "2026-12-14"
+      },
+      "license": {
+        "id": "CC0",
+        "url": "https://creativecommons.org/publicdomain/zero/1.0/"
+      },
+      "files": {
+        "main": "assets/vehicle/rotterdamchaos/bmw_1/bmw_1.glb"
+      },
+      "dimensions": {
+        "width": 1.8,
+        "height": 1.43,
+        "depth": 4.32
+      },
+      "lods": [
+        {
+          "file": "assets/vehicle/rotterdamchaos/bmw_1/bmw_1.glb",
+          "distance": 0,
+          "triangles": 11418,
+          "drawCalls": 41
+        },
+        {
+          "file": "assets/vehicle/rotterdamchaos/bmw_1/bmw_1.lod1.glb",
+          "distance": 38,
+          "triangles": 6720,
+          "drawCalls": 31
+        },
+        {
+          "file": "assets/vehicle/rotterdamchaos/bmw_1/bmw_1.lod2.glb",
+          "distance": 95,
+          "triangles": 3164,
+          "drawCalls": 11
+        }
+      ],
+      "colliders": [
+        {
+          "type": "box",
+          "size": [
+            1.8,
+            1.43,
+            4.32
+          ],
+          "offset": [
+            0,
+            0.715,
+            0
+          ]
+        }
+      ],
+      "textures": [
+        {
+          "role": "badge",
+          "file": "assets/vehicle/rotterdamchaos/_shared/badges/bmw.webp"
+        },
+        {
+          "role": "tire_tread",
+          "file": "assets/vehicle/rotterdamchaos/_shared/tire_tread.webp"
+        },
+        {
+          "role": "fabric",
+          "file": "assets/vehicle/rotterdamchaos/_shared/fabric.webp"
+        },
+        {
+          "role": "atlas_diffuse",
+          "file": "assets/vehicle/rotterdamchaos/bmw_1/atlas_diffuse.webp"
+        },
+        {
+          "role": "atlas_lights",
+          "file": "assets/vehicle/rotterdamchaos/bmw_1/atlas_lights.webp"
+        },
+        {
+          "role": "atlas_rm",
+          "file": "assets/vehicle/rotterdamchaos/bmw_1/atlas_rm.webp"
+        }
+      ],
+      "materials": [
+        "paint",
+        "fabric",
+        "chrome",
+        "paint_plain",
+        "glass",
+        "interior",
+        "indicator",
+        "trim",
+        "rim_dark",
+        "tire",
+        "rim",
+        "engine",
+        "cargo",
+        "engine_bay",
+        "dash",
+        "screen",
+        "plate_light",
+        "taillight",
+        "reverse",
+        "exhaust",
+        "badge"
+      ],
+      "animations": [],
+      "vehicle": {
+        "model": "bmw_1",
+        "brand": "BMW",
+        "modelName": "1-serie",
+        "generation": "F40",
+        "year": 2019,
+        "class": "hatch",
+        "dimensions": {
+          "width": 1.8,
+          "height": 1.43,
+          "depth": 4.32
+        },
+        "wheelbase": 2.67,
+        "track": 1.548,
+        "wheelRadius": 0.32,
+        "axles": {
+          "front": 1.417,
+          "rear": -1.252
+        },
+        "doors": {
+          "front": 1.015,
+          "split": -0.351,
+          "rear": -1.469,
+          "count": 5
+        },
+        "seats": 5,
+        "trunkL": 380,
+        "inventoryL": 40,
+        "commercial": false,
+        "engine": {
+          "type": "petrol",
+          "label": "1.5 TSI 150",
+          "cylinders": 4,
+          "idleHz": 42,
+          "hzPerMs": 3.6,
+          "filter": 310,
+          "torque": 1
+        },
+        "maxSpeed": 34,
+        "accel": 13,
+        "mass": 1370,
+        "grip": 1.06,
+        "steerLock": 0.52,
+        "brake": 1.15,
+        "badge": "bmw",
+        "plate": "yellow"
+      },
+      "tags": [
+        "vehicle",
+        "voertuig",
+        "nederland",
+        "hatchback",
+        "benzine",
+        "nederland",
+        "bmw"
+      ],
+      "cost": {
+        "triangles": 11418,
+        "drawCalls": 41,
+        "textureBytes": 31756,
+        "fileBytes": 291884
+      }
+    },
+    {
       "id": "rc.bmw_3",
       "category": "vehicle",
       "name": "BMW 3-serie G20",
@@ -761,6 +931,176 @@
         "drawCalls": 40,
         "textureBytes": 30444,
         "fileBytes": 289640
+      }
+    },
+    {
+      "id": "rc.bmw_x1",
+      "category": "vehicle",
+      "name": "BMW X1 U11",
+      "source": {
+        "provider": "rotterdamchaos",
+        "url": "",
+        "author": "Rotterdamchaos (eigen parametrisch model)",
+        "retrieved": "2026-12-14"
+      },
+      "license": {
+        "id": "CC0",
+        "url": "https://creativecommons.org/publicdomain/zero/1.0/"
+      },
+      "files": {
+        "main": "assets/vehicle/rotterdamchaos/bmw_x1/bmw_x1.glb"
+      },
+      "dimensions": {
+        "width": 1.85,
+        "height": 1.64,
+        "depth": 4.5
+      },
+      "lods": [
+        {
+          "file": "assets/vehicle/rotterdamchaos/bmw_x1/bmw_x1.glb",
+          "distance": 0,
+          "triangles": 11466,
+          "drawCalls": 41
+        },
+        {
+          "file": "assets/vehicle/rotterdamchaos/bmw_x1/bmw_x1.lod1.glb",
+          "distance": 38,
+          "triangles": 6720,
+          "drawCalls": 31
+        },
+        {
+          "file": "assets/vehicle/rotterdamchaos/bmw_x1/bmw_x1.lod2.glb",
+          "distance": 95,
+          "triangles": 3164,
+          "drawCalls": 11
+        }
+      ],
+      "colliders": [
+        {
+          "type": "box",
+          "size": [
+            1.85,
+            1.64,
+            4.5
+          ],
+          "offset": [
+            0,
+            0.82,
+            0
+          ]
+        }
+      ],
+      "textures": [
+        {
+          "role": "badge",
+          "file": "assets/vehicle/rotterdamchaos/_shared/badges/bmw.webp"
+        },
+        {
+          "role": "tire_tread",
+          "file": "assets/vehicle/rotterdamchaos/_shared/tire_tread.webp"
+        },
+        {
+          "role": "fabric",
+          "file": "assets/vehicle/rotterdamchaos/_shared/fabric.webp"
+        },
+        {
+          "role": "atlas_diffuse",
+          "file": "assets/vehicle/rotterdamchaos/bmw_x1/atlas_diffuse.webp"
+        },
+        {
+          "role": "atlas_lights",
+          "file": "assets/vehicle/rotterdamchaos/bmw_x1/atlas_lights.webp"
+        },
+        {
+          "role": "atlas_rm",
+          "file": "assets/vehicle/rotterdamchaos/bmw_x1/atlas_rm.webp"
+        }
+      ],
+      "materials": [
+        "paint",
+        "fabric",
+        "chrome",
+        "paint_plain",
+        "glass",
+        "interior",
+        "indicator",
+        "trim",
+        "rim_dark",
+        "tire",
+        "rim",
+        "engine",
+        "cargo",
+        "engine_bay",
+        "dash",
+        "screen",
+        "plate_light",
+        "taillight",
+        "reverse",
+        "exhaust",
+        "badge"
+      ],
+      "animations": [],
+      "vehicle": {
+        "model": "bmw_x1",
+        "brand": "BMW",
+        "modelName": "X1",
+        "generation": "U11",
+        "year": 2022,
+        "class": "suv",
+        "dimensions": {
+          "width": 1.85,
+          "height": 1.64,
+          "depth": 4.5
+        },
+        "wheelbase": 2.69,
+        "track": 1.574,
+        "wheelRadius": 0.36,
+        "axles": {
+          "front": 1.435,
+          "rear": -1.254
+        },
+        "doors": {
+          "front": 1.012,
+          "split": -0.389,
+          "rear": -1.53,
+          "count": 5
+        },
+        "seats": 5,
+        "trunkL": 540,
+        "inventoryL": 56,
+        "commercial": false,
+        "engine": {
+          "type": "petrol",
+          "label": "1.5 TSI 150",
+          "cylinders": 4,
+          "idleHz": 42,
+          "hzPerMs": 3.6,
+          "filter": 310,
+          "torque": 1
+        },
+        "maxSpeed": 33,
+        "accel": 12,
+        "mass": 1630,
+        "grip": 1.02,
+        "steerLock": 0.5,
+        "brake": 1.12,
+        "badge": "bmw",
+        "plate": "yellow"
+      },
+      "tags": [
+        "vehicle",
+        "voertuig",
+        "nederland",
+        "suv",
+        "benzine",
+        "nederland",
+        "bmw"
+      ],
+      "cost": {
+        "triangles": 11466,
+        "drawCalls": 41,
+        "textureBytes": 31378,
+        "fileBytes": 291788
       }
     },
     {
@@ -2972,6 +3312,177 @@
       }
     },
     {
+      "id": "rc.toyota_aygo",
+      "category": "vehicle",
+      "name": "Toyota Aygo X AB70",
+      "source": {
+        "provider": "rotterdamchaos",
+        "url": "",
+        "author": "Rotterdamchaos (eigen parametrisch model)",
+        "retrieved": "2026-12-14"
+      },
+      "license": {
+        "id": "CC0",
+        "url": "https://creativecommons.org/publicdomain/zero/1.0/"
+      },
+      "files": {
+        "main": "assets/vehicle/rotterdamchaos/toyota_aygo/toyota_aygo.glb"
+      },
+      "dimensions": {
+        "width": 1.74,
+        "height": 1.53,
+        "depth": 3.7
+      },
+      "lods": [
+        {
+          "file": "assets/vehicle/rotterdamchaos/toyota_aygo/toyota_aygo.glb",
+          "distance": 0,
+          "triangles": 11418,
+          "drawCalls": 41
+        },
+        {
+          "file": "assets/vehicle/rotterdamchaos/toyota_aygo/toyota_aygo.lod1.glb",
+          "distance": 38,
+          "triangles": 6720,
+          "drawCalls": 31
+        },
+        {
+          "file": "assets/vehicle/rotterdamchaos/toyota_aygo/toyota_aygo.lod2.glb",
+          "distance": 95,
+          "triangles": 3164,
+          "drawCalls": 11
+        }
+      ],
+      "colliders": [
+        {
+          "type": "box",
+          "size": [
+            1.74,
+            1.53,
+            3.7
+          ],
+          "offset": [
+            0,
+            0.765,
+            0
+          ]
+        }
+      ],
+      "textures": [
+        {
+          "role": "badge",
+          "file": "assets/vehicle/rotterdamchaos/_shared/badges/toyota.webp"
+        },
+        {
+          "role": "tire_tread",
+          "file": "assets/vehicle/rotterdamchaos/_shared/tire_tread.webp"
+        },
+        {
+          "role": "fabric",
+          "file": "assets/vehicle/rotterdamchaos/_shared/fabric.webp"
+        },
+        {
+          "role": "atlas_diffuse",
+          "file": "assets/vehicle/rotterdamchaos/toyota_aygo/atlas_diffuse.webp"
+        },
+        {
+          "role": "atlas_lights",
+          "file": "assets/vehicle/rotterdamchaos/toyota_aygo/atlas_lights.webp"
+        },
+        {
+          "role": "atlas_rm",
+          "file": "assets/vehicle/rotterdamchaos/toyota_aygo/atlas_rm.webp"
+        }
+      ],
+      "materials": [
+        "paint",
+        "fabric",
+        "chrome",
+        "paint_plain",
+        "glass",
+        "interior",
+        "indicator",
+        "trim",
+        "rim_dark",
+        "tire",
+        "rim",
+        "engine",
+        "cargo",
+        "engine_bay",
+        "dash",
+        "screen",
+        "plate_light",
+        "taillight",
+        "reverse",
+        "exhaust",
+        "badge"
+      ],
+      "animations": [],
+      "vehicle": {
+        "model": "toyota_aygo",
+        "brand": "Toyota",
+        "modelName": "Aygo X",
+        "generation": "AB70",
+        "year": 2022,
+        "class": "compact",
+        "dimensions": {
+          "width": 1.74,
+          "height": 1.53,
+          "depth": 3.7
+        },
+        "wheelbase": 2.43,
+        "track": 1.5,
+        "wheelRadius": 0.3,
+        "axles": {
+          "front": 1.279,
+          "rear": -1.151
+        },
+        "doors": {
+          "front": 0.944,
+          "split": -0.297,
+          "rear": -1.332,
+          "count": 5
+        },
+        "seats": 4,
+        "trunkL": 231,
+        "inventoryL": 26,
+        "commercial": false,
+        "engine": {
+          "type": "petrol",
+          "label": "1.0 68",
+          "cylinders": 3,
+          "idleHz": 34,
+          "hzPerMs": 2.9,
+          "filter": 260,
+          "torque": 0.72
+        },
+        "maxSpeed": 28,
+        "accel": 10.2,
+        "mass": 1010,
+        "grip": 1,
+        "steerLock": 0.55,
+        "brake": 1.05,
+        "badge": "toyota",
+        "plate": "yellow"
+      },
+      "tags": [
+        "vehicle",
+        "voertuig",
+        "nederland",
+        "stadsauto",
+        "benzine",
+        "nederland",
+        "toyota",
+        "aygo"
+      ],
+      "cost": {
+        "triangles": 11418,
+        "drawCalls": 41,
+        "textureBytes": 31438,
+        "fileBytes": 293896
+      }
+    },
+    {
       "id": "rc.toyota_yaris",
       "category": "vehicle",
       "name": "Toyota Yaris XP210",
@@ -3482,6 +3993,176 @@
       }
     },
     {
+      "id": "rc.vw_passat",
+      "category": "vehicle",
+      "name": "Volkswagen Passat Variant B8",
+      "source": {
+        "provider": "rotterdamchaos",
+        "url": "",
+        "author": "Rotterdamchaos (eigen parametrisch model)",
+        "retrieved": "2026-12-14"
+      },
+      "license": {
+        "id": "CC0",
+        "url": "https://creativecommons.org/publicdomain/zero/1.0/"
+      },
+      "files": {
+        "main": "assets/vehicle/rotterdamchaos/vw_passat/vw_passat.glb"
+      },
+      "dimensions": {
+        "width": 1.83,
+        "height": 1.52,
+        "depth": 4.77
+      },
+      "lods": [
+        {
+          "file": "assets/vehicle/rotterdamchaos/vw_passat/vw_passat.glb",
+          "distance": 0,
+          "triangles": 11466,
+          "drawCalls": 41
+        },
+        {
+          "file": "assets/vehicle/rotterdamchaos/vw_passat/vw_passat.lod1.glb",
+          "distance": 38,
+          "triangles": 6720,
+          "drawCalls": 31
+        },
+        {
+          "file": "assets/vehicle/rotterdamchaos/vw_passat/vw_passat.lod2.glb",
+          "distance": 95,
+          "triangles": 3164,
+          "drawCalls": 11
+        }
+      ],
+      "colliders": [
+        {
+          "type": "box",
+          "size": [
+            1.83,
+            1.52,
+            4.77
+          ],
+          "offset": [
+            0,
+            0.76,
+            0
+          ]
+        }
+      ],
+      "textures": [
+        {
+          "role": "badge",
+          "file": "assets/vehicle/rotterdamchaos/_shared/badges/vw.webp"
+        },
+        {
+          "role": "tire_tread",
+          "file": "assets/vehicle/rotterdamchaos/_shared/tire_tread.webp"
+        },
+        {
+          "role": "fabric",
+          "file": "assets/vehicle/rotterdamchaos/_shared/fabric.webp"
+        },
+        {
+          "role": "atlas_diffuse",
+          "file": "assets/vehicle/rotterdamchaos/vw_passat/atlas_diffuse.webp"
+        },
+        {
+          "role": "atlas_lights",
+          "file": "assets/vehicle/rotterdamchaos/vw_passat/atlas_lights.webp"
+        },
+        {
+          "role": "atlas_rm",
+          "file": "assets/vehicle/rotterdamchaos/vw_passat/atlas_rm.webp"
+        }
+      ],
+      "materials": [
+        "paint",
+        "fabric",
+        "chrome",
+        "paint_plain",
+        "glass",
+        "interior",
+        "indicator",
+        "trim",
+        "rim_dark",
+        "tire",
+        "rim",
+        "engine",
+        "cargo",
+        "engine_bay",
+        "dash",
+        "screen",
+        "plate_light",
+        "taillight",
+        "reverse",
+        "exhaust",
+        "badge"
+      ],
+      "animations": [],
+      "vehicle": {
+        "model": "vw_passat",
+        "brand": "Volkswagen",
+        "modelName": "Passat Variant",
+        "generation": "B8",
+        "year": 2019,
+        "class": "estate",
+        "dimensions": {
+          "width": 1.83,
+          "height": 1.52,
+          "depth": 4.77
+        },
+        "wheelbase": 2.79,
+        "track": 1.572,
+        "wheelRadius": 0.33,
+        "axles": {
+          "front": 1.494,
+          "rear": -1.296
+        },
+        "doors": {
+          "front": 1.073,
+          "split": -0.435,
+          "rear": -1.669,
+          "count": 5
+        },
+        "seats": 5,
+        "trunkL": 650,
+        "inventoryL": 62,
+        "commercial": false,
+        "engine": {
+          "type": "diesel",
+          "label": "2.0 TDI 150",
+          "cylinders": 4,
+          "idleHz": 32,
+          "hzPerMs": 2.9,
+          "filter": 210,
+          "torque": 1.18
+        },
+        "maxSpeed": 34,
+        "accel": 11.6,
+        "mass": 1580,
+        "grip": 1.03,
+        "steerLock": 0.5,
+        "brake": 1.12,
+        "badge": "vw",
+        "plate": "yellow"
+      },
+      "tags": [
+        "vehicle",
+        "voertuig",
+        "nederland",
+        "stationwagen",
+        "diesel",
+        "nederland",
+        "volkswagen"
+      ],
+      "cost": {
+        "triangles": 11466,
+        "drawCalls": 41,
+        "textureBytes": 31576,
+        "fileBytes": 292600
+      }
+    },
+    {
       "id": "rc.vw_polo",
       "category": "vehicle",
       "name": "Volkswagen Polo AW",
@@ -3652,6 +4333,176 @@
       }
     },
     {
+      "id": "rc.vw_tiguan",
+      "category": "vehicle",
+      "name": "Volkswagen Tiguan AD1",
+      "source": {
+        "provider": "rotterdamchaos",
+        "url": "",
+        "author": "Rotterdamchaos (eigen parametrisch model)",
+        "retrieved": "2026-12-14"
+      },
+      "license": {
+        "id": "CC0",
+        "url": "https://creativecommons.org/publicdomain/zero/1.0/"
+      },
+      "files": {
+        "main": "assets/vehicle/rotterdamchaos/vw_tiguan/vw_tiguan.glb"
+      },
+      "dimensions": {
+        "width": 1.84,
+        "height": 1.67,
+        "depth": 4.51
+      },
+      "lods": [
+        {
+          "file": "assets/vehicle/rotterdamchaos/vw_tiguan/vw_tiguan.glb",
+          "distance": 0,
+          "triangles": 11466,
+          "drawCalls": 41
+        },
+        {
+          "file": "assets/vehicle/rotterdamchaos/vw_tiguan/vw_tiguan.lod1.glb",
+          "distance": 38,
+          "triangles": 6720,
+          "drawCalls": 31
+        },
+        {
+          "file": "assets/vehicle/rotterdamchaos/vw_tiguan/vw_tiguan.lod2.glb",
+          "distance": 95,
+          "triangles": 3164,
+          "drawCalls": 11
+        }
+      ],
+      "colliders": [
+        {
+          "type": "box",
+          "size": [
+            1.84,
+            1.67,
+            4.51
+          ],
+          "offset": [
+            0,
+            0.835,
+            0
+          ]
+        }
+      ],
+      "textures": [
+        {
+          "role": "badge",
+          "file": "assets/vehicle/rotterdamchaos/_shared/badges/vw.webp"
+        },
+        {
+          "role": "tire_tread",
+          "file": "assets/vehicle/rotterdamchaos/_shared/tire_tread.webp"
+        },
+        {
+          "role": "fabric",
+          "file": "assets/vehicle/rotterdamchaos/_shared/fabric.webp"
+        },
+        {
+          "role": "atlas_diffuse",
+          "file": "assets/vehicle/rotterdamchaos/vw_tiguan/atlas_diffuse.webp"
+        },
+        {
+          "role": "atlas_lights",
+          "file": "assets/vehicle/rotterdamchaos/vw_tiguan/atlas_lights.webp"
+        },
+        {
+          "role": "atlas_rm",
+          "file": "assets/vehicle/rotterdamchaos/vw_tiguan/atlas_rm.webp"
+        }
+      ],
+      "materials": [
+        "paint",
+        "fabric",
+        "chrome",
+        "paint_plain",
+        "glass",
+        "interior",
+        "indicator",
+        "trim",
+        "rim_dark",
+        "tire",
+        "rim",
+        "engine",
+        "cargo",
+        "engine_bay",
+        "dash",
+        "screen",
+        "plate_light",
+        "taillight",
+        "reverse",
+        "exhaust",
+        "badge"
+      ],
+      "animations": [],
+      "vehicle": {
+        "model": "vw_tiguan",
+        "brand": "Volkswagen",
+        "modelName": "Tiguan",
+        "generation": "AD1",
+        "year": 2020,
+        "class": "suv",
+        "dimensions": {
+          "width": 1.84,
+          "height": 1.67,
+          "depth": 4.51
+        },
+        "wheelbase": 2.68,
+        "track": 1.564,
+        "wheelRadius": 0.36,
+        "axles": {
+          "front": 1.431,
+          "rear": -1.249
+        },
+        "doors": {
+          "front": 1.015,
+          "split": -0.39,
+          "rear": -1.533,
+          "count": 5
+        },
+        "seats": 5,
+        "trunkL": 615,
+        "inventoryL": 60,
+        "commercial": false,
+        "engine": {
+          "type": "diesel",
+          "label": "2.0 TDI 150",
+          "cylinders": 4,
+          "idleHz": 32,
+          "hzPerMs": 2.9,
+          "filter": 210,
+          "torque": 1.18
+        },
+        "maxSpeed": 32,
+        "accel": 10.6,
+        "mass": 1640,
+        "grip": 1,
+        "steerLock": 0.5,
+        "brake": 1.1,
+        "badge": "vw",
+        "plate": "yellow"
+      },
+      "tags": [
+        "vehicle",
+        "voertuig",
+        "nederland",
+        "suv",
+        "diesel",
+        "nederland",
+        "volkswagen"
+      ],
+      "cost": {
+        "triangles": 11466,
+        "drawCalls": 41,
+        "textureBytes": 31450,
+        "fileBytes": 292284
+      }
+    },
+    {
       "id": "rc.vw_transporter",
       "category": "vehicle",
       "name": "Volkswagen Transporter T6.1",
@@ -3819,6 +4670,176 @@
         "drawCalls": 41,
         "textureBytes": 25608,
         "fileBytes": 283292
+      }
+    },
+    {
+      "id": "rc.vw_up",
+      "category": "vehicle",
+      "name": "Volkswagen up! 121",
+      "source": {
+        "provider": "rotterdamchaos",
+        "url": "",
+        "author": "Rotterdamchaos (eigen parametrisch model)",
+        "retrieved": "2026-12-14"
+      },
+      "license": {
+        "id": "CC0",
+        "url": "https://creativecommons.org/publicdomain/zero/1.0/"
+      },
+      "files": {
+        "main": "assets/vehicle/rotterdamchaos/vw_up/vw_up.glb"
+      },
+      "dimensions": {
+        "width": 1.65,
+        "height": 1.5,
+        "depth": 3.6
+      },
+      "lods": [
+        {
+          "file": "assets/vehicle/rotterdamchaos/vw_up/vw_up.glb",
+          "distance": 0,
+          "triangles": 11418,
+          "drawCalls": 41
+        },
+        {
+          "file": "assets/vehicle/rotterdamchaos/vw_up/vw_up.lod1.glb",
+          "distance": 38,
+          "triangles": 6720,
+          "drawCalls": 31
+        },
+        {
+          "file": "assets/vehicle/rotterdamchaos/vw_up/vw_up.lod2.glb",
+          "distance": 95,
+          "triangles": 3164,
+          "drawCalls": 11
+        }
+      ],
+      "colliders": [
+        {
+          "type": "box",
+          "size": [
+            1.65,
+            1.5,
+            3.6
+          ],
+          "offset": [
+            0,
+            0.75,
+            0
+          ]
+        }
+      ],
+      "textures": [
+        {
+          "role": "badge",
+          "file": "assets/vehicle/rotterdamchaos/_shared/badges/vw.webp"
+        },
+        {
+          "role": "tire_tread",
+          "file": "assets/vehicle/rotterdamchaos/_shared/tire_tread.webp"
+        },
+        {
+          "role": "fabric",
+          "file": "assets/vehicle/rotterdamchaos/_shared/fabric.webp"
+        },
+        {
+          "role": "atlas_diffuse",
+          "file": "assets/vehicle/rotterdamchaos/vw_up/atlas_diffuse.webp"
+        },
+        {
+          "role": "atlas_lights",
+          "file": "assets/vehicle/rotterdamchaos/vw_up/atlas_lights.webp"
+        },
+        {
+          "role": "atlas_rm",
+          "file": "assets/vehicle/rotterdamchaos/vw_up/atlas_rm.webp"
+        }
+      ],
+      "materials": [
+        "paint",
+        "fabric",
+        "chrome",
+        "paint_plain",
+        "glass",
+        "interior",
+        "indicator",
+        "trim",
+        "rim_dark",
+        "tire",
+        "rim",
+        "engine",
+        "cargo",
+        "engine_bay",
+        "dash",
+        "screen",
+        "plate_light",
+        "taillight",
+        "reverse",
+        "exhaust",
+        "badge"
+      ],
+      "animations": [],
+      "vehicle": {
+        "model": "vw_up",
+        "brand": "Volkswagen",
+        "modelName": "up!",
+        "generation": "121",
+        "year": 2016,
+        "class": "compact",
+        "dimensions": {
+          "width": 1.65,
+          "height": 1.5,
+          "depth": 3.6
+        },
+        "wheelbase": 2.42,
+        "track": 1.416,
+        "wheelRadius": 0.29,
+        "axles": {
+          "front": 1.269,
+          "rear": -1.151
+        },
+        "doors": {
+          "front": 0.918,
+          "split": -0.289,
+          "rear": -1.296,
+          "count": 5
+        },
+        "seats": 4,
+        "trunkL": 251,
+        "inventoryL": 24,
+        "commercial": false,
+        "engine": {
+          "type": "petrol",
+          "label": "1.0 68",
+          "cylinders": 3,
+          "idleHz": 34,
+          "hzPerMs": 2.9,
+          "filter": 260,
+          "torque": 0.72
+        },
+        "maxSpeed": 27,
+        "accel": 9.6,
+        "mass": 960,
+        "grip": 0.98,
+        "steerLock": 0.56,
+        "brake": 1.04,
+        "badge": "vw",
+        "plate": "yellow"
+      },
+      "tags": [
+        "vehicle",
+        "voertuig",
+        "nederland",
+        "stadsauto",
+        "benzine",
+        "nederland",
+        "volkswagen"
+      ],
+      "cost": {
+        "triangles": 11418,
+        "drawCalls": 41,
+        "textureBytes": 30742,
+        "fileBytes": 294992
       }
     },
     {
