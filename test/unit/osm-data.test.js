@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
-import {pointGrid,signalNodes,nodeSpeedMS,stopsAlongPath,linesOnRoute,terminus,waterLine, nearestSegmentDir} from '../../src/world/osm-data.js';
+import {pointGrid,signalNodes,nodeSpeedMS,stopsAlongPath,linesOnRoute,terminus,waterLine, nearestSegmentDir, internalArm, crossingOnArm, stopLineSide} from '../../src/world/osm-data.js';
 
 const osm=JSON.parse(fs.readFileSync('public/world/osm.json','utf8'));
 const roads=JSON.parse(fs.readFileSync('public/world/roads.json','utf8')).nodes;
@@ -77,4 +77,50 @@ test('nearestSegmentDir: richting van het dichtstbijzijnde wegsegment', () => {
   const b = nearestSegmentDir(roads, und, [0, 1, 2], 19, 12);
   assert.ok(b && Math.abs(Math.abs(b.uz) - 1) < 1e-9);
   assert.equal(nearestSegmentDir(roads, und, [0, 1, 2], 50, 50, 10), null);
+});
+
+// x = oost, z = zuid. Kruispunt van twee gescheiden rijbanen: vier knopen in een vierkant van 20 m met elk een tak naar buiten.
+const und = rs => rs.map((n, i) => new Set([...n[4], ...rs.flatMap((m, j) => m[4].includes(i) ? [j] : [])]));
+test('internalArm: verbindingen binnen één groot kruispunt, niet de takken naar buiten', () => {
+  const R = [
+    [0, 0, 0, 0, [1]], [20, 0, 0, 0, [2]], [20, 20, 0, 0, [3]], [0, 20, 0, 0, [0]],   // binnenring
+    [-30, 0, 0, 0, [0]], [50, 0, 0, 0, [1]], [20, 50, 0, 0, [2]], [0, -30, 0, 0, []], // takken naar buiten (eenrichting)
+  ];
+  R[3][4].push(7);
+  const U = und(R);
+  assert.equal(internalArm(R, U, 0, 1), true);
+  assert.equal(internalArm(R, U, 1, 2), true);
+  assert.equal(internalArm(R, U, 0, 4), false);   // tak naar buiten eindigt
+  assert.equal(internalArm(R, U, 0, 1, 10), false); // verder dan maxD
+});
+test('internalArm: echte Wilhelminaplein-knopen zijn onderling verbonden, takken naar buiten niet', () => {
+  const sig = signalNodes(roads, osm.signals), U = roads.map(() => new Set());
+  roads.forEach((n, i) => n[4].forEach(j => { U[i].add(j); U[j].add(i); }));
+  const W = [...sig].filter(i => Math.hypot(roads[i][0] - 325, roads[i][1] - 168) < 35);
+  assert.ok(W.length >= 3, 'meerdere geregelde knopen op het Wilhelminaplein');
+  let inner = 0, outer = 0;
+  for (const i of W) for (const j of U[i]) {
+    if (W.includes(j)) { assert.equal(internalArm(roads, U, i, j), true); inner++; } else if (!internalArm(roads, U, i, j)) outer++;
+  }
+  assert.ok(inner >= 4 && outer >= 3, `binnen ${inner}, buiten ${outer}`);
+});
+test('crossingOnArm: alleen oversteekplaatsen vóór de knoop op die tak', () => {
+  const g = pointGrid([[0, -20], [30, 3]], 25);
+  assert.equal(crossingOnArm(g, 0, 0, 0, -1), true);   // noordtak
+  assert.equal(crossingOnArm(g, 0, 0, 0, 1), false);   // zuidtak
+  assert.equal(crossingOnArm(g, 0, 0, 1, 0), true);    // oosttak (3 m naast de as)
+  assert.equal(crossingOnArm(g, 0, 0, -1, 0), false);
+});
+test('stopLineSide: rechts rijden, eenrichting alleen naar het kruispunt toe', () => {
+  // knoop 0 = kruispunt (0,0); 1 = (0,-30) noord. Twee richtingen: verkeer naar het zuiden rijdt aan de westkant.
+  const R2 = [[0, 0, 0, 0, [1]], [0, -30, 0, 0, [0]]];
+  // segment 1→0 (u = zuid, rx = −uz = −1 → west): oversteek op (0,−10), kruispunt in richting u
+  const a = stopLineSide(R2, 1, 0, 0, 1, 0, -10, 0);
+  assert.deepEqual(a, {side: 'right', dir: -1});        // rechts = west, streep aan de noordkant
+  const b = stopLineSide(R2, 0, 1, 0, -1, 0, -10, 0);   // zelfde weg, andere richting: links = west
+  assert.deepEqual(b, {side: 'left', dir: 1});
+  const R3 = [[0, 0, 0, 0, []], [0, -30, 0, 0, [0]]];    // eenrichting naar het kruispunt
+  assert.deepEqual(stopLineSide(R3, 1, 0, 0, 1, 0, -10, 0), {side: 'all', dir: -1});
+  const R4 = [[0, 0, 0, 0, [1]], [0, -30, 0, 0, []]];    // eenrichting van het kruispunt af
+  assert.equal(stopLineSide(R4, 1, 0, 0, 1, 0, -10, 0).side, null);
 });

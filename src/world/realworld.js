@@ -392,11 +392,11 @@ function surfaceMaterial(cls) {
   switch (cls) {
     case SURF.ASPHALT: return pbr('road', {color: 0x8a8a8a, size: 4.6, normal: 1, anti: 'rot'});
     case SURF.KLINKER: return pbr('klinker_rood', {color: 0xcdbab2, size: 1.9, anti: 'tone'});
-    case SURF.TILES: return pbr('stoep', {color: 0xa6a5a2, size: 1.2, anti: 'tone'});
+    case SURF.TILES: return pbr('stoep', {color: 0xa2a6c9, size: 1.2, anti: 'tone'});
     case SURF.BIKE: return pbr('road', {color: 0xc7604f, size: 4.6, normal: .9, anti: 'rot'});
     case SURF.GRASS: return pbr('grass', {color: 0xd0dcc0, size: 3, anti: 'rot'});
     case SURF.PLANT: return pbr('soil', {color: 0xc8c0b0, size: 3, anti: 'rot'});
-    case SURF.PAVING: return pbr('paving', {color: 0xb4b0a8, size: 1.92, anti: 'tone'});
+    case SURF.PAVING: return pbr('paving', {color: 0xaeb7bf, size: 1.92, anti: 'tone'});
     case SURF.RAIL: return pbr('gravel', {color: 0xbcb4a8, size: 2, anti: 'rot'});
     case SURF.WALL: return pbr('granite', {color: 0x8a8782, size: 1.6, anti: 'tone'}); // kademuren: natuursteen
     case SURF.SAND: return pbr('sand', {size: 3, anti: 'rot'});
@@ -493,6 +493,77 @@ function buildErasmusAxis(nodes, props) {
       deck[k] = hh; cells++;
     }
   }
+  // zuidelijk landhoofd tot het Wilhelminaplein: BGT kent daar alleen 'verharding'; op de luchtfoto loopt het
+  // dwarsprofiel van het dek door (trambaan + rijstroken, rood fietspad, stoep). Oppervlakteraster daarnaar zetten;
+  // de grondvlakken volgen via RW.surfFix (loadGroundChunk)
+  const fix = new Map();
+  for (let i = A.last; i < st.length; i++) {
+    const p = st[i];
+    for (let o = -HALF_WIDTH; o <= HALF_WIDTH; o += .5) for (const a of [-1.2, -.4, .4, 1.2]) {
+      const x = p.x + p.rx * o + p.dx * a, z = p.z + p.rz * o + p.dz * a, ci = cellI(x), cj = cellJ(z);
+      if (!inGrid(ci, cj)) continue;
+      const k = cj * T.width + ci, c = surf[k];
+      if (c !== SURF.PAVING && c !== SURF.TILES && c !== SURF.KLINKER && !fix.has(k)) continue;
+      const L = locate(st, (ci + .5) * T.cell + T.x0, (cj + .5) * T.cell + T.z0, i), ao = Math.abs(L.o);
+      if (L.s < A.sTo - 1) continue;
+      const nc = ao < 9.6 ? SURF.ASPHALT : ao < 10.9 ? SURF.PAVING : ao < 13.1 ? SURF.BIKE : SURF.TILES;
+      if (!fix.has(k)) fix.set(k, c);
+      surf[k] = nc;
+    }
+  }
+  // noordelijk landhoofd (Vasteland tot het fotomodel van de boog): asymmetrisch (tram aan de westkant), dus
+  // asfalt tussen de twee NWB-rijrichtingen plus een strookbreedte erbuiten
+  const named = nodes.filter(n => n[5] === 'Erasmusbrug');
+  for (let i = 0; i < A.iFrom; i++) {
+    const p = st[i];
+    let lo = 0, hi = 0;
+    for (const n of named) {
+      const dx = n[0] - p.x, dz = n[1] - p.z, al = dx * p.dx + dz * p.dz, o = dx * p.rx + dz * p.rz;
+      if (Math.abs(al) > 8 || Math.abs(o) > 16) continue;
+      lo = Math.min(lo, o); hi = Math.max(hi, o);
+    }
+    if (hi - lo < 4) continue;
+    for (let o = lo - 4.5; o <= hi + 4.5; o += .5) for (const a of [-1.2, -.4, .4, 1.2]) {
+      const x = p.x + p.rx * o + p.dx * a, z = p.z + p.rz * o + p.dz * a, ci = cellI(x), cj = cellJ(z);
+      if (!inGrid(ci, cj)) continue;
+      const k = cj * T.width + ci;
+      if (surf[k] !== SURF.PAVING) continue;
+      fix.set(k, surf[k]); surf[k] = SURF.ASPHALT;
+    }
+  }
+  RW.surfFix = fix;
+  // landhoofden: hoogte langs de as uit de NWB-knoophoogtes (BGT-grondvlakken zijn daar verfrommeld, sprongen tot ±2 m)
+  const sFirst = st[A.first].s, pts = [[sFirst, h[A.first]], [A.sTo, h[A.last]]];
+  for (const n of named) {
+    const L = locate(st, n[0], n[1]);
+    if (Math.abs(L.o) < 12 && Math.abs(L.along) < 4 && (L.s < sFirst - 3 || L.s > A.sTo + 3)) pts.push([L.s, n[2]]);
+  }
+  pts.sort((a, b) => a[0] - b[0]);
+  const yAt = sv => {
+    if (sv <= pts[0][0]) return pts[0][1];
+    for (let q = 1; q < pts.length; q++) if (sv <= pts[q][0]) { const [s0, y0] = pts[q - 1], [s1, y1] = pts[q]; return s1 - s0 < .01 ? y1 : y0 + (y1 - y0) * (sv - s0) / (s1 - s0); }
+    return pts[pts.length - 1][1];
+  };
+  // eind van het schone dwarsprofiel op het zuidelijke landhoofd: vlak vóór het eerste OSM-zebrapad van het Wilhelminaplein
+  let sEnd = st[st.length - 1].s - 15;
+  for (const [cx, cz] of RW.osm?.crossings || []) {
+    const L = locate(st, cx, cz);
+    if (L.s > A.sTo && Math.abs(L.o) < HALF_WIDTH + 2 && Math.abs(L.along) < 3) sEnd = Math.min(sEnd, L.s - 1.6);
+  }
+  A.abut = {sFirst, yAt, sEnd};
+  let abutCells = 0;
+  for (let i = 0; i < st.length; i++) {
+    const p = st[i];
+    if (p.s > sFirst - 1 && p.s < A.sTo + 1) continue;
+    for (let o = -HALF_WIDTH; o <= HALF_WIDTH; o += .5) for (const a of [-1.2, -.4, .4, 1.2]) {
+      const x = p.x + p.rx * o + p.dx * a, z = p.z + p.rz * o + p.dz * a, ci = cellI(x), cj = cellJ(z);
+      if (!inGrid(ci, cj)) continue;
+      const k = cj * T.width + ci;
+      if (water[k] || !isNaN(deck[k])) continue;
+      const y = yAt(p.s + a) + (Math.abs(o) > 10.9 ? .12 : 0);
+      if (Math.abs(ground[k] - y) < 4) { ground[k] = y; abutCells++; }
+    }
+  }
   // NWB-knopen op de brug: hoogte uit het profiel (bron had −7…−2 m in de voegen)
   let fixedNodes = 0, hint = -1;
   for (const n of nodes) {
@@ -503,7 +574,7 @@ function buildErasmusAxis(nodes, props) {
     const hh = A.heightAt(L.s);
     if (Math.abs(n[2] - hh) > .05) { n[2] = +hh.toFixed(2); fixedNodes++; }
   }
-  RW.stats.erasmus = {shift: +shift.toFixed(2), stations: st.length, from: +A.sFrom.toFixed(0), to: +A.sTo.toFixed(0), top: +Math.max(...h.filter(v => !isNaN(v))).toFixed(2), cells, fixedNodes};
+  RW.stats.erasmus = {shift: +shift.toFixed(2), stations: st.length, from: +A.sFrom.toFixed(0), to: +A.sTo.toFixed(0), top: +Math.max(...h.filter(v => !isNaN(v))).toFixed(2), cells, fixedNodes, surfFix: fix.size, abutCells, landTo: +sEnd.toFixed(1)};
 }
 function deckShift(st, lamps) {
   const pos = [], neg = [];
@@ -546,7 +617,12 @@ function cullErasmusModel(geo) {
   }
   return cullTris(geo, (x, y, z, ny) => {
     const E = RW.erasmusAt(x, z, .3);
-    if (!E) return false;
+    if (!E) {
+      // zuidelijk landhoofd: eigen dwarsprofiel (bridgedeck.js landStrip) i.p.v. de fotovlakken
+      if (!RW.erasmusLand(x, z)) return false;
+      const dy = y - RW.erasmusAbut(x, z).y;
+      return dy > -1.5 && dy < 1.2;
+    }
     const dy = y - E.h, ao = Math.abs(E.o);
     if (dy > -1 && dy < .75) return true;                      // rijdek, stoepen, stoepranden, voegen
     if (dy >= .75 && dy < 1.7 && ao > 15.2) return true;       // buitenleuning van het model
@@ -614,6 +690,7 @@ function cullErasmusGround(geo) {
   const A = RW.erasmusAxis;
   if (!A) return 0;
   return cullTris(geo, (x, y, z) => {
+    if (RW.erasmusLand(x, z)) return true;
     const E = RW.erasmusAt(x, z, 14);
     if (!E || E.s < A.sFrom || E.s > A.sTo) return false;
     if (Math.abs(E.o) <= HALF_WIDTH + .4) return y > E.h - 1.8;
@@ -866,7 +943,7 @@ function bridgeMaterials() {
   if (bridgeMats) return bridgeMats;
   bridgeMats = [
     pbr('asphalt', {color: 0x6f6f6f, size: 6, normal: 1}),                 // 0 rijbaan
-    pbr('stoep', {color: 0xa2a2a0, size: 1.2, anti: 'tone'}),             // 1 stoep/plein
+    pbr('stoep', {color: 0xa2a6c9, size: 1.2, anti: 'tone'}),             // 1 stoep/plein
     pbr('asphalt_clean', {color: 0x9a4436, size: 5, normal: .8}),          // 2 fietspad (rood)
     pbr('concrete', {color: 0x86847e, size: 3, env: .5, anti: 'tone'}),     // 3 beton (zijkanten, landhoofden)
     new THREE.MeshStandardMaterial({color: 0xa9c3d3, roughness: .38, metalness: .35, envMapIntensity: .9}), // 4 Erasmus-lichtblauw staal
@@ -952,6 +1029,64 @@ function buildFarTerrain(nx, nz) {
 }
 
 /* ---------------- grond-chunks (streaming) ---------------- */
+// landhoofden Erasmusbrug: {s,o,y} als (x,z) op een landhoofd ligt (buiten het dek), anders null
+RW.erasmusAbut = (x, z) => {
+  const A = RW.erasmusAxis;
+  if (!A?.abut) return null;
+  if (!A.box) {
+    A.box = [1e9, 1e9, -1e9, -1e9];
+    for (const p of A.st) { A.box[0] = Math.min(A.box[0], p.x); A.box[1] = Math.min(A.box[1], p.z); A.box[2] = Math.max(A.box[2], p.x); A.box[3] = Math.max(A.box[3], p.z); }
+  }
+  if (x < A.box[0] - 20 || z < A.box[1] - 20 || x > A.box[2] + 20 || z > A.box[3] + 20) return null;
+  const L = locate(A.st, x, z);
+  if (Math.abs(L.o) > HALF_WIDTH || Math.abs(L.along) > 3) return null;
+  if (L.s > A.abut.sFirst - 1 && L.s < A.sTo + 1) return null;
+  return {s: L.s, o: L.o, y: A.abut.yAt(L.s) + (Math.abs(L.o) > 10.9 ? .12 : 0)};
+};
+// op het zuidelijke landhoofd onder het schone dwarsprofiel van bridgedeck.js (tussen dek en Wilhelminaplein)?
+RW.erasmusLand = (x, z) => {
+  const E = RW.erasmusAbut(x, z);
+  return !!E && E.s > RW.erasmusAxis.sTo - .5 && E.s < RW.erasmusAxis.abut.sEnd;
+};
+function flattenAbutments(geo) {
+  const pos = geo.attributes.position;
+  let n = 0;
+  for (let i = 0; i < pos.count; i++) {
+    const E = RW.erasmusAbut(pos.getX(i), pos.getZ(i));
+    if (!E || Math.abs(pos.getY(i) - E.y) > 4) continue;
+    pos.setY(i, E.y); n++;
+  }
+  if (n) { pos.needsUpdate = true; geo.computeVertexNormals(); geo.computeBoundingSphere(); }
+  return n;
+}
+// grondvlakken op cellen van RW.surfFix met een andere klasse eruit halen; geeft [[klasse, geometrie], …]
+function reclassGround(geo, cls) {
+  const pos = geo.attributes.position, idx = geo.index, get = idx ? (i => idx.getX(i)) : (i => i);
+  const by = new Map(), take = new Set();
+  cullGeometryBy(geo, (x, y, z, t) => {
+    const ci = cellI(x), cj = cellJ(z);
+    if (!inGrid(ci, cj)) return false;
+    const k = cj * T.width + ci;
+    // zuidelijk landhoofd: klasse uit het dwarsprofiel (BGT legt daar ook fietspadstukken op de rijbaan)
+    const E = RW.erasmusAbut(x, z);
+    let nc = surf[k];
+    if (E && E.s > RW.erasmusAxis.sTo) { const ao = Math.abs(E.o); nc = ao < 9.6 ? SURF.ASPHALT : ao < 10.9 ? SURF.PAVING : ao < 13.1 ? SURF.BIKE : SURF.TILES; } else if (!RW.surfFix.has(k)) return false;
+    if (nc === cls) return false;
+    if (!by.has(nc)) by.set(nc, []);
+    const arr = by.get(nc);
+    for (let q = 0; q < 3; q++) { const v = get(t * 3 + q); arr.push(pos.getX(v), pos.getY(v), pos.getZ(v)); }
+    take.add(t);
+    return false;
+  });
+  if (!take.size) return [];
+  cullGeometryBy(geo, (x, y, z, t) => take.has(t));
+  return [...by].map(([c, arr]) => {
+    const g = new THREE.BufferGeometry();
+    g.setAttribute('position', new THREE.Float32BufferAttribute(arr, 3));
+    g.computeVertexNormals();
+    return [c, g];
+  });
+}
 async function loadGroundChunk(ch) {
   ch.gState = 1;
   try {
@@ -965,7 +1100,15 @@ async function loadGroundChunk(ch) {
       const cls = +(o.material.name || 's6').slice(1);
       const mat = surfaceMaterial(cls);
       const geo = bakeWorld(o.geometry, o.matrixWorld);
-      if (RW.erasmusAxis && Math.hypot(ch.x - RW.erasmusAxis.st[RW.erasmusAxis.iFrom].x, ch.z - RW.erasmusAxis.st[RW.erasmusAxis.iFrom].z) < 900) { if (cls === SURF.WALL) clampErasmusWalls(geo); RW.stats.erasmusGround = (RW.stats.erasmusGround || 0) + cullErasmusGround(geo); }
+      if (RW.erasmusAxis && Math.hypot(ch.x - RW.erasmusAxis.st[RW.erasmusAxis.iFrom].x, ch.z - RW.erasmusAxis.st[RW.erasmusAxis.iFrom].z) < 900) { if (cls === SURF.WALL) clampErasmusWalls(geo); else if (cls !== SURF.WATER) RW.stats.erasmusAbut = (RW.stats.erasmusAbut || 0) + flattenAbutments(geo); RW.stats.erasmusGround = (RW.stats.erasmusGround || 0) + cullErasmusGround(geo); }
+      // landhoofd Erasmusbrug: vlakken naar de klasse van het gecorrigeerde oppervlakteraster
+      if (RW.surfFix?.size && (cls === SURF.PAVING || cls === SURF.TILES || cls === SURF.KLINKER || cls === SURF.BIKE || cls === SURF.ASPHALT)) {
+        for (const [ncls, part] of reclassGround(geo, cls)) {
+          const pm = surfaceMaterial(ncls);
+          worldUV(part, pm.userData.tileSize || 2);
+          const pmesh = new THREE.Mesh(part, pm); pmesh.receiveShadow = true; pmesh.matrixAutoUpdate = false; group.add(pmesh);
+        }
+      }
       worldUV(geo, cls === SURF.WATER ? 1 : (mat.userData.tileSize || 2)); // water: UV in meters (golfschaal via repeat)
       const mesh = new THREE.Mesh(geo, mat);
       mesh.receiveShadow = true;
