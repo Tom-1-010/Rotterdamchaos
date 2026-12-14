@@ -244,6 +244,76 @@
    "fov": 62
   },
   {
+   "name": "plein-zuidwand",
+   "desc": "Stadhuisplein zuidwand: betonskelet met rood graniet (vergelijk Mapillary 469981817657408)",
+   "camera": {
+    "position": [
+     -573,
+     1.7,
+     -1489
+    ],
+    "target": [
+     -569.5,
+     8,
+     -1469.3
+    ]
+   },
+   "fov": 75
+  },
+  {
+   "name": "plein-noordoost",
+   "desc": "Stadhuisplein hoek Coolsingel-noord: wit raster, glazen arcade (vergelijk Mapillary 732626524099671)",
+   "camera": {
+    "position": [
+     -539,
+     1.7,
+     -1496
+    ],
+    "target": [
+     -551.9,
+     9,
+     -1511.3
+    ]
+   },
+   "fov": 75
+  },
+  {
+   "name": "plein-west",
+   "desc": "Stadhuisplein vanaf Coolsingel naar het westen (vergelijk Mapillary 898819260665019)",
+   "camera": {
+    "position": [
+     -527,
+     1.7,
+     -1497
+    ],
+    "target": [
+     -555.2,
+     5,
+     -1486.7
+    ]
+   },
+   "fov": 75
+  },
+  {
+   "name": "plein-nacht",
+   "desc": "Stadhuisplein bij nacht: verlichte ramen en puien",
+   "timeOfDay": 22.5,
+   "camera": {
+    "position": [
+     -575,
+     1.7,
+     -1478
+    ],
+    "target": [
+     -590,
+     8,
+     -1500
+    ]
+   },
+   "fov": 70,
+   "diffMax": 12
+  },
+  {
    "name": "dev-overzicht",
    "desc": "Ontwikkelwereld Erasmusbrug-gebied, luchtfoto (BGT/3D BAG-data)",
    "world": "rotterdam-dev",

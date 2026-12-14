@@ -502,9 +502,10 @@ function vehicleState(v){
     pivots:{doors:(p.doors||[]).map(d=>d.id),hood:!!p.hood,trunk:!!p.trunk,mirrors:(p.mirrors||[]).map(m=>m.id),steeringWheel:!!p.steeringWheel},
   };
 }
-function spawnVehicleModel(modelId,{x=0,z=0,yaw=0,driver='parked',color=0x9aa0a6,police=false,taxi=false,y=null}={}){
+function spawnVehicleModel(modelId,{x=0,z=0,yaw=0,driver='parked',color=null,police=false,taxi=false,y=null}={}){
   const found=vehicleLibrary?.modelIds().includes(modelId)?modelId:null;
   if(!found)throw new Error('onbekend voertuigmodel '+modelId);
+  if(color==null)color=vehicleLibrary.def(found)?.paint??0x9aa0a6;
   const v=spawnVehicle(taxi?'taxi':'hatch',x,z,yaw,driver,color,police,y,found);
   if(taxi)v.controls?.setIndicator(null);
   return v;
@@ -3107,7 +3108,7 @@ function drawBigMap(){if(!RW.ready)return;
   drawPlayerArrow(ctx,W/2+(p.x-cx)*ppm,H/2+(p.z-cz)*ppm,Math.atan2(Math.sin(heading),-Math.cos(heading)),14);
   ctx.fillStyle='rgba(255,255,255,.9)';ctx.font='900 30px Arial';ctx.textAlign='center';ctx.fillText('N ↑',W-50,46);
   ctx.font='600 14px Arial';ctx.textAlign='left';ctx.fillStyle='rgba(255,255,255,.75)';
-  ctx.fillText('BGT + NWB (CC0) • © OpenStreetMap-bijdragers (ODbL) • scroll = zoom',14,H-14);
+  ctx.fillText('BGT + NWB (CC0) • © OpenStreetMap-bijdragers (ODbL) • 3D BAG door 3DGI et al. (CC BY 4.0) • scroll = zoom',14,H-14);
 }
 /* ================= OPSLAAN / LADEN / START ================= */
 const SAVE_KEY='maassluisViceSaveV1';

@@ -8,8 +8,8 @@ geen nieuwe systeemlogica per auto nodig.
 
 ## 1. Status
 
-- **20 modellen** gebouwd en geïmporteerd: VW Golf, Polo, Transporter; Volvo V60;
-  Mercedes B-Klasse, Vito, Sprinter; BMW 3-serie; Audi A3; Toyota Yaris;
+- **21 modellen** gebouwd en geïmporteerd: VW Golf, Polo, Transporter; Volvo V60;
+  Mercedes B-Klasse, Vito, Sprinter; BMW 3-serie; Audi A3, RS 3 Sportback; Toyota Yaris;
   Renault Clio; Opel Astra; Peugeot 208; Skoda Octavia; Ford Focus; Tesla Model 3;
   Nissan Qashqai; Citroën C3; Kia Picanto; Fiat 500.
 - Ieder model heeft LOD0/LOD1/LOD2, losse deuren/motorkap/kofferbak, draaiende en
@@ -255,3 +255,16 @@ laden (console-error); de CSS-fallback blijft werken.
 - Poly Haven/ambientCG: CC0 (bestaande assets).
 - PDOK BGT: CC0; 3D BAG: CC BY 4.0 (bestaande werelddata).
 - Sketchfab: alleen metadata geraadpleegd; geen bestand gedownload zonder token.
+
+## 8. Sportvariant: Audi RS 3 Sportback (`audi_rs3`)
+
+Toegevoegd naar een referentiefoto (8Y facelift, 2024, Daytona-grijs).
+`body.sport: 'rs'` schakelt in de auteur en de detailatlas in: glanzend zwarte
+singleframe-grille met honingraatribben, brede zijinlaten met lakblad en
+flaplijsten, splitter, sideblades, diffusor met vinnen, twee ovale uitlaten,
+dakspoiler, zwarte spiegelkappen en raamlijsten, 19" Y-spaakvelgen met rode
+remklauwen. `body.plateY`/`body.badgeY` plaatsen kenteken en logo in de grille.
+`paint` (catalogus) is de standaardlak bij `rc.vehicles.spawn('audi_rs3')` zonder
+kleur; in het verkeer krijgt hij gewone EU-lakken (zeldzaam: gewicht 1, ook in
+de `sports`-pool). Motor: 2.5 TFSI vijfcilinder (400 pk), sneller en grippier
+dan de A3. Merklogo is de generieke badge-textuur, niet het echte merklogo.

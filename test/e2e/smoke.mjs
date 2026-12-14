@@ -66,6 +66,12 @@ await step('Maastoren: lobby begaanbaar, lift, bezichtigen en kopen',async()=>{
   assert.deepEqual((await mt()).owned,['maastoren.penthouse']);
   await page.evaluate(()=>window.__maastoren.ride('lobby'));await page.waitForTimeout(4200);await advance(page,400);
   assert.equal((await mt()).unit,'lobby','terug in de lobby');});
+await step('Stadhuisplein: pleinwanden als replica (3D BAG + Mapillary), fotomodel weggesneden',async()=>{
+  const st=await page.evaluate(()=>window.__stats());
+  if(!st.plein?.built)return;
+  assert.equal(st.plein.panden?.panden,7,'panden '+JSON.stringify(st.plein.panden));
+  assert.ok(st.rw.pleinCulled>1000,'fotomodel-driehoeken weg: '+st.rw.pleinCulled);
+  assert.ok(st.plein.vloer?.cells>500,'pleinvloer '+JSON.stringify(st.plein.vloer));});
 await step('geen console-errors',async()=>{assert.deepEqual(g.errors,[]);});
 await step('draw calls onder budget',async()=>{
   const dc=await page.evaluate(()=>window.rc?.performance?.getStats?.().drawCalls??0);
