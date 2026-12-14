@@ -74,7 +74,7 @@ function guessCategory(info){
 }
 
 /** glTF/GLB -> geoptimaliseerde GLB (dedup, prune, weld, WebP-textures ≤ maxTex, meshopt). Retourneert metadata voor het register. */
-export async function optimizeModel(inPath,outPath,{maxTex=1024,meshopt=true}={}){
+export async function optimizeModel(inPath,outPath,{maxTex=1024,meshopt=true,keepAttributes=false}={}){
   const {NodeIO}=await import('@gltf-transform/core');
   const {ALL_EXTENSIONS}=await import('@gltf-transform/extensions');
   const fn=await import('@gltf-transform/functions');
@@ -83,7 +83,7 @@ export async function optimizeModel(inPath,outPath,{maxTex=1024,meshopt=true}={}
   await MeshoptEncoder.ready;await MeshoptDecoder.ready;
   const io=new NodeIO().registerExtensions(ALL_EXTENSIONS).registerDependencies({'meshopt.decoder':MeshoptDecoder,'meshopt.encoder':MeshoptEncoder});
   const doc=await io.read(inPath);
-  const steps=[fn.dedup(),fn.prune(),fn.weld()];
+  const steps=[fn.dedup(),fn.prune({keepAttributes}),fn.weld()];
   try{const sharp=(await import('sharp')).default;steps.push(fn.textureCompress({encoder:sharp,targetFormat:'webp',resize:[maxTex,maxTex]}));}catch{}
   steps.push(fn.quantize());
   await doc.transform(...steps);

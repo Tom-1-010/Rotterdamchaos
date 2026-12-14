@@ -437,14 +437,15 @@
       "category": "vehicle",
       "name": "Audi RS 3 Sportback 8Y facelift",
       "source": {
-        "provider": "rotterdamchaos",
-        "url": "",
-        "author": "Rotterdamchaos (eigen parametrisch model)",
+        "provider": "meshy",
+        "url": "https://www.meshy.ai",
+        "author": "Meshy image-to-3d (taak 01a27293-9fae-7648-a604-ea2382c0b86a) naar foto aangeleverd door de projecteigenaar; bewerkt door Rotterdamchaos",
         "retrieved": "2026-12-14"
       },
       "license": {
-        "id": "CC0",
-        "url": "https://creativecommons.org/publicdomain/zero/1.0/"
+        "id": "Meshy-Pro",
+        "url": "https://www.meshy.ai/terms",
+        "attribution": "Gegenereerd met Meshy (betaald abonnement: eigendom/commercieel gebruik bij de gebruiker). Audi-vormgeving en -logo zijn merkrechten van AUDI AG; de bronfoto is van de projecteigenaar aangeleverd."
       },
       "files": {
         "main": "assets/vehicle/rotterdamchaos/audi_rs3/audi_rs3.glb"
@@ -458,20 +459,20 @@
         {
           "file": "assets/vehicle/rotterdamchaos/audi_rs3/audi_rs3.glb",
           "distance": 0,
-          "triangles": 12026,
-          "drawCalls": 42
+          "triangles": 44017,
+          "drawCalls": 59
         },
         {
           "file": "assets/vehicle/rotterdamchaos/audi_rs3/audi_rs3.lod1.glb",
           "distance": 38,
-          "triangles": 7232,
-          "drawCalls": 32
+          "triangles": 9097,
+          "drawCalls": 5
         },
         {
           "file": "assets/vehicle/rotterdamchaos/audi_rs3/audi_rs3.lod2.glb",
           "distance": 95,
-          "triangles": 3340,
-          "drawCalls": 12
+          "triangles": 5439,
+          "drawCalls": 1
         }
       ],
       "colliders": [
@@ -491,10 +492,6 @@
       ],
       "textures": [
         {
-          "role": "badge",
-          "file": "assets/vehicle/rotterdamchaos/_shared/badges/audi.webp"
-        },
-        {
           "role": "tire_tread",
           "file": "assets/vehicle/rotterdamchaos/_shared/tire_tread.webp"
         },
@@ -503,16 +500,16 @@
           "file": "assets/vehicle/rotterdamchaos/_shared/fabric.webp"
         },
         {
-          "role": "atlas_diffuse",
-          "file": "assets/vehicle/rotterdamchaos/audi_rs3/atlas_diffuse.webp"
+          "role": "meshy_base",
+          "file": "assets/vehicle/rotterdamchaos/audi_rs3/meshy_base.webp"
         },
         {
-          "role": "atlas_lights",
-          "file": "assets/vehicle/rotterdamchaos/audi_rs3/atlas_lights.webp"
+          "role": "meshy_normal",
+          "file": "assets/vehicle/rotterdamchaos/audi_rs3/meshy_normal.webp"
         },
         {
-          "role": "atlas_rm",
-          "file": "assets/vehicle/rotterdamchaos/audi_rs3/atlas_rm.webp"
+          "role": "meshy_mr",
+          "file": "assets/vehicle/rotterdamchaos/audi_rs3/meshy_mr.webp"
         }
       ],
       "materials": [
@@ -528,16 +525,9 @@
         "caliper",
         "tire",
         "rim",
-        "engine",
-        "cargo",
-        "engine_bay",
         "dash",
-        "screen",
-        "plate_light",
-        "taillight",
-        "reverse",
-        "exhaust",
-        "badge"
+        "meshy_body",
+        "taillight"
       ],
       "animations": [],
       "vehicle": {
@@ -594,14 +584,14 @@
         "hatchback",
         "sportauto",
         "benzine",
-        "nederland",
-        "audi"
+        "audi",
+        "meshy"
       ],
       "cost": {
-        "triangles": 12026,
-        "drawCalls": 42,
-        "textureBytes": 31098,
-        "fileBytes": 316704
+        "triangles": 44017,
+        "drawCalls": 59,
+        "textureBytes": 213830,
+        "fileBytes": 1249786
       }
     },
     {

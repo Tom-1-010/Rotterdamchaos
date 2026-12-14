@@ -127,10 +127,10 @@ export const VEHICLES = {
   // `body.sport` schakelt de sportdetails in (authoring.js + detailatlas).
   audi_rs3: {
     brand: 'Audi', model: 'RS 3 Sportback', generation: '8Y facelift', year: 2024, segment: 'C', style: 'hatch',
-    body: {...B.hatch, L: 4.389, W: 1.851, H: 1.436, wb: 2.631, r: .335, sill: .27, belt: .93, hoodF: .68, hoodR: .89, glassR: .07, sport: 'rs', plateY: .40, badgeY: .555},
+    body: {...B.hatch, L: 4.389, W: 1.851, H: 1.436, wb: 2.631, r: .335, sill: .27, belt: .93, hoodF: .68, hoodR: .89, glassR: .07, sport: 'rs', plateY: .466, badgeY: .555, plateZF: 2.17, plateYR: .75, plateZR: 2.12},
     engine: ENGINES.rs5, maxSpeed: 42, accel: 17.2, mass: 1575, grip: 1.16, steerLock: .50, brake: 1.32,
     seats: 5, doors: 5, trunkL: 282, inventoryL: 34, badge: 'audi', plate: 'yellow', paint: 0x4a4e52,
-    tags: ['hatchback', 'sportauto', 'benzine', 'nederland', 'audi'], trafficWeight: 1, parkedWeight: 1,
+    tags: ['hatchback', 'sportauto', 'benzine', 'nederland', 'audi'], trafficWeight: 1, parkedWeight: 1, meshy: true,
   },
   toyota_yaris: {
     brand: 'Toyota', model: 'Yaris', generation: 'XP210', year: 2020, segment: 'B', style: 'compact', body: {...B.compact, L: 3.94, W: 1.75, H: 1.51, wb: 2.51},
