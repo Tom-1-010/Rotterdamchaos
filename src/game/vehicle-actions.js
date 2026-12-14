@@ -21,11 +21,14 @@ export class VehicleActions{
     const p=st.part(key);
     if(!p)return {ok:false,reason:'Dit onderdeel zit niet op deze wagen'};
     const def=st.partDef(key);
-    const opening=!p.open;
+    // de doeldstand telt: een deur die halverwege open/dicht is mag niet "vastklikken"
+    // de stand in p-open is leidend (mid-animatie is p-open al de eindstand van de lopende beweging)
+    const opening=!!st.intent?st.intent(key)!==1:!p.open;
     let res;
     if(opening)res=st.openPart(key,{force});
     else res=st.closePart(key);
     if(!res.ok){this.say(res.reason);return res;}
+    res.closed=!opening;
     if(this.audio?.panel)this.audio.panel[DOOR_SOUND[key]||'door']?.(opening);
     if(res.locked||force){this.alarm(v,def?.kind==='trunk'?'kofferbak':'deur');}
     const vis=this.visuals(v);

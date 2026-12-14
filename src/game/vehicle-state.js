@@ -65,7 +65,7 @@ export class VoertuigOpslag {
     if ((p.damage || 0) >= DAMAGE.ruined && !this.isGlass(key)) return {ok: false, reason: 'Dit onderdeel is total loss'};
     if ((p.damage || 0) >= DAMAGE.jammed && !this.isGlass(key)) return {ok: false, reason: 'Het onderdeel zit klem (schade)'};
     if (this.isLocked(key)) return {ok: false, reason: 'Op slot', locked: true};
-    if (this.isOpen(key)) return {ok: false, reason: 'Al open'};
+    if (p.open) return {ok: false, reason: 'Al open'};
     return {ok: true};
   }
   setLock(key, locked) {
@@ -87,6 +87,8 @@ export class VoertuigOpslag {
     this.alarm = false;
     return {ok: true};
   }
+  /** Doelstand van een onderdeel (0 of 1), ook midden in de animatie. */
+  intent(key) { const p = this.parts[key]; return p ? (p.target ?? (p.open ? 1 : 0)) : 0; }
   /** Probeer te openen (met optioneel geweld: force). Geweld breekt het slot en kan schade geven. */
   openPart(key, {force = false} = {}) {
     const p = this.parts[key], def = this.partDef(key);
@@ -116,7 +118,7 @@ export class VoertuigOpslag {
     if (!p.open) return {ok: false, reason: 'Al dicht'};
     if (this.isBroken(key) && !this.isGlass(key)) return {ok: false, reason: 'Het onderdeel hangt scheef; sluit niet meer'};
     p.open = false; p.target = 0; p.progress = 1;
-    // een object dat uitsteekt houdt de deur tegen
+    // dichtdoen kan ook als het (beschadigde) slot nog dicht is: het slot zelf is dan niet aan de beurt
     this.rev++; this.dirty = true;
     return {ok: true};
   }

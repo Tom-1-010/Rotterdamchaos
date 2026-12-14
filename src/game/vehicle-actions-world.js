@@ -116,7 +116,8 @@ export async function doPartToggle(v,key,force=false){
   }
   await vehicleBusy(v,420);
   const res=vehicleAC.toggle(v,st,key,{force,anim:true});
-  if(res.ok&&(key==='trunk'||key==='hood'))vehicleVisuals.get(v)?.applyState?.();
+  // de animatie loopt in de overlay, maar na het sluiten moet de stand meteen kloppen
+  if(res.ok&&res.closed){const vis=vehicleVisuals.get(v);if(vis)vis.applyState();}
   return res;
 }
 export function doCentralLock(v,locked){
@@ -307,6 +308,23 @@ export function updateCarrying(dt,t){
   void carryHideT;
 }
 // ---- menu ----
+// Kiest een menu-item direct (zelfde pad als de muisklik in vehicle-menu.js): de frame kan het menu
+// hierna niet meer sluiten voordat de actie liep.
+export function chooseVehicleMenu(id){
+  const menu=window.rcVehicleMenu;
+  if(!menu||!menu.open)return false;
+  const i=menu.options().findIndex(o=>o.id===id);
+  if(i<0)return false;
+  return menu.choose(id);
+}
+// Kiest een item zonder frame-onderbreking: menu bouwen en meteen kiezen in één aanroep (tests/API).
+export function chooseVehicleMenuLazy(match){
+  const car=ctx().player.mode==='car'?ctx().player.vehicle:null;
+  if(!openVehicleMenuFor(car))return false;
+  const o=(window.rcVehicleMenu?.options()||[]).find(x=>match(x.label));
+  if(!o)return false;
+  return window.rcVehicleMenu.choose(o.id);
+}
 export function vehicleMenuEntries(v,target=null){
   const st=stateOf(v);
   const near=nearShop();
@@ -372,9 +390,9 @@ export function openVehicleMenuFor(car){
   window.rcVehicleMenu.open(entries,{title,sub:(st.locked?'op slot':'open')+' · eigenaar: '+ownerName(st.owner)},
     id=>{
       const e=entries.find(x=>x.id===id);
+      if(!e||e.disabled){window.rcVehicleMenu.close();return;}
+      try{e.run();}catch(err){console.error('voertuigactie',err);}
       window.rcVehicleMenu.close();
-      if(!e||e.disabled)return;
-      setTimeout(()=>{try{e.run();}catch(err){console.error('voertuigactie',err);}},60);
     });
   return true;
 }

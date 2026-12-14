@@ -41,7 +41,7 @@ import {
 import {
   installVehicleActions,damageVehicleParts,foldOpenParts,vehiclePrompt,interactAction,updateGroundItems,
   updateNpcJobs,maintainNpcJobs,updateCarrying,openVehicleInventory,openVehicleSearch,openVehicleInspect,
-  openVehicleMenu,openVehicleMenuFor,refreshSearchPanel,getPanelVehicle,vehicleAC,vehicleMenuEntries,
+  openVehicleMenu,openVehicleMenuFor,refreshSearchPanel,getPanelVehicle,vehicleAC,vehicleMenuEntries,vehicleActionsStats,chooseVehicleMenu,chooseVehicleMenuLazy,
   doCentralLock,pocketAdd,carryEntry,playerTake,playerPlace,takeFromVehicle
 } from './game/vehicle-actions-world.js';
 import {VehicleVisuals} from './game/vehicle-visuals.js';
@@ -2829,7 +2829,7 @@ function applyLoadedSave(){
   player.armor=clamp(loadedSave.armor||0,0,100);
   player.pocket=Array.isArray(loadedSave.pocket)?loadedSave.pocket.filter(e=>e&&itemExists(e.id)):[];
   // de auto waarin/de buurt waar je geparkeerd stond weer neerzetten; de rest van de inventaris volgt mee
-  const saved=Array.isArray(loadedSave.vehicles)?loadedSave.vehicles.filter(v=>v&&v.uid&&itemExists(v.type)):[];
+  const saved=Array.isArray(loadedSave.vehicles)?loadedSave.vehicles.filter(v=>v&&v.uid&&VSPECS[v.type]):[];
   for(const s of saved){
     const v=spawnVehicle(VSPECS[s.type]?s.type:'hatch',s.x,s.z,s.yaw,'parked',s.color,false,s.y);
     v.uid=s.uid;v.baseUid=s.uid;
@@ -3068,10 +3068,24 @@ window.rcVehicles={
     st.searched.level=Math.max(st.searched?.level||0,job.level||0);
     return {ok:true,found:[...job.found].map(uid=>{const f=st.findEntry(uid);return f?{uid,id:f.entry.id,slot:f.slot.id,hidden:f.entry.hidden,legal:itemDef(f.entry.id).legal}:null;}).filter(Boolean),level:job.level};},
   menu:()=>window.rcVehicleMenu?{open:window.rcVehicleMenu.open,options:window.rcVehicleMenu.options(),context:window.rcVehicleMenu.context()}:null,
+  toggleLock:(i,key,locked)=>{const v=typeof i==='number'?vehicles[i]:window.rcVehicles.forPlayer();return v?stateOf(v).setLock(key,locked):false;},
+  pivot:(i,key)=>{const v=typeof i==='number'?vehicles[i]:window.rcVehicles.forPlayer();if(!v)return null;const p=v.group.userData.parts.panels&&v.group.userData.parts.panels[key];return p?p.pivot.position.toArray().map(n=>+n.toFixed(2)):null;},
+  usage:(i,slot)=>{const v=typeof i==='number'?vehicles[i]:window.rcVehicles.forPlayer();return v&&stateOf(v).slot(slot)?stateOf(v).usage(slot):{volume:0,weight:0};},
+  itemIds:()=>ITEM_IDS,
+  clearSlot:(i,slot)=>{const v=typeof i==='number'?vehicles[i]:window.rcVehicles.forPlayer();if(!v)return 0;const list=stateOf(v).takeAll(slot);return list.length;},
+  setFuel:(i,f)=>{const v=typeof i==='number'?vehicles[i]:window.rcVehicles.forPlayer();if(!v)return null;stateOf(v).fuel.level=Math.max(0,Math.min(1,+f));return stateOf(v).fuel.level;},
+  engineHealth:(i,h)=>{const v=typeof i==='number'?vehicles[i]:window.rcVehicles.forPlayer();if(!v)return null;stateOf(v).engine.health=Math.max(0,Math.min(100,+h));return stateOf(v).engine.health;},
+  openEditor:()=>{if(window.rcVehicleEditor){window.rcVehicleEditor.show();return true;}return false;},
+  editorOpen:()=>!!(window.rcVehicleEditor&&window.rcVehicleEditor.visible),
+  vehicleGround:()=>vehicleActionsStats().ground,
+  npcJobs:()=>vehicleActionsStats().npcJobs,
   pocket:()=>player.pocket||[],
   giveToPocket:(id,qty=1)=>{const e=makeEntry(id,qty);pocketAdd(e);return e;},
   interact:()=>interactAction(),
   openMenu:(i)=>{const v=typeof i==='number'?vehicles[i]:null;return openVehicleMenuFor(v);},
+  choose:(id)=>chooseVehicleMenu(id),
+  chooseLazy:(m)=>chooseVehicleMenuLazy(m),
+  labels:()=>window.rcVehicleMenu?window.rcVehicleMenu.options().map(o=>({id:o.id,label:o.label})):[],
   panels:()=>window.rcVehiclePanels?{open:window.rcVehiclePanels.open,mode:window.rcVehiclePanels.mode}:null,
   onFoot:()=>{if(player.vehicle)exitVehicle(true);return player.mode;},
   stand:(x,z,yaw=0)=>{if(player.vehicle)exitVehicle(true);teleportPlayer(x,z,yaw);return true;},
@@ -3138,6 +3152,7 @@ async function initWorldEngine(){
         entities:()=>({vehicles:vehicles.map((v,i)=>({i,driver:v.driver,police:!!v.isPolice,x:+v.group.position.x.toFixed(2),y:+v.group.position.y.toFixed(2),z:+v.group.position.z.toFixed(2),yaw:+v.yaw.toFixed(3)})),peds:peds.map((p,i)=>({i,x:+p.group.position.x.toFixed(2),y:+p.group.position.y.toFixed(2),z:+p.group.position.z.toFixed(2)}))}),
         teleport:(x,z)=>{player.group.position.set(x,groundHeight(x,z),z);CAM.init=false;return true;}
       }};
+    await import('./editor/vehicle-editor.js');
     const [{createApi},{createEditor}]=await Promise.all([import('./api/index.js'),import('./editor/index.js')]);   // dev-only chunks: niet in het speelpad
     window.rc=createApi(ctx);window.rc._ctx=ctx;ctx.api=window.rc;
     ctx.toggleNpcEditor=toggleNpcEditor;
