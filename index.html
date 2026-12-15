@@ -170,6 +170,21 @@
   #policeBar b{display:grid;place-items:center;width:34px;background:#f3efe3;color:#111;font:900 16px Arial}
   #policeBar span{padding:9px 14px;color:#fff;flex:1}
   #policeBar em{padding:9px 14px;font-style:normal;color:#e86a60}
+
+  /* ---------- WAPENS ---------- */
+  #weaponHud{position:absolute;right:2.4vw;bottom:124px;text-align:right;opacity:0;transition:opacity .2s;text-shadow:0 1px 3px #000,0 1px 7px #000}
+  #weaponHud.on{opacity:1}
+  #weaponName{font:800 12px Arial;letter-spacing:.13em;color:var(--gold);text-transform:uppercase}
+  #weaponAmmo{font:400 30px/1 Impact,'Arial Black',Arial;color:var(--paper);letter-spacing:.02em}
+  #weaponAmmo.reloading{font:700 13px Arial;letter-spacing:.12em;color:var(--gold)}
+  #weaponAmmo.empty{color:#e86a60}
+  body.touch #weaponHud{right:12px;top:112px;bottom:auto}
+  #crosshair{position:absolute;left:50%;top:50%;width:14px;height:14px;transform:translate(-50%,-50%);border:2px solid rgba(255,255,255,.85);border-radius:50%;box-shadow:0 0 0 1px rgba(0,0,0,.55),inset 0 0 0 1px rgba(0,0,0,.45);display:none;pointer-events:none;transition:transform .08s,border-color .08s}
+  #crosshair::after{content:'';position:absolute;left:50%;top:50%;width:2px;height:2px;background:#fff;border-radius:50%;transform:translate(-50%,-50%);box-shadow:0 0 2px #000}
+  #crosshair.on{display:block}
+  #crosshair.aiming{transform:translate(-50%,-50%) scale(.78);border-color:#ffe45e}
+  #crosshair.hit{transform:translate(-50%,-50%) scale(1.25);border-color:#ff6b6b}
+  #btnWeapon{right:104px;bottom:126px;width:54px;height:54px;font-size:13px}
 </style>
 </head>
 <body>
@@ -188,7 +203,7 @@
   </div>
   <div class="t-controls">
     <span><b>WASD</b> lopen / rijden</span><span><b>Shift</b> sprinten</span><span><b>Spatie</b> springen / handrem</span>
-    <span><b>F</b> in- / uitstappen</span><span><b>Muis</b> camera</span><span><b>R</b> radio</span><span><b>M</b> kaart</span>
+    <span><b>1-4</b> wapens</span><span><b>LMB</b> vuren</span><span><b>F</b> in- / uitstappen</span><span><b>Muis</b> camera</span><span><b>R</b> radio</span><span><b>M</b> kaart</span>
   </div>
   <div class="t-foot">HAVEN • KERK • KONINGSPLEIN • SCHEURBRUG • POLITIE ACHTER JE AAN</div>
 </div>
@@ -207,7 +222,9 @@
     <div class="barRow"><div class="blab">VEST</div><div class="bar"><i id="armorFill"></i></div></div>
   </div>
   <div id="speedo"><div class="num" id="speedNum">0</div><div class="unit">KM/U</div></div>
-  <div id="controlsHint"><b>F</b> voertuig &nbsp;<b>R</b> radio &nbsp;<b>M</b> kaart<br><b>LMB</b> mep uitdelen &nbsp;<b>H</b> toeter</div>
+  <div id="weaponHud"><div id="weaponName">Vuisten</div><div id="weaponAmmo">—</div></div>
+  <div id="crosshair"></div>
+  <div id="controlsHint"><b>1-4</b> wapen &nbsp;<b>LMB</b> vuren &nbsp;<b>C</b> herladen &nbsp;<b>Q</b> wisselen<br><b>F</b> voertuig &nbsp;<b>R</b> radio &nbsp;<b>M</b> kaart &nbsp;<b>H</b> toeter</div>
   <div id="prompt"></div>
   <div id="interact"><div><b>G</b>groeten</div><div><b>T</b>flirten</div><div><b>V</b>uitschelden</div></div>
   <div id="policeBar"></div>
@@ -218,6 +235,7 @@
 <div id="touchUI">
   <div id="joyBase"><div id="joyNob"></div></div>
   <button class="tbtn" id="btnAct">ACTIE</button>
+  <button class="tbtn" id="btnWeapon">WAPEN</button>
   <button class="tbtn" id="btnJump">SPRING</button>
   <button class="tbtn" id="btnRadio">♪</button>
 </div>
@@ -231,7 +249,10 @@
     <tr><td><b>SPATIE</b></td><td>springen / handrem in auto</td></tr>
     <tr><td><b>F</b></td><td>in- of uitstappen</td></tr>
     <tr><td><b>MUIS</b></td><td>camera draaien (slepen) · scroll = zoom</td></tr>
-    <tr><td><b>LINKSMUIS</b></td><td>mep uitdelen als je te voet bent</td></tr>
+    <tr><td><b>1 2 3 4</b></td><td>vuisten · pistool · pomp shotgun · uzi</td></tr>
+    <tr><td><b>LINKSMUIS</b></td><td>vuren of mep uitdelen (ingedrukt houden = automatisch bij de uzi)</td></tr>
+    <tr><td><b>RECHTERMUIS</b></td><td>richten (rustiger schot en kleiner richtkruis)</td></tr>
+    <tr><td><b>Q / C</b></td><td>wapen wisselen / herladen</td></tr>
     <tr><td><b>H</b></td><td>toeteren</td></tr>
     <tr><td><b>O</b></td><td>ambient occlusion (grafische kwaliteit) aan/uit</td></tr>
     <tr><td><b>R</b></td><td>radiozender wisselen</td></tr>
