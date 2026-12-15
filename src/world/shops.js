@@ -28,6 +28,8 @@ export async function registerShops(RW, url) {
       (RW.emcZones?.length && inZones(x, z, RW.emcZones)) || (RW.pleinZones?.length && inZones(x, z, RW.pleinZones)))) continue;
     const [ox, oz] = localToWorld(I, I.door.u, -I.hd - 1.4);
     I.floor = RW.groundAt(ox, oz) + .06; I.ceil = I.floor + CEIL_H;
+    // BGT-contour (met luifel/arcade) ligt soms meters vóór de 3D BAG-gevel: deurcorridor ruimer
+    I.doorReach = 6.5;
     I.shop = true; I.layout = furnish(I.kind, I.hw, I.hd, I.id);
     RW.addInterior(I);
     // vaste inrichting als botsing (toonbanken, schappen, koelingen)
@@ -217,3 +219,5 @@ export function shopCamera(id, mode = 'buiten') {
     : (() => { const [x, z] = localToWorld(I, I.door.u, -I.hd - 9); return {position: [x, RWr.groundAt(x, z) + 1.7, z], target: P(I.door.u, -I.hd, 1.8)}; })();
 }
 export function shopSpot(id) { const I = SHOPS.list.find(s => s.id === id || s.name === id); return I ? localToWorld(I, I.door.u, -I.hd + 1.2) : null; }
+// startpunt op straat recht voor de deur, kijkend naar binnen (smoke-test: naar binnen lopen)
+export function shopOutside(id, d = 3) { const I = SHOPS.list.find(s => s.id === id || s.name === id) || (id === undefined ? SHOPS.list[0] : null); if (!I) return null; const [x, z] = localToWorld(I, I.door.u, -I.hd - d); return {x, z, yaw: I.yaw, name: I.name}; }

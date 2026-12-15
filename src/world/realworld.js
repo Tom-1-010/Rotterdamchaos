@@ -216,7 +216,7 @@ function inDoor(x, z) {
   for (const I of RW.interiors) {
     if (!I.door || I.level) continue;
     const [u, v] = toLocal(I, x, z);
-    if (Math.abs(u - I.door.u) < I.door.w / 2 && v > -I.hd - 2.2 && v < -I.hd + 1.2) return true;
+    if (Math.abs(u - I.door.u) < I.door.w / 2 && v > -I.hd - (I.doorReach || 2.2) && v < -I.hd + 1.2) return true;
   }
   return false;
 }

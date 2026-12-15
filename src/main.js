@@ -35,7 +35,8 @@ import {buildStadhuisplein,setPleinNight,pleinUpdate,SKIHUT,pleinInfo} from './w
 import {doelwaterLOD,buildDoelwater,setDoelwaterNight,doelwaterUpdate,doelwaterInfo,DW} from './world/doelwater.js';
 import {meentLOD,buildMeent,setMeentNight,meentUpdate,meentInfo,MG} from './world/meent-garage.js';
 import {buildMaastoren,updateMaastoren,setMaastorenNight,maastorenSpot,mtInfo} from './world/maastoren.js';
-import {shopsInfo,shopCamera,shopSpot} from './world/shops.js';
+import {shopsInfo,shopCamera,shopSpot,shopOutside} from './world/shops.js';
+import {KUBUS} from './world/kubus.js';
 import {UNITS as MT_UNITS,LIFT_STOPS as MT_STOPS,liftSpot as mtLiftSpot,liftFloorAt as mtFloorAt,boxWorld as mtBoxWorld,MT} from './world/maastoren-data.js';
 import {createPropertyStore} from './game/property.js';
 import {createMaastorenUI} from './game/maastoren-ui.js';
@@ -3764,7 +3765,7 @@ window.__debugView=v=>{
 };
 window.__stopPose=name=>stopSignPose(name);
 // begaanbare winkels (shops.js): info, camerastandpunt en speler naar binnen
-window.__shops={info:()=>shopsInfo(),camera:(id,mode)=>shopCamera(id,mode),spot:id=>shopSpot(id)};
+window.__shops={info:()=>shopsInfo(),camera:(id,mode)=>shopCamera(id,mode),spot:id=>shopSpot(id),outside:(id,d)=>shopOutside(id,d),kubus:()=>({cubes:KUBUS.cubes,supers:KUBUS.supers,edge:KUBUS.edge})};
 window.__stats=()=>({calls:renderer.info.render.calls,tris:renderer.info.render.triangles,geos:renderer.info.memory.geometries,texs:renderer.info.memory.textures,
   rw:RW.stats,trams:tramInfo(),boats:boatInfo(),plein:pleinInfo,doelwater:doelwaterInfo,meent:meentInfo,shops:shopsInfo().built,structure:(RW.structures&&RW.structures.zoneAt(player.group.position.x,player.group.position.y-.1,player.group.position.z)?.zone.name)||null,interior:(RW.interiorAt&&RW.interiorAt(player.group.position.x,player.group.position.z)?.name)||null,vehicles:vehicles.length,peds:peds.length,cyclists:cyclists.length,player:player.group.position.toArray().map(v=>+v.toFixed(1))});
 // testhaak: wat ligt er onder schermpunt (nx, ny in -1..1)?
