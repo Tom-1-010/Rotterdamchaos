@@ -365,7 +365,9 @@ export function buildStorefronts(ch, RW) {
       // terras (horeca) of plantenbak voor de pui, alleen als er ruim stoep is
       const tx2 = F(( u0 + u1) / 2, 0, 2.6), tx4 = F((u0 + u1) / 2, 0, 4.2);
       const yawF = Math.atan2(nx, nz);
-      if ([0, 1].includes(inter) && k !== doorMod && !inPlein(mx, mz) && walk(RW.surf(tx2[0], tx2[2])) && walk(RW.surf(tx4[0], tx4[2]))) terr.push([tx2[0], RW.groundAt(tx2[0], tx2[2]), tx2[2], yawF + (hash(id + k * 3) - .5) * .4]);
+      // niet elk horecamodule krijgt een terras: maximaal 20 per chunk en ~55% kans, anders liepen
+      // er honderden tafels per straat (miljoenen driehoeken) en oogde het minder geloofwaardig.
+      if ([0, 1].includes(inter) && terr.length < 20 && k !== doorMod && hash(id * 29 + k * 7) < .55 && !inPlein(mx, mz) && walk(RW.surf(tx2[0], tx2[2])) && walk(RW.surf(tx4[0], tx4[2]))) terr.push([tx2[0], RW.groundAt(tx2[0], tx2[2]), tx2[2], yawF + (hash(id + k * 3) - .5) * .4]);
       else if (hash(id * 13 + k) < .25) { const pp = F(u0 + .45, 0, .55); if (walk(RW.surf(pp[0], pp[2]))) plant.push([pp[0], RW.groundAt(pp[0], pp[2]), pp[2], yawF + Math.PI / 2]); }
       count++;
     }

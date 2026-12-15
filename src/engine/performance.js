@@ -7,6 +7,14 @@ export const PROFILES={
   ultra: {name:'ultra', maxPixelRatio:2,   shadowSize:4096, shadowOn:true, viewDistance:420,trafficTarget:20,pedLimit:48,ao:true, detailRadius:160,animHzFar:6}
 };
 export const PROFILE_ORDER=['low','medium','high','ultra'];
+export const BASE_VIEW_DISTANCE=330;
+
+/** Effectieve zichtschaal t.o.v. het referentieprofiel. Puur en idempotent: dezelfde state geeft altijd dezelfde schaal. */
+export function effectiveViewScale(state,baseDistance=BASE_VIEW_DISTANCE){
+  const view=Number.isFinite(state?.viewDistance)?state.viewDistance:baseDistance;
+  const scale=Number.isFinite(state?.viewScale)?state.viewScale:1;
+  return Math.max(.25,Math.min(2,(view/baseDistance)*scale));
+}
 
 /** Kiest een startprofiel uit apparaatinformatie (conservatief; de controller corrigeert verder). */
 export function detectProfile({mobile=false,cores=4,memoryGB=4,gpu='',width=1280}={}){

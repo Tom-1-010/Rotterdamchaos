@@ -64,7 +64,10 @@ for(const sc of spec.scenes){
     await page.waitForTimeout(250);
   }
   await advance(page,o.settleMs);
-  const file=`${sc.name}.png`;await page.screenshot({path:path.join(cur,file)});
+  const file=`${sc.name}.png`;
+  // Software-WebGL (SwiftShader) kan op drukke stadsgezichten tientallen seconden per frame nodig hebben;
+  // de standaard Playwright-timeout van 30 s is daar te kort voor.
+  await page.screenshot({path:path.join(cur,file),timeout:+(process.env.RC_SHOT_TIMEOUT||180000)});
   await page.evaluate(()=>rc.camera.release());
   const png=readPng(path.join(cur,file)),metrics=analyze(png),findings=judge(metrics,spec.thresholds);
   const rec={name:sc.name,desc:sc.desc,file:`current/${file}`,metrics,findings,consoleErrors:g.errors.slice(errBefore)};

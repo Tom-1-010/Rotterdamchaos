@@ -251,6 +251,8 @@ export class VehicleLibrary {
       const clone = src.clone(true);
       clone.name = 'lod' + l; clone.visible = l === 0;
       applyMaterials(clone);
+      // LOD2 is ver (> ~80 m): schaduw valt daar niet meer op en de schaduwpas wordt korter
+      if (l === 2) clone.traverse(o => { if (o.isMesh) o.castShadow = false; });
       root.add(clone); lodGroups.push(clone);
     }
     const parts = {lodLevel: 0, lodGroups, paintMaterials: [inst.paint, inst.paintPlain], wheelR: def.body.r, cabZ: 0, seatOffsets: {}};
@@ -355,7 +357,9 @@ export class VehicleLibrary {
     if (override !== null && override !== undefined) level = Math.max(0, Math.min(2, override | 0));
     else if (!force) {
       const d = camera.position.distanceTo(v.group.position);
-      level = d > 92 ? 2 : d > 34 ? 1 : 0;
+      // Iets eerder terugschakelen dan voorheen (was 34/92 m): met 40+ voertuigen in beeld scheelt
+      // dit aanzienlijk wat driehoeken en draw calls op de drukke straten; de spelerauto blijft LOD0.
+      level = d > 78 ? 2 : d > 30 ? 1 : 0;
     }
     if (parts.lodLevel !== level) parts.setLOD(level);
   }

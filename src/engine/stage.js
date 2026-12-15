@@ -9,6 +9,10 @@ renderer.setPixelRatio(Math.min(devicePixelRatio,innerWidth<820?1.5:2));
 renderer.setSize(innerWidth,innerHeight);
 renderer.shadowMap.enabled=true;
 renderer.shadowMap.type=THREE.PCFSoftShadowMap;
+// Schaduwmap niet elk frame opnieuw renderen: de hoofdlus zet needsUpdate om de andere frame
+// (en altijd bij vaste tijdstappen/tests), wat de schaduwpas op echte GPU's ongeveer halveert.
+renderer.shadowMap.autoUpdate=false;
+renderer.shadowMap.needsUpdate=true;
 renderer.outputColorSpace=THREE.SRGBColorSpace;
 renderer.toneMapping=THREE.ACESFilmicToneMapping;
 renderer.toneMappingExposure=1.0;
