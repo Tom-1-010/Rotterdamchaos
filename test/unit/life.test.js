@@ -100,6 +100,11 @@ test('Rocketbox skeleton reaches for food, resets and hides the prop',()=>{
   assert.ok(lip.distanceTo(p.prop.position)<.22);
   clearPose(p);assert.ok(!p.prop.visible);
   assert.ok(base.equals(bones.Bip01_R_UpperArm.quaternion));
+  // stadsbewoner die op zijn telefoon kijkt (activiteit 'phone') gebruikt hetzelfde gebaar
+  p.life.mode='walk';p.activity='phone';
+  express(p,new T.Vector3());
+  assert.equal(p.prop.name,'call');assert.ok(p.prop.visible);
+  clearPose(p);assert.ok(!p.prop.visible);
 });
 test('vehicle bumper in either direction, misses and overpasses',()=>{
   const v={group:new T.Group(),speed:16,len:4,wid:2};

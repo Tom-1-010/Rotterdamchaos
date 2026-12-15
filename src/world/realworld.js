@@ -12,6 +12,7 @@ import {mergeGeometries} from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import {buildProps, updatePropsNight} from './streetprops.js';
 import {loadEmcData, EMC_URL, prepareZones, cullGeometry, cullGeometryBy} from './emc-data.js';
 import {services, buildStorefronts, updateStorefrontsNight} from './storefronts.js';
+import {registerPlaces, clearPlaces, cornerPlaces} from './places.js';
 import {registerStadhuisplein} from './stadhuisplein.js';
 import {registerDoelwater} from './doelwater.js';
 import {registerMeent} from './meent-garage.js';
@@ -1260,7 +1261,11 @@ async function loadGroundChunk(ch) {
     const props = buildProps(ch, RW);
     if (props) group.add(props);
     // winkelpuien op straatniveau
+    ch.places = [];
     try { const sf = buildStorefronts(ch, RW); if (sf) group.add(sf); } catch (e) { console.warn('winkelpuien', ch.key, e); }
+    // plekken waar bewoners blijven hangen: terrasstoelen, winkelpuien en straathoeken
+    try { ch.places.push(...cornerPlaces(RW, ch)); } catch (e) { console.warn('straathoeken', ch.key, e); }
+    registerPlaces(ch.key, ch.places);
     scene.add(group);
     ch.ground = group; ch.gState = 2;
     // verre grond blijft als vangnet onder het detail (gaten in de BGT-vlakken), iets verzonken
@@ -1268,12 +1273,15 @@ async function loadGroundChunk(ch) {
     RW.stats.ground++;
   } catch (e) {
     console.warn('grond', ch.key, e);
+    clearPlaces(ch.key);
     ch.gState = 0;
   }
 }
 function unloadGroundChunk(ch) {
   for(const site of ch.services||[])services.delete(site);
   ch.services=null;
+  clearPlaces(ch.key);
+  ch.places=null;
   if (ch.ground) {
     scene.remove(ch.ground);
     ch.ground.traverse(o => {

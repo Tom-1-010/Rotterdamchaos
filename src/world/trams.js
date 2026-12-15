@@ -6,6 +6,7 @@
 // OpenStreetMap-stop_positions via Overture (public/world/osm.json).
 import * as THREE from 'three';
 import {stopsAlongPath, linesOnRoute, terminus} from './osm-data.js';
+import {registerPlaces} from './places.js';
 
 const TRAM_W = 2.4, FLOOR = .32, ROOF = 3.32;
 const SECTIONS = [{len: 10.6, nose: 1}, {len: 8.6, nose: 0}, {len: 10.6, nose: -1}]; // nose: 1 voor, -1 achter
@@ -489,6 +490,7 @@ function buildStopSigns(RW, osmStops) {
   const poleMat = new THREE.MeshStandardMaterial({color: 0x6f7378, roughness: .5, metalness: .6});
   const mats = new Map();
   const placed = [];
+  const waits = [];
   // dichtstbijzijnde spoorrichting voor het wegzetten naast het spoor
   const near = (x, z) => {
     let best = null, bd = 1e9;
@@ -524,7 +526,19 @@ function buildStopSigns(RW, osmStops) {
     const bm = new THREE.Mesh(board, mats.get(key)); bm.position.set(0, 2.55, .06); g.add(bm);
     g.userData.stop = name;
     stopSigns.add(g);
+    // passagiers wachten op het perron naast de haltepaal, kijkend naar het spoor
+    const fx = Math.cos(g.rotation.y), fz = -Math.sin(g.rotation.y);
+    const toward = Math.atan2(P.p[i * 3] - sx, P.p[i * 3 + 2] - sz);
+    for (const off of [-1.35, 1.35]) {
+      const wx = sx + fx * off, wz = sz + fz * off;
+      if (RW.water?.(wx, wz) || RW.solidAt?.(wx, wz) || RW.structures?.at?.(wx, wz, 1.5)) continue;
+      if (![1, 2, 6].includes(RW.surf?.(wx, wz))) continue;
+      const wy = RW.height ? RW.height(wx, wz, P.p[i * 3 + 1] + 1) : y;
+      if (!Number.isFinite(wy)) continue;
+      waits.push({kind: 'tram', x: wx, y: wy, z: wz, yaw: toward, name, activity: 'stand'});
+    }
   }
+  registerPlaces('tramhaltes', waits);
 }
 // cirkels langs alle trams voor botsingen (x, z, r)
 export function tramCircles(out = []) {

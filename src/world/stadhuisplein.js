@@ -10,6 +10,7 @@ import {hash, Parts, instances, canvasTex} from './parts.js';
 import {mergeGeometries} from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import {buildPleinPanden, setPandenNight, pandRings} from './stadhuisplein-panden.js';
 import {buildVloer} from './stadhuisplein-vloer.js';
+import {terraceSeats, registerPlaces} from './places.js';
 
 /* ---------------- gemeten geometrie ---------------- */
 export const PLEIN = {
@@ -272,6 +273,15 @@ export function buildStadhuisplein(scene, RW) {
   }
   pleinInfo.tables = terr.length;
   instances(group, RW.models.terrace_set, terr);
+  {
+    const places = terraceSeats(terr);
+    const [mx, mz] = PLEIN.monument, my = gy(mx, mz);
+    for (let k = 0; k < 10; k++) {
+      const a = k / 10 * Math.PI * 2 + .3;
+      places.push({kind: 'bench', x: mx + Math.sin(a) * 2.65, y: my, z: mz + Math.cos(a) * 2.65, yaw: a, activity: 'sit'});
+    }
+    registerPlaces('stadhuisplein', places);
+  }
 
   // ---- ronde zitbank om de grote boom op de hoek met de Coolsingel (Mapillary 2020: lichte natuursteen, ±0,45 m hoog) ----
   {

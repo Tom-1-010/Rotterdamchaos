@@ -22,7 +22,7 @@ export function clearPose(p){
 const a=new T.Vector3(),b=new T.Vector3(),origin=new T.Vector3(),target=new T.Vector3();
 const q=new T.Quaternion(),parent=new T.Quaternion();
 export function express(p,camera){
-  const l=p.life,ch=p.ch,m=l.mode,B=ch.bones;
+  const l=p.life,ch=p.ch,m=l.mode==='walk'&&p.activity==='phone'?'call':l.mode,B=ch.bones;
   if(ch.group.position.distanceToSquared(camera)>45**2)return;
   const using=props[m]&&l.conscious&&(!['eat','drink'].includes(m)||l.bag.get(Number(m==='drink')));
   const t=l.elapsedClock+l.pending;

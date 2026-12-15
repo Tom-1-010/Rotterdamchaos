@@ -13,7 +13,9 @@ import {PerformanceController,detectProfile,PROFILES,effectiveViewScale} from '.
 import {cranes,dynamicProps,flags,lampPools,peds,pickups,ships,vehicles} from './entities/registry.js';
 import {resetFollow,followDistance} from './engine/follow-camera.js';
 import {createLife,advance,impact,witness,vehicleContact} from './game/life.js';
-import {destination} from './game/errands.js';
+import {destination,route} from './game/errands.js';
+import {placesNear} from './world/places.js';
+import {desiredAmbient,chooseAmbientSpots} from './game/streetlife.js';
 import {clearPose,express,editor} from './game/life-view.js';
 import {createInventory} from './game/inventory.js';
 import {WEAPONS,WEAPON_ORDER,createWeaponState,spreadDirections,raySphereHit,rangeFalloff} from './game/weapons.js';
@@ -788,6 +790,15 @@ function pedTargetPoint(ped){
   return {x:ped.toX,z:ped.toZ};
 }
 const copLines=['Goedemiddag.','Alles in orde hier?','Rustig aan, hè.','Mag ik even uw legitimatie?','Wij houden een oogje in het zeil.'];
+// Laat een stadsbewoner zijn plek (terrasstoel, halte, winkelpui, stoep) los.
+// retire=true zet hem om in een gewone voetganger die buiten beeld opruimt.
+function releasePedSpot(ped,retire=false){
+  const s=ped.spot;
+  const was=!!s||!!ped.ambient;
+  if(s&&s.takenBy===ped)s.takenBy=null;
+  ped.spot=null;ped.away=false;ped.returnPath=null;ped.returnDeadline=0;ped.activity=null;
+  if(retire&&was){ped.ambient=false;ped.leaveRetire=true;}
+}
 function spawnPed(x,z,opts={}){
   const ch=opts.rider||(opts.cop?makeCharacter({outfit:'police',female:Math.random()<.25,skin:choice(pedSkins.slice(0,6)),shirt:0x1b2536,pants:0x1b2536,hair:choice([0x20140c,0x3b2616,0x111111]),shoe:0x0c0c0e,scale:rand(.97,1.04),build:rand(.98,1.08)}):makeCharacter({
     skin:choice(pedSkins),shirt:choice(pedShirts),pants:choice(pedPants),
@@ -802,6 +813,7 @@ function spawnPed(x,z,opts={}){
     state:'walk',stateT:0,fleeDir:new THREE.Vector3(1,0,0),vel:new THREE.Vector3(),
     segFrom:null,segTo:null,fromX:x,fromZ:z,toX:x,toZ:z,segLen:1,
     downT:0,talkCool:rand(5,30),isCop:!!opts.cop,
+    spot:null,activity:null,away:false,ambient:false,leaveRetire:false,
   };
   if(ped.nodeKey){
     const n=nodes.get(ped.nodeKey);
@@ -825,6 +837,7 @@ function spawnPedAtDoor(v,flee=false){
 function startPedFlee(ped,fromPos){
   ped.route=null;
   if(ped.state==='down')return;
+  if(ped.spot||ped.ambient)releasePedSpot(ped,true);
   const dx=ped.group.position.x-fromPos.x,dz=ped.group.position.z-fromPos.z;
   const L=Math.hypot(dx,dz)||1;
   ped.fleeDir.set(dx/L,0,dz/L);
@@ -845,6 +858,7 @@ function reportIncident(ped){
 }
 function knockPed(ped,byExplosion=false,speed=byExplosion?19:7){
   if(ped.state==='down')return;
+  if(ped.spot||ped.ambient)releasePedSpot(ped,true);
   clearPose(ped);
   impact(ped.life,speed);reportIncident(ped);
   if(ped.ch.real)ped.ch.mixer.update(.016); // nooit in T-pose bevriezen
@@ -855,6 +869,7 @@ function knockPed(ped,byExplosion=false,speed=byExplosion?19:7){
   if(Math.random()<.4&&player.mode==='car')showSubtitle(choice(['Auw! Mijn enkel!','Ben je gek geworden?!','Dat ga ik melden!','Mijn boodschappen!']),1800);
 }
 function resetPed(ped){
+  if(ped.spot||ped.ambient)releasePedSpot(ped,true);
   ped.ch.frozen=false;
   ped.route=null;
   let target=null;
@@ -915,22 +930,85 @@ function think(p,dt,distance,effort){
     else if(l.mode==='drink'&&l.bag.get(1))AudioSys.beep(190,.16,'sine',.04);
   }
 }
+function ambientCount(){
+  let n=0;
+  for(const ped of peds)if(ped.ambient&&ped.spot&&ped.spot.alive)n++;
+  return n;
+}
+function ambientActivity(place){
+  if(place.activity==='sit')return Math.random()<.16?'phone':'sit';
+  return Math.random()<.55?'phone':'stand';
+}
+function spawnAmbientPed(place){
+  const {x,z}=place;
+  if(inWater(x,z,place.y)||pointInAnyCollider(x,z,.35))return null;
+  const ped=spawnPed(x,z,{});
+  ped.ambient=true;ped.spot=place;place.takenBy=ped;ped.away=false;
+  ped.activity=ambientActivity(place);
+  ped.yaw=place.yaw;ped.group.rotation.set(0,place.yaw,0);
+  ped.group.position.set(x,.116+groundHeight(x,z,place.y),z);
+  ped.nodeKey=null;ped.targetKey=null;ped.prevKey=null;ped.segFrom=null;ped.segTo=null;
+  return ped;
+}
+let streetT=0;
+// Bevolkt de openbare plekken rond de speler: terrasgasten, wachtenden bij haltes,
+// etalagekijkers en mensen op de stoep. Zij leven mee met honger, dorst, letsel en misdaad.
+function maintainStreetLife(dt){
+  if(!RW.ready||IS_DEV_WORLD||!nodeList.length)return;
+  streetT-=dt;
+  if(streetT>0)return;
+  streetT=.75;
+  const pp=player.group.position;
+  const hour=((G.timeMinutes/60)%24+24)%24;
+  const target=desiredAmbient(PERF.pedLimit,hour);
+  let have=ambientCount();
+  if(have>=target||peds.length>=40+target+6)return;
+  const near=placesNear(pp.x,pp.z,95);
+  const picks=chooseAmbientSpots(near,{x:pp.x,z:pp.z,radius:95,count:Math.min(target-have,3),hour,minDistance:8});
+  for(const place of picks){
+    if(spawnAmbientPed(place))have++;
+    if(have>=target)break;
+  }
+}
+function streetStats(){
+  const pp=player.group.position;
+  const near=placesNear(pp.x,pp.z,120);
+  const kinds={};
+  for(const p of near)kinds[p.kind]=(kinds[p.kind]||0)+1;
+  let ambient=0,seated=0,standing=0,away=0;
+  for(const ped of peds){
+    if(!ped.ambient)continue;
+    ambient++;
+    if(ped.away)away++;
+    if(ped.activity==='sit')seated++;else if(ped.activity)standing++;
+  }
+  return {ambient,seated,standing,away,spots:near.length,kinds};
+}
 function updatePeds(dt){
   const pp=player.group.position;
   for(const ped of peds){
     const pos=ped.group.position;
     const life=ped.life,distance=pos.distanceTo(pp);
     if((ped.crashed&&distance>180)||(ped.bike&&(distance>240||life.dead&&distance>75))){
+      if(ped.spot||ped.ambient)releasePedSpot(ped,true);
       scene.remove(ped.group);
       if(ped.bike)scene.remove(ped.bike.group);
       ped.retired=true;continue;
     }
+    // stadsbewoners en vertrokken gasten ruimen buiten de directe omgeving op
+    if((ped.ambient&&distance>150)||(ped.leaveRetire&&distance>120&&ped.state!=='down')){
+      if(ped.spot||ped.ambient)releasePedSpot(ped,true);
+      scene.remove(ped.group);
+      ped.retired=true;continue;
+    }
+    if(ped.spot&&!ped.spot.alive)releasePedSpot(ped,true);
     think(ped,dt,distance,ped.effort||0);
     ped.effort=0;
     if(distance>240&&ped.state==='down'){
       ped.life=createLife();resetPed(ped);continue;
     }
     if(!life.mobility&&ped.state!=='down'){
+      if(ped.spot||ped.ambient)releasePedSpot(ped,true);
       ped.state='down';ped.downT=1;ped.ch.frozen=true;
     }
     ped.talkCool-=dt;
@@ -958,11 +1036,51 @@ function updatePeds(dt){
       ped.ch.want='sit';ped.ch.current.stop();ped.ch.current=ped.ch.actions.sit.reset().play();
       cyclists.push(bike);ped.retired=true;continue;
     }
-    const goal=ped.state==='flee'&&life.damage<25?null:destination(ped,blocked,distance>75);
-    if(goal){
+    const hasSpot=!!(ped.spot&&ped.spot.alive);
+    let goal=ped.state==='flee'&&life.damage<25?null:destination(ped,blocked,distance>75);
+    let linger=false;
+    // Naar de winkel of een melding geweest? Wandel terug naar de gereserveerde plek.
+    if(hasSpot&&ped.away&&life.mode==='walk'&&ped.state==='walk'){
+      const s=ped.spot;
+      if(Math.hypot(pos.x-s.x,pos.z-s.z)<1.15){
+        ped.away=false;ped.returnPath=null;linger=true;
+      }else{
+        if(!ped.returnPath||G.elapsed>(ped.returnDeadline||0)){
+          ped.returnPath=route(pos,{x:s.x,z:s.z},blocked);
+          ped.returnDeadline=G.elapsed+25;
+          if(!ped.returnPath||!ped.returnPath.length){releasePedSpot(ped,true);goal=null;}
+        }
+        if(ped.returnPath&&ped.returnPath.length){
+          let next=ped.returnPath.at(-1);
+          while(ped.returnPath.length>1&&Math.hypot(next.x-pos.x,next.z-pos.z)<.55){
+            ped.returnPath.pop();next=ped.returnPath.at(-1);
+          }
+          if(Math.hypot(s.x-pos.x,s.z-pos.z)<1.15){
+            ped.away=false;ped.returnPath=null;linger=true;
+          }else goal=next;
+        }
+      }
+    }
+    if(hasSpot&&!ped.away){
+      if(life.mode==='walk'&&!goal)linger=true;
+      else if(goal===pos&&['eat','drink','watch','call','rest','seek'].includes(life.mode))linger=true;
+    }
+    if(linger){
+      ped.state='walk';
+      const s=ped.spot;
+      pos.x=s.x;pos.z=s.z;
+      pos.y=.116+groundHeight(s.x,s.z,s.y);
+      ped.group.rotation.x=0;
+      if(!(ped.pauseT>0)&&life.mode!=='watch'&&life.mode!=='call'){
+        ped.yaw=s.yaw;ped.group.rotation.y=s.yaw;
+      }
+      if(ped.activity==='sit')poseSeated(ped.ch);else poseReset(ped.ch);
+    }else if(goal){
       ped.state='walk';ped.targetKey=null;ped.segFrom=null;
-      if(goal!==pos)moveDir=new THREE.Vector3(goal.x-pos.x,0,goal.z-pos.z).normalize();
-      else poseReset(ped.ch);
+      if(goal!==pos){
+        if(hasSpot&&!ped.away){ped.away=true;ped.returnPath=null;ped.returnDeadline=0;}
+        moveDir=new THREE.Vector3(goal.x-pos.x,0,goal.z-pos.z).normalize();
+      }else poseReset(ped.ch);
     }else if(ped.state==='flee'){
       ped.stateT-=dt;
       moveDir=ped.fleeDir;moveSpeed=4.4;
@@ -1034,8 +1152,8 @@ function updatePeds(dt){
     if(oldY-pos.y>1.8)knockPed(ped,false,Math.sqrt(19.62*(oldY-pos.y)));
     // te ver van de speler: terugzetten in de buurt (voetgangers volgen de speler door de stad)
     if(dist2d(pos.x,pos.z,pp.x,pp.z)>240&&ped.state!=='flee'){resetPed(ped);continue;}
-    // zachte botsing met speler (te voet)
-    if(player.mode==='foot'){
+    // zachte botsing met speler (te voet); gasten op hun plek blijven zitten/staan
+    if(player.mode==='foot'&&!ped.spot){
       const dx=pos.x-pp.x,dz=pos.z-pp.z,d=Math.hypot(dx,dz);
       if(d<.9&&d>.01){pos.x+=dx/d*(.9-d)*.5;pos.z+=dz/d*(.9-d)*.5;}
     }
@@ -3216,7 +3334,7 @@ function nearestTalkPed(maxD=3.6){
 }
 function talkTo(kind){
   const ped=nearestTalkPed();if(!ped)return;
-  const who=ped.isCop?'AGENT':'VOORBIJGANGER';
+  const who=ped.isCop?'AGENT':ped.activity==='sit'?'TERRASGAST':ped.spot?.kind==='tram'?'REIZIGER':ped.spot?.kind==='shop'?'WINKELKLANT':ped.spot?.kind==='corner'?'BUURTBEWONER':'VOORBIJGANGER';
   if(ped.isCop){
     if(kind==='greet'){showSubtitle(choice(copLines),2000,who);ped.pauseT=Math.max(1.5,playGesture(ped.ch,'wave'));}
     else if(kind==='flirt')showSubtitle('Dat laat ik maar even voor wat het is.',2200,who);
@@ -3652,6 +3770,7 @@ function simulate(nowMs,step,render=true){
       if(dw){if(dw.entered)showToast('Politiebureau Doelwater','Doelwater 5 • '+dw.label,2400);else if(dw.left)showToastSmall('Doelwater');else showToastSmall(dw.label);}
       if(mg){if(mg.entered)showToast('Parkeergarage Meent','Binnenrotte 15 • '+mg.label,2400);else if(mg.left)showToastSmall('Meent');else showToastSmall(mg.label);}}
     maintainCyclists(dt);
+    maintainStreetLife(dt);
     updateCyclists(dt);
     updatePeds(dt);
     maintainParked(dt);
@@ -3673,7 +3792,17 @@ function simulate(nowMs,step,render=true){
   }
   if(render){
     for(const v of vehicles)v.group.visible=v.group.position.distanceToSquared(camera.position)<450*450;
-    for(let pi=0;pi<peds.length;pi++){const ped=peds[pi];ped.group.visible=pi<PERF.pedLimit&&ped.group.position.distanceToSquared(camera.position)<180*180;}
+    // Dichtstbijzijnde voetgangers en stadsbewoners binnen de profielgrens tekenen (niet op arrayvolgorde)
+    {
+      const limit=PERF.pedLimit,near=[];
+      for(const ped of peds){
+        ped.group.visible=false;
+        const d2=ped.group.position.distanceToSquared(camera.position);
+        if(d2<180*180)near.push([d2,ped]);
+      }
+      if(near.length<=limit)for(const [,ped] of near)ped.group.visible=true;
+      else{near.sort((a,b)=>a[0]-b[0]);for(let i=0;i<limit;i++)near[i][1].group.visible=true;}
+    }
     if(worldEngine)worldEngine.runtime.update(player.group.position.x,player.group.position.z,camera.position);
     if(!IS_DEV_WORLD){updateRealWorld(camera,dt,t,nightFactor);updateEmc(camera);updateMaastoren(camera,player.group.position);}
     // Schaduwmap: bij vaste tijdstappen (tests/API) altijd vers; in de rAF-lus om de andere frame.
@@ -3710,7 +3839,7 @@ window.__debugView=v=>{
 };
 window.__stopPose=name=>stopSignPose(name);
 window.__stats=()=>({calls:renderer.info.render.calls,tris:renderer.info.render.triangles,geos:renderer.info.memory.geometries,texs:renderer.info.memory.textures,
-  rw:RW.stats,trams:tramInfo(),boats:boatInfo(),plein:pleinInfo,doelwater:doelwaterInfo,meent:meentInfo,structure:(RW.structures&&RW.structures.zoneAt(player.group.position.x,player.group.position.y-.1,player.group.position.z)?.zone.name)||null,interior:(RW.interiorAt&&RW.interiorAt(player.group.position.x,player.group.position.z)?.name)||null,vehicles:vehicles.length,peds:peds.length,cyclists:cyclists.length,player:player.group.position.toArray().map(v=>+v.toFixed(1))});
+  rw:RW.stats,trams:tramInfo(),boats:boatInfo(),plein:pleinInfo,doelwater:doelwaterInfo,meent:meentInfo,structure:(RW.structures&&RW.structures.zoneAt(player.group.position.x,player.group.position.y-.1,player.group.position.z)?.zone.name)||null,interior:(RW.interiorAt&&RW.interiorAt(player.group.position.x,player.group.position.z)?.name)||null,vehicles:vehicles.length,peds:peds.length,cyclists:cyclists.length,streetlife:streetStats(),player:player.group.position.toArray().map(v=>+v.toFixed(1))});
 // testhaak: wat ligt er onder schermpunt (nx, ny in -1..1)?
 window.__pick=(nx,ny)=>{
   const rc=new THREE.Raycaster();rc.setFromCamera(new THREE.Vector2(nx,ny),camera);

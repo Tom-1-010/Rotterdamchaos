@@ -9,6 +9,7 @@
 import * as THREE from 'three';
 import {pointGrid} from './osm-data.js';
 import {inPlein} from './stadhuisplein.js';
+import {terraceSeats} from './places.js';
 
 const SURF = {ASPHALT: 0, KLINKER: 1, TILES: 2, BIKE: 3, PAVING: 6, BUILDING: 11, WATER: 8};
 const SHOPS = [
@@ -257,7 +258,7 @@ export function buildStorefronts(ch, RW) {
   const B = {glass: new Buf(true), frame: new Buf(), plinth: new Buf(), sign: new Buf(), awning: new Buf()};
   const walk = s => s === SURF.TILES || s === SURF.PAVING || s === SURF.KLINKER;
   let count = 0;
-  const terr = [], plant = [];
+  const terr = [], plant = [], browse = [];
   // echte zaaknamen: alleen een eigen bordatlas als er POI's in (de buurt van) dit vak liggen
   const P = poisFor(RW), used = new Set(), labels = [], cellOf = new Map();
   const hasReal = P && P.list.some(p => p[0] > x0 - 10 && p[0] < x0 + CS + 10 && p[1] > z0 - 10 && p[1] < z0 + CS + 10);
@@ -335,6 +336,9 @@ export function buildStorefronts(ch, RW) {
           services.add(site);
           (ch.services??=[]).push(site);
         }
+        // voor de deur: een klant die de etalage bekijkt of staat te wachten (geen terras hier)
+        { const [bx,by,bz]=F(ds+dw/2,0,1.9);
+          browse.push({kind:'shop',x:bx,y:by,z:bz,yaw:Math.atan2(-nx,-nz),name,activity:'stand'}); }
         panes.push([ds, ds + dw, .02, 2.45, 1]);
         boxLocal(B.frame, F, ds - .06, ds, 0, H, -.02, .12); boxLocal(B.frame, F, ds + dw, ds + dw + .06, 0, H, -.02, .12);
         boxLocal(B.frame, F, ds, ds + dw, 2.45, H, -.02, .11);
@@ -395,6 +399,7 @@ export function buildStorefronts(ch, RW) {
   };
   inst(RW.models.terrace_set, terr);
   inst(RW.models.planter, plant);
+  if (terr.length || browse.length) ch.places = [...(ch.places || []), ...terraceSeats(terr), ...browse];
   return g;
 }
 export function updateStorefrontsNight(f) {
