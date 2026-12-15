@@ -18,7 +18,7 @@ import {registerDoelwater} from './doelwater.js';
 import {registerMeent} from './meent-garage.js';
 import {Structures, pointInPoly as inPoly, distToPolyEdge} from './structures.js';
 import {registerMaastoren} from './maastoren.js';
-import {registerShops, updateShops} from './shops.js';
+import {registerShops, updateShops, SHOPS} from './shops.js';
 import {registerKubus, setKubusNight} from './kubus.js';
 import {loadPleinPanden} from './stadhuisplein-panden.js';
 import {centerline, heightProfile, locate, atS, HALF_WIDTH} from './erasmus-geom.js';
@@ -1464,7 +1464,7 @@ export function updateRealWorld(camera, dt, t, night = 0) {
   }
   want.sort((a, b) => a[0] - b[0]);
   // openstaand streamwerk (testhaak: visuele QA wacht tot dit 0 is)
-  RW.stats.pending = loading + groundReady.length + want.length + hiQueue.length + hiInFlight + hiReady.length;
+  RW.stats.pending = loading + groundReady.length + want.length + hiQueue.length + hiInFlight + hiReady.length + (SHOPS.pending || 0);
   for (const [, ch] of want) {
     if (loading >= 3 || loading + groundReady.length >= GROUND_MAX_OUTSTANDING) break;
     loading++;

@@ -64,7 +64,8 @@ vec3 fRoom(vec2 p,vec3 d,float id,float lit,out float depthLight){
 const FRAG_MAIN = /* glsl */`
 float fGlass=0.,fRough=.9,fMetal=0.;vec3 fEmit=vec3(0.);
 {
-  float L=vFA.x,style=floor(vFA.y+.5),seed=vFA.z,flags=vFA.w;
+  // gehele waarden afronden: geïnterpoleerde varyings zijn niet exact (29 → 28,9999 gaf per pixel andere bits = korrelruis)
+  float L=vFA.x,style=floor(vFA.y+.5),seed=floor(vFA.z+.5),flags=floor(vFA.w+.5);
   float street=fBit(flags,1.),party=fBit(flags,2.),shop=fBit(flags,4.),ribbon=fBit(flags,8.);
   float bayW=vFB.x,floorH=vFB.y,plinthH=vFB.z,topH=vFB.w,winW=vFD.x,winH=vFD.y,mat=floor(vFD.z+.5);
   float u=vFU.x,v=vFU.y;
@@ -160,7 +161,7 @@ float fGlass=0.,fRough=.9,fMetal=0.;vec3 fEmit=vec3(0.);
         float fascia=step(ph-.75,pv);
         float g=fBox(vec2(mod7,pv),vec2(.25,.35),vec2(6.95,ph-.85),fw*1.2)*edge;
         float door=fBox(vec2(mod7,pv),vec2(2.95,.02),vec2(4.25,2.35),fw);
-        vec3 signC=vec3(fH1(pid*3.),fH1(pid*5.),fH1(pid*7.));signC=mix(vec3(.08),signC,.75);
+        vec3 signC=vec3(fH1(pid*3.),fH1(pid*5.),fH1(pid*7.));signC=mix(vec3(dot(signC,vec3(.333))),signC,.55);signC=mix(vec3(.08),signC,.7);
         c=mix(vec3(.12,.12,.13)*(.8+.4*grime),signC*.7,fascia);
         float letters=step(.55,fN2(vec2(mod7*6.,pv*8.)))*fBox(vec2(mod7,pv),vec2(1.,ph-.62),vec2(6.2,ph-.18),fw)*step(.5,fH1(pid));
         c=mix(c,vec3(.95,.93,.88),letters*.9*fine);
@@ -224,7 +225,7 @@ export function facadeMaterial() {
       .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\ntotalEmissiveRadiance+=fEmit;')
       .replace('#include <lights_fragment_end>', '#include <lights_fragment_end>\nreflectedLight.indirectSpecular*=1.+fGlass*1.4;\nreflectedLight.directDiffuse*=1.-fGlass*.9;');
   };
-  m.customProgramCacheKey = () => 'rc-facade-v3';
+  m.customProgramCacheKey = () => 'rc-facade-v4';
   m.extensions = {derivatives: true};
   material = m;
   return m;

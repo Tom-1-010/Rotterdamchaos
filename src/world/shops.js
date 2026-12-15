@@ -197,6 +197,7 @@ export function updateShops(scene, camera, dt, nightF = 0) {
     if (I.group && d > BUILD_OUT) disposeShop(I);
   }
   near.sort((a, b) => a[0] - b[0]);
+  SHOPS.pending = near.filter(([d, I]) => d < BUILD_IN && !I.group).length;
   setFacadeCuts(near.slice(0, MAX_FACADE_CUTS).map(n => n[1]));
   if (!SHOPS.building) {
     const next = near.find(([d, I]) => d < BUILD_IN && !I.group);
