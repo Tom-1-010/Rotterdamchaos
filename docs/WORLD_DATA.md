@@ -125,3 +125,20 @@ node tools/worldgen/facade-build.mjs                     # → public/world/faca
   Regen tekent strepen rond de camera (één drawcall) en maakt straten nat, met donkere poriën en spiegelende plassen
   (`RW.setWet`, alle `antiTile`-grondmaterialen). Straten drogen langzaam op. Het weer wisselt vanzelf (niet bij bevroren
   tijd). Sturen kan via `rc.lighting.set({weather:'regen'})` of `window.__weather('bewolkt', true)`.
+
+## Begaanbare winkels (fase E)
+
+`node tools/worldgen/shops-build.mjs [--max 60]` koppelt OSM-zaken (`osm.json` → `pois`, via Overture, ODbL) aan de
+3D BAG-voetafdruk achter de dichtstbijzijnde straatgevel en past daar een binnenruimte in (`src/world/shops-plan.js`,
+puur, getest in `test/unit/shops.test.js`). Uitvoer: `public/world/shops.json`. Selectie: drukste winkelstraten eerst,
+met een maximum per soort (super, kebab, snack, café, koffie, bakker, winkel, drogist).
+
+Runtime (`src/world/shops.js`):
+- `registerShops` (in `loadRealWorld`, na het gevelindex) registreert elk interieur met `RW.addInterior` (botsing,
+  vloerhoogte, camera). Panden met fotomodel, Stadhuisplein-replica's, Erasmus MC en bestaande interieurs worden overgeslagen.
+- De gevelshader snijdt ter plaatse de pui weg (`setFacadeCuts`, max. 8 dichtstbijzijnde winkels binnen 160 m).
+- Binnen 70 m wordt de winkel gebouwd: glazen pui met deur en naambord, vloer, wanden, plafondpanelen en inrichting per
+  soort (Sketchfab-modellen + Meshy-generaties, op aanvraag geladen via `RW.loadModel`); boven 110 m opgeruimd.
+- Testhaak: `window.__shops.info()`, `.camera(id,'buiten'|'binnen')`, `.spot(id)`; `?shops=0` zet het uit.
+
+Beperking: binnenkant is een interpretatie (geen echte interieurfoto's); bovenverdiepingen blijven dicht.

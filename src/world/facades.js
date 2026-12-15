@@ -13,7 +13,12 @@ export const facadeUniforms = {
   uInterior: {value: .5},    // daglicht in de kamers (volgt de zon)
   uWet: {value: 0},          // regen: donkerder, glanzender
   uTime: {value: 0},
+  // begaanbare winkels: tot 8 uitsnedes (georiënteerde dozen) waar de gevel wegvalt, zie shops.js
+  uCutA: {value: Array.from({length: 8}, () => new THREE.Vector4())},   // cx, cz, cos(yaw), sin(yaw)
+  uCutB: {value: Array.from({length: 8}, () => new THREE.Vector4())},   // hw, hd, vloer, plafond
+  uCutN: {value: 0},
 };
+export const MAX_FACADE_CUTS = 8;
 
 const VERT_PARS = /* glsl */`
 attribute vec4 _fa;attribute vec4 _fb;attribute vec3 _fc;attribute vec4 _fd;
@@ -25,6 +30,7 @@ vFW=(modelMatrix*vec4(transformed,1.)).xyz;
 `;
 
 const FRAG_PARS = /* glsl */`
+uniform vec4 uCutA[8];uniform vec4 uCutB[8];uniform int uCutN;
 uniform float uNight;uniform float uInterior;uniform float uWet;uniform float uTime;
 varying vec2 vFU;varying vec4 vFA;varying vec4 vFB;varying vec3 vFC;varying vec4 vFD;varying vec3 vFW;varying vec3 vFN;
 float fH1(float n){return fract(sin(n*127.1)*43758.5453);}
@@ -183,6 +189,21 @@ float fGlass=0.,fRough=.9,fMetal=0.;vec3 fEmit=vec3(0.);
 }
 `;
 
+// gevel wegsnijden voor begaanbare winkels (de winkel heeft een eigen pui met deur)
+const FRAG_CUT = /* glsl */`
+for(int i=0;i<8;i++){if(i>=uCutN)break;vec4 a=uCutA[i],b=uCutB[i];vec2 d=vFW.xz-a.xy;
+ float u=d.x*a.z-d.y*a.w,v=d.x*a.w+d.y*a.z;
+ if(abs(u)<b.x&&v>-b.y-1.2&&v<b.y&&vFW.y>b.z-1.8&&vFW.y<b.w)discard;}
+`;
+export function setFacadeCuts(list) {
+  const n = Math.min(list.length, MAX_FACADE_CUTS);
+  for (let i = 0; i < n; i++) {
+    const I = list[i];
+    facadeUniforms.uCutA.value[i].set(I.cx, I.cz, Math.cos(I.yaw), Math.sin(I.yaw));
+    facadeUniforms.uCutB.value[i].set(I.hw, I.hd, I.floor, I.ceil);
+  }
+  facadeUniforms.uCutN.value = n;
+}
 let material = null, roofMaterial = null;
 export function facadeMaterial() {
   if (material) return material;
@@ -192,13 +213,14 @@ export function facadeMaterial() {
     sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\n' + VERT_PARS)
       .replace('#include <project_vertex>', '#include <project_vertex>\n' + VERT_MAIN);
     sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\n' + FRAG_PARS)
+      .replace('#include <clipping_planes_fragment>', '#include <clipping_planes_fragment>\n' + FRAG_CUT)
       .replace('#include <map_fragment>', '#include <map_fragment>\n' + FRAG_MAIN)
       .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nroughnessFactor=fRough;')
       .replace('#include <metalnessmap_fragment>', '#include <metalnessmap_fragment>\nmetalnessFactor=fMetal*(1.-fGlass);')
       .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\ntotalEmissiveRadiance+=fEmit;')
       .replace('#include <lights_fragment_end>', '#include <lights_fragment_end>\nreflectedLight.indirectSpecular*=1.+fGlass*1.4;\nreflectedLight.directDiffuse*=1.-fGlass*.9;');
   };
-  m.customProgramCacheKey = () => 'rc-facade-v1';
+  m.customProgramCacheKey = () => 'rc-facade-v2';
   m.extensions = {derivatives: true};
   material = m;
   return m;

@@ -64,3 +64,11 @@ export function robustColor(samples, fallback = [.56, .5, .44]) {
   const g = lum(col); col = col.map(v => g + (v - g) * .85);
   return {color: col.map(v => +Math.min(1, Math.max(0, v)).toFixed(3)), glass: +dark.toFixed(3)};
 }
+
+// Landmarks die (tot fase C) het fotomodel houden: BAG-pand-id's, gecontroleerd op bouwjaar en hoogte
+export const KEEP_PHOTO = {
+  '0599100100007493': 'Markthal (2014)', '0599100000701291': 'Kubuswoningen (1984)', '0599100000642847': 'Blaaktoren/Potlood (1984)',
+  '0599100100007430': 'Rotterdam Centraal (2014)', '0599100000701897': 'Stadhuis (1920)', '0599100000767596': 'Postkantoor Coolsingel (1915)',
+  '0599100000690521': 'Witte Huis (1897)', '0599100000702379': 'Laurenskerk', '0599100000642881': 'Hotel New York (1901)',
+  '0599100000661084': 'Euromast (1960)',
+};

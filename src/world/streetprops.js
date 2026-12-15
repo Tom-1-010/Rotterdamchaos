@@ -320,6 +320,7 @@ function roadYaw(x, z) {
 }
 
 /* ---------- instancing ---------- */
+const SHELTER_YAW = 0; // draaiing van het Sketchfab-bushokje t.o.v. het procedurele (open kant naar de weg)
 const _m = new THREE.Matrix4(), _q = new THREE.Quaternion(), _p = new THREE.Vector3(), _s = new THREE.Vector3(), _e = new THREE.Euler();
 function inst(geo, mat, items, {shadow = true, receive = true, colors = null} = {}) {
   if (!items.length) return null;
@@ -373,14 +374,19 @@ export function buildProps(ch, RW) {
       add(inst(geo, mat, list.filter(([x, z]) => !RW.solidAt(x, z)).map(([x, z, i]) => [x, y(x, z), z, yawFn ? yawFn(x, z, i) : hash(i) * 6.28]), {shadow}));
     };
     const along = (x, z) => roadYaw(x, z).yaw;
-    simple(b.bollard, lib.bollard, lib.metal, null, false);
-    simple(b.container, lib.container, lib.metal, along);
+    // Amsterdammertjes: Sketchfab-model (zie public/models/props/CREDITS.md), anders procedureel
+    if (b.bollard && RW.models.amsterdammertje) add(modelInst(RW.models.amsterdammertje, b.bollard.filter(([x, z]) => !RW.solidAt(x, z)).map(([x, z, i]) => [x, y(x, z), z, hash(i) * 6.28]), false));
+    else simple(b.bollard, lib.bollard, lib.metal, null, false);
+    // ondergrondse containers: inwerpzuil (Meshy, fase F) als die geladen is
+    if (b.container && RW.models.underground_bin) add(modelInst(RW.models.underground_bin, b.container.filter(([x, z]) => !RW.solidAt(x, z)).map(([x, z]) => [x, y(x, z), z, along(x, z)])));
+    else simple(b.container, lib.container, lib.metal, along);
     simple(b.bikelocker, lib.locker, lib.metal, along);
     simple(b.meter, lib.meter, lib.metal, along, false);
     simple(b.flag, lib.flag, lib.plastic, null, false);
     if (b.cabinet) add(modelInst(RW.models.utility_box, b.cabinet.filter(([x, z]) => !RW.solidAt(x, z)).map(([x, z]) => [x, y(x, z), z, along(x, z)])));
     if (b.bin) add(modelInst(RW.models.trash_can, b.bin.filter(([x, z]) => !RW.solidAt(x, z)).map(([x, z, i]) => [x, y(x, z), z, hash(i) * 6.28, .9]), false));
-    if (b.guidepost) {
+    if (b.guidepost && RW.models.bike_signpost) add(modelInst(RW.models.bike_signpost, b.guidepost.map(([x, z]) => [x, y(x, z), z, along(x, z)]), false));
+    else if (b.guidepost) {
       const items = b.guidepost.map(([x, z]) => [x, y(x, z), z, along(x, z)]);
       add(inst(lib.gp.pole, lib.metal, items, {shadow: false}));
       if (!lib.bladeMat) lib.bladeMat = new THREE.MeshStandardMaterial({map: lib.tex.blade, roughness: .5});
@@ -394,6 +400,8 @@ export function buildProps(ch, RW) {
     }
     if (b.shelter) {
       const items = b.shelter.map(([x, z]) => { const r = roadYaw(x, z); return [x, y(x, z), z, r.toRoad]; });
+      if (RW.models.bus_shelter) add(modelInst(RW.models.bus_shelter, items.map(it => [it[0], it[1], it[2], it[3] + SHELTER_YAW])));
+      else {
       if (!lib.glassMat) {
         lib.glassMat = new THREE.MeshPhysicalMaterial({color: 0xdfe8ea, roughness: .05, transmission: 0, transparent: true, opacity: .28, envMapIntensity: 1.2, depthWrite: false});
         lib.adMat = new THREE.MeshStandardMaterial({map: lib.tex.adpanel, emissive: 0xffffff, emissiveMap: lib.tex.adpanel, emissiveIntensity: .25, roughness: .3});
@@ -402,6 +410,7 @@ export function buildProps(ch, RW) {
       add(inst(lib.sh.frame, lib.metal, items));
       add(inst(lib.sh.glass, lib.glassMat, items, {shadow: false}));
       add(inst(lib.sh.ad, lib.adMat, items, {shadow: false}));
+      }
     }
     // verkeerslichten: per binnenkomende tak een paal rechts van de weg, 8 m voor het kruispunt
     if (b.junction) {
@@ -431,7 +440,7 @@ export function buildProps(ch, RW) {
     }
     // geparkeerde fietsen in rijtjes op de stoep
     if (b.bikes) {
-      const items = [], cols = [], racks = [];
+      const items = [], cols = [], racks = [], scooters = [], bins = [];
       const palette = [0x1c1c1c, 0x1c1c1c, 0x2a3d5c, 0x5a1d1d, 0x2c4a33, 0xd8d4c8, 0x6a6a66, 0x3a2a20];
       for (const i of b.bikes) {
         const n = RW.roads[i], o = RW.roads[n[4][0] ?? [...RW.undirected[i]][0]];
@@ -450,9 +459,18 @@ export function buildProps(ch, RW) {
           if (k % 2 === 0) racks.push([px + dx * .37, y(px, pz), pz + dz * .37, Math.atan2(rx, rz), 1, 0]);
           cols.push(new THREE.Color(palette[Math.floor(hash(i * 11 + k) * palette.length)]));
         }
+        // aan het eind van het rijtje soms een scooter, elders een paar kliko's tegen de gevel
+        const ex = n[0] + dx * (6 + cnt * .75 + .6) + rx * (off + 1.3), ez = n[1] + dz * (6 + cnt * .75 + .6) + rz * (off + 1.3);
+        if (hash(i * 17) < .3 && !RW.solidAt(ex, ez)) scooters.push([ex, y(ex, ez), ez, Math.atan2(rx, rz) + (hash(i * 19) - .5) * .4]);
+        if (hash(i * 23) < .25) for (let k = 0; k < 1 + Math.floor(hash(i * 29) * 3); k++) {
+          const bx = n[0] - dx * (2 + k * .65) + rx * (off + 3.2), bz = n[1] - dz * (2 + k * .65) + rz * (off + 3.2);
+          if (!RW.solidAt(bx, bz) && RW.solidAt(bx + rx * 1.2, bz + rz * 1.2)) bins.push([bx, y(bx, bz), bz, Math.atan2(-rx, -rz) + (hash(i + k * 7) - .5) * .3]);
+        }
       }
       add(inst(lib.bike, lib.bikeMat, items, {colors: cols}));
       add(inst(lib.rack, lib.metal, racks));
+      if (RW.models.scooter) add(modelInst(RW.models.scooter, scooters));
+      if (RW.models.wheelie_bin) add(modelInst(RW.models.wheelie_bin, bins, false));
     }
     // wegmarkeringen: onderbroken middenlijn op tweerichtingswegen met asfalt
     if (b.edge) {

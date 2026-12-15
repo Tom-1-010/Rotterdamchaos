@@ -18,6 +18,7 @@ import {registerDoelwater} from './doelwater.js';
 import {registerMeent} from './meent-garage.js';
 import {Structures, pointInPoly as inPoly, distToPolyEdge} from './structures.js';
 import {registerMaastoren} from './maastoren.js';
+import {registerShops, updateShops} from './shops.js';
 import {loadPleinPanden} from './stadhuisplein-panden.js';
 import {centerline, heightProfile, locate, atS, HALF_WIDTH} from './erasmus-geom.js';
 import {buildTerraceModel} from './terrace-set.js';
@@ -854,6 +855,8 @@ export async function loadRealWorld(ctx, onProgress = () => {}) {
   step(.12, 'straatmeubilair');
   RW.models = {};
   await Promise.all(['utility_box', 'trash_can', 'shrub', 'bench', 'terrace_set', 'planter', 'barrel', 'wood_table', 'stool', 'bar_stool', 'hanging_lamp', 'chalkboard',
+    // straatmeubilair NL (Sketchfab, licentie per model in registry.json)
+    'amsterdammertje', 'bus_shelter', 'bike_signpost', 'scooter', 'wheelie_bin', 'underground_bin',
     // politiebureau Doelwater (Poly Haven CC0 + eigen Meshy-generaties)
     'office_desk', 'drawer_cabinet', 'potted_plant', 'potted_plant2', 'steel_shelves', 'desk_lamp', 'wall_clock', 'extinguisher', 'sofa', 'coffee_table',
     'school_chair', 'cardboard_box', 'laptop', 'office_chair', 'monitor', 'locker', 'cell_toilet', 'water_cooler', 'copier'].map(async id => {
@@ -882,6 +885,10 @@ export async function loadRealWorld(ctx, onProgress = () => {}) {
       RW.facadeMask = makeMask(await loadRaster(WURL + 'facades/mask.png'), fi.x0, fi.z0);
       RW.facadeIndex = fi;
     } catch (e) { console.warn('gevels niet geladen', e); }
+    // begaanbare winkels in echte zaken (shops.js); ?shops=0 = uit
+    if (RW.facadeIndex && (typeof location === 'undefined' || new URLSearchParams(location.search).get('shops') !== '0')) {
+      try { await registerShops(RW, WURL + 'shops.json'); } catch (e) { console.warn('winkels', e); }
+    }
   }
   // bruggen en gebouwen: alles laden (lage textuur) zodat de skyline altijd zichtbaar is
   const jobs = [...brIndex.chunks.map(c => ({kind: 'bridges', c})), ...bIndex.chunks.map(c => ({kind: 'buildings', c})),
@@ -923,6 +930,10 @@ async function loadSky(ctx) {
 }
 
 RW.extractModel = g => extractModel(g);
+// los propmodel op aanvraag (gedeeld, gecachet): interieurs laden hun inrichting pas als je in de buurt komt
+const modelPromises = {};
+RW.loadModel = id => RW.models?.[id] ? Promise.resolve(RW.models[id]) : (modelPromises[id] = modelPromises[id] ||
+  gltf.loadAsync(MURL + id + '.glb').then(g => (RW.models[id] = extractModel(g))).catch(e => { console.warn('model', id, e); return null; }));
 function extractModel(g) {
   const geos = [], mats = [];
   g.scene.updateMatrixWorld(true);
@@ -1104,7 +1115,8 @@ async function loadFacadeChunk(info) {
     const geo = bakeWorld(src.geometry, src.matrixWorld);
     if (RW.emcZones?.length) cullGeometry(geo, RW.emcZones);
     if (RW.pleinZones?.length) cullGeometry(geo, RW.pleinZones);
-    if (RW.interiors.length) cullGeometryBy(geo, (x, y, z) => { const I = RW.interiorAt(x, z, -.8); return !!I && y < I.ceil + .4; });
+    // winkels (shops.js) niet: daar snijdt de gevelshader alleen de pui weg, de rest van het pand blijft staan
+    if (RW.interiors.length) cullGeometryBy(geo, (x, y, z) => { const I = RW.interiorAt(x, z, -.8); return !!I && !I.shop && y < I.ceil + .4; });
     if (RW.structures.list.length) cullGeometryBy(geo, (x, y, z) => RW.structures.culls(x, y, z));
     if (!(geo.index ? geo.index.count : geo.attributes.position.count)) continue;
     const walls = src.name === 'walls' || src.parent?.name === 'walls' || !!geo.attributes._fa;
@@ -1399,6 +1411,7 @@ export function updateRealWorld(camera, dt, t, night = 0) {
   if (!RW.ready) return;
   updatePropsNight(night, dt);
   updateStorefrontsNight(night);
+  updateShops(scene, camera, dt, night);
   if (waterMat) {
     const u = waterMat.userData.u, su = skyMat.uniforms;
     u.wTime.value = t;

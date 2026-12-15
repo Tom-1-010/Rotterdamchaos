@@ -54,6 +54,396 @@
       ]
     },
     {
+      "id": "meshy.bar_taps",
+      "category": "prop",
+      "name": "tapzuil met drie kranen",
+      "source": {
+        "provider": "meshy",
+        "url": "https://www.meshy.ai",
+        "retrieved": "2026-12-15",
+        "author": "Meshy text-to-3D (projecteigenaar)"
+      },
+      "license": {
+        "id": "Meshy-Generated",
+        "url": "https://www.meshy.ai/terms-of-use",
+        "attribution": "Meshy text-to-3D, taak 01a279af-20a7-7387-9500-00c8cae627bd"
+      },
+      "files": {
+        "main": "models/props/bar_taps.glb"
+      },
+      "tags": [
+        "model",
+        "meshy",
+        "bar_taps"
+      ],
+      "cost": {
+        "triangles": 5934,
+        "drawCalls": 1,
+        "textureBytes": 149674,
+        "fileBytes": 289208
+      },
+      "dimensions": {
+        "width": 0.428,
+        "height": 0.55,
+        "depth": 0.293
+      },
+      "materials": [
+        ""
+      ],
+      "animations": []
+    },
+    {
+      "id": "meshy.bread_rack",
+      "category": "prop",
+      "name": "broodrek met broden",
+      "source": {
+        "provider": "meshy",
+        "url": "https://www.meshy.ai",
+        "retrieved": "2026-12-15",
+        "author": "Meshy text-to-3D (projecteigenaar)"
+      },
+      "license": {
+        "id": "Meshy-Generated",
+        "url": "https://www.meshy.ai/terms-of-use",
+        "attribution": "Meshy text-to-3D, taak 01a279af-d00b-746b-9258-b35266c4f275"
+      },
+      "files": {
+        "main": "models/props/bread_rack.glb"
+      },
+      "tags": [
+        "model",
+        "meshy",
+        "bread_rack"
+      ],
+      "cost": {
+        "triangles": 15000,
+        "drawCalls": 1,
+        "textureBytes": 220808,
+        "fileBytes": 463612
+      },
+      "dimensions": {
+        "width": 1.314,
+        "height": 2,
+        "depth": 0.443
+      },
+      "materials": [
+        ""
+      ],
+      "animations": []
+    },
+    {
+      "id": "meshy.clothes_rack",
+      "category": "prop",
+      "name": "kledingrek met kleding",
+      "source": {
+        "provider": "meshy",
+        "url": "https://www.meshy.ai",
+        "retrieved": "2026-12-15",
+        "author": "Meshy text-to-3D (projecteigenaar)"
+      },
+      "license": {
+        "id": "Meshy-Generated",
+        "url": "https://www.meshy.ai/terms-of-use",
+        "attribution": "Meshy text-to-3D, taak 01a279af-968a-73a1-a9bc-652be2a46823"
+      },
+      "files": {
+        "main": "models/props/clothes_rack.glb"
+      },
+      "tags": [
+        "model",
+        "meshy",
+        "clothes_rack"
+      ],
+      "cost": {
+        "triangles": 15000,
+        "drawCalls": 1,
+        "textureBytes": 294286,
+        "fileBytes": 625392
+      },
+      "dimensions": {
+        "width": 1.434,
+        "height": 1.6,
+        "depth": 0.409
+      },
+      "materials": [
+        ""
+      ],
+      "animations": []
+    },
+    {
+      "id": "meshy.doner_grill",
+      "category": "prop",
+      "name": "verticale dönergrill met vleeskegel",
+      "source": {
+        "provider": "meshy",
+        "url": "https://www.meshy.ai",
+        "retrieved": "2026-12-15",
+        "author": "Meshy text-to-3D (projecteigenaar)"
+      },
+      "license": {
+        "id": "Meshy-Generated",
+        "url": "https://www.meshy.ai/terms-of-use",
+        "attribution": "Meshy text-to-3D, taak 01a279af-1fa5-728d-b308-b88cd5619a6e"
+      },
+      "files": {
+        "main": "models/props/doner_grill.glb"
+      },
+      "tags": [
+        "model",
+        "meshy",
+        "doner_grill"
+      ],
+      "cost": {
+        "triangles": 10000,
+        "drawCalls": 1,
+        "textureBytes": 69248,
+        "fileBytes": 176940
+      },
+      "dimensions": {
+        "width": 0.489,
+        "height": 1,
+        "depth": 0.548
+      },
+      "materials": [
+        ""
+      ],
+      "animations": []
+    },
+    {
+      "id": "meshy.espresso_machine",
+      "category": "prop",
+      "name": "espressomachine (twee groepen)",
+      "source": {
+        "provider": "meshy",
+        "url": "https://www.meshy.ai",
+        "retrieved": "2026-12-15",
+        "author": "Meshy text-to-3D (projecteigenaar)"
+      },
+      "license": {
+        "id": "Meshy-Generated",
+        "url": "https://www.meshy.ai/terms-of-use",
+        "attribution": "Meshy text-to-3D, taak 01a279af-2005-7626-942f-a7e5f1f0b787"
+      },
+      "files": {
+        "main": "models/props/espresso_machine.glb"
+      },
+      "tags": [
+        "model",
+        "meshy",
+        "espresso_machine"
+      ],
+      "cost": {
+        "triangles": 8000,
+        "drawCalls": 1,
+        "textureBytes": 144528,
+        "fileBytes": 256732
+      },
+      "dimensions": {
+        "width": 0.779,
+        "height": 0.52,
+        "depth": 0.534
+      },
+      "materials": [
+        ""
+      ],
+      "animations": []
+    },
+    {
+      "id": "meshy.fruit_stand",
+      "category": "prop",
+      "name": "groente- en fruitkraam met kratten",
+      "source": {
+        "provider": "meshy",
+        "url": "https://www.meshy.ai",
+        "retrieved": "2026-12-15",
+        "author": "Meshy text-to-3D (projecteigenaar)"
+      },
+      "license": {
+        "id": "Meshy-Generated",
+        "url": "https://www.meshy.ai/terms-of-use",
+        "attribution": "Meshy text-to-3D, taak 01a279af-968b-75eb-afad-47d21381b19b"
+      },
+      "files": {
+        "main": "models/props/fruit_stand.glb"
+      },
+      "tags": [
+        "model",
+        "meshy",
+        "fruit_stand"
+      ],
+      "cost": {
+        "triangles": 14988,
+        "drawCalls": 1,
+        "textureBytes": 180388,
+        "fileBytes": 515136
+      },
+      "dimensions": {
+        "width": 0.988,
+        "height": 1,
+        "depth": 0.625
+      },
+      "materials": [
+        ""
+      ],
+      "animations": []
+    },
+    {
+      "id": "meshy.pharmacy_shelf",
+      "category": "prop",
+      "name": "drogisterijschap",
+      "source": {
+        "provider": "meshy",
+        "url": "https://www.meshy.ai",
+        "retrieved": "2026-12-15",
+        "author": "Meshy text-to-3D (projecteigenaar)"
+      },
+      "license": {
+        "id": "Meshy-Generated",
+        "url": "https://www.meshy.ai/terms-of-use",
+        "attribution": "Meshy text-to-3D, taak 01a279af-6fb6-763e-81a2-ec23c8e6801c"
+      },
+      "files": {
+        "main": "models/props/pharmacy_shelf.glb"
+      },
+      "tags": [
+        "model",
+        "meshy",
+        "pharmacy_shelf"
+      ],
+      "cost": {
+        "triangles": 15000,
+        "drawCalls": 1,
+        "textureBytes": 253050,
+        "fileBytes": 518016
+      },
+      "dimensions": {
+        "width": 1.482,
+        "height": 2,
+        "depth": 0.369
+      },
+      "materials": [
+        ""
+      ],
+      "animations": []
+    },
+    {
+      "id": "meshy.scooter",
+      "category": "prop",
+      "name": "geparkeerde snorscooter",
+      "source": {
+        "provider": "meshy",
+        "url": "https://www.meshy.ai",
+        "retrieved": "2026-12-15",
+        "author": "Meshy text-to-3D (projecteigenaar)"
+      },
+      "license": {
+        "id": "Meshy-Generated",
+        "url": "https://www.meshy.ai/terms-of-use",
+        "attribution": "Meshy text-to-3D, taak 01a279af-229e-771e-a6d1-0611f6f56ad5"
+      },
+      "files": {
+        "main": "models/props/scooter.glb"
+      },
+      "tags": [
+        "model",
+        "meshy",
+        "scooter"
+      ],
+      "cost": {
+        "triangles": 15000,
+        "drawCalls": 1,
+        "textureBytes": 250256,
+        "fileBytes": 471668
+      },
+      "dimensions": {
+        "width": 1.732,
+        "height": 1.15,
+        "depth": 0.774
+      },
+      "materials": [
+        ""
+      ],
+      "animations": []
+    },
+    {
+      "id": "meshy.underground_bin",
+      "category": "prop",
+      "name": "inwerpzuil ondergrondse container",
+      "source": {
+        "provider": "meshy",
+        "url": "https://www.meshy.ai",
+        "retrieved": "2026-12-15",
+        "author": "Meshy text-to-3D (projecteigenaar)"
+      },
+      "license": {
+        "id": "Meshy-Generated",
+        "url": "https://www.meshy.ai/terms-of-use",
+        "attribution": "Meshy text-to-3D, taak 01a279ae-f92d-77a7-8c74-a6ca262fc956"
+      },
+      "files": {
+        "main": "models/props/underground_bin.glb"
+      },
+      "tags": [
+        "model",
+        "meshy",
+        "underground_bin"
+      ],
+      "cost": {
+        "triangles": 5000,
+        "drawCalls": 1,
+        "textureBytes": 122672,
+        "fileBytes": 180732
+      },
+      "dimensions": {
+        "width": 1.112,
+        "height": 1.25,
+        "depth": 1.044
+      },
+      "materials": [
+        ""
+      ],
+      "animations": []
+    },
+    {
+      "id": "meshy.wheelie_bin",
+      "category": "prop",
+      "name": "grijze kliko met groen deksel",
+      "source": {
+        "provider": "meshy",
+        "url": "https://www.meshy.ai",
+        "retrieved": "2026-12-15",
+        "author": "Meshy text-to-3D (projecteigenaar)"
+      },
+      "license": {
+        "id": "Meshy-Generated",
+        "url": "https://www.meshy.ai/terms-of-use",
+        "attribution": "Meshy text-to-3D, taak 01a279ae-f95c-70b9-bd46-e853641fad47"
+      },
+      "files": {
+        "main": "models/props/wheelie_bin.glb"
+      },
+      "tags": [
+        "model",
+        "meshy",
+        "wheelie_bin"
+      ],
+      "cost": {
+        "triangles": 5000,
+        "drawCalls": 1,
+        "textureBytes": 53302,
+        "fileBytes": 123940
+      },
+      "dimensions": {
+        "width": 0.656,
+        "height": 1.07,
+        "depth": 0.542
+      },
+      "materials": [
+        ""
+      ],
+      "animations": []
+    },
+    {
       "id": "polyhaven.bar_chair_round_01",
       "category": "furniture",
       "name": "Bar Chair Round 01",

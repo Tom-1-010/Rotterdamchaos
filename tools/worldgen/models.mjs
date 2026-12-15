@@ -72,6 +72,11 @@ const MODELS = [
   {id: 'market_stall', sketchfab: 'cb20f7fb78f84347a1bb3b72403c9944', height: 2.6, ratio: 1},
   {id: 'pallets', sketchfab: '18fbfb830f294b44aa8dff530cc2ea12', ratio: 1},
   {id: 'cake_display', sketchfab: '867570f94d654385bb9750248849892b', height: 1.3, ratio: .4},
+  // fase F: eigen Meshy text-to-3D (preview + refine met PBR-textuur), taken in tools/meshy/props.json
+  ...[['doner_grill', 'verticale dönergrill met vleeskegel', 1.0], ['espresso_machine', 'espressomachine (twee groepen)', .52], ['bread_rack', 'broodrek met broden', 2.0],
+    ['clothes_rack', 'kledingrek met kleding', 1.6], ['pharmacy_shelf', 'drogisterijschap', 2.0], ['fruit_stand', 'groente- en fruitkraam met kratten', 1.0],
+    ['scooter', 'geparkeerde snorscooter', 1.15], ['wheelie_bin', 'grijze kliko met groen deksel', 1.07], ['underground_bin', 'inwerpzuil ondergrondse container', 1.25],
+    ['bar_taps', 'tapzuil met drie kranen', .55]].map(([id, meshy, height]) => ({id, meshy, height, ratio: 1, tex: 1024, refine: true})),
 ];
 const LICENSE_IDS = {'cc0': 'CC0', 'by': 'CC-BY', 'by-sa': 'CC-BY-SA', 'by-nc': 'CC-BY-NC', 'by-nc-sa': 'CC-BY-NC-SA', 'by-nd': 'CC-BY-ND', 'by-nc-nd': 'CC-BY-NC-ND', 'st': 'Sketchfab-Standard'};
 // Sketchfab: modelinfo + GLB (de API-token wordt door de netwerkproxy toegevoegd; SKETCHFAB_TOKEN mag een placeholder zijn)
@@ -140,6 +145,18 @@ async function main() {
     const glb = await io.writeBinary(doc);
     fs.writeFileSync(path.join(OUTM, `${m.id}.glb`), glb);
     console.log(`[model] ${m.id}: ${before} -> ${count(doc)} driehoeken, ${(glb.length / 1024).toFixed(0)} kB`);
+    if (m.refine) { // Meshy-generatie (fase F) ook in het register
+      const b = getBounds(doc.getRoot().listScenes()[0]);
+      const task = JSON.parse(fs.readFileSync(path.join(ROOT, 'tools', 'meshy', 'props.json'), 'utf8')).props[m.id];
+      m.task = task?.refine;
+      sfRecords.push({id: 'meshy.' + m.id, category: 'prop', name: m.meshy,
+        source: {provider: 'meshy', url: 'https://www.meshy.ai', retrieved: new Date().toISOString().slice(0, 10), author: 'Meshy text-to-3D (projecteigenaar)'},
+        license: {id: 'Meshy-Generated', url: 'https://www.meshy.ai/terms-of-use', attribution: `Meshy text-to-3D, taak ${m.task}`},
+        files: {main: `models/props/${m.id}.glb`}, tags: ['model', 'meshy', m.id],
+        cost: {triangles: count(doc), drawCalls: doc.getRoot().listMaterials().length, textureBytes: doc.getRoot().listTextures().reduce((t, x) => t + (x.getImage()?.byteLength || 0), 0), fileBytes: glb.length},
+        dimensions: {width: +(b.max[0] - b.min[0]).toFixed(3), height: +(b.max[1] - b.min[1]).toFixed(3), depth: +(b.max[2] - b.min[2]).toFixed(3)},
+        materials: doc.getRoot().listMaterials().map(x => x.getName()), animations: []});
+    }
     if (sf) {
       const b = getBounds(doc.getRoot().listScenes()[0]), lic = LICENSE_IDS[sf.license?.slug] || 'Sketchfab-Standard';
       sfRecords.push({id: 'sketchfab.' + m.id, category: 'prop', name: sf.name,
@@ -153,7 +170,7 @@ async function main() {
     credits.push(sf
       ? `- **${m.id}.glb**: ${sf.name} — Sketchfab (${sf.user?.displayName || sf.user?.username}), ${LICENSE_IDS[sf.license?.slug] || sf.license?.label}, ${sf.viewerUrl}`
       : m.meshy
-      ? `- **${m.id}.glb**: ${m.meshy} — eigen generatie met Meshy text-to-3D (taak ${m.task}); eigendom van de projecteigenaar volgens de Meshy-voorwaarden`
+      ? `- **${m.id}.glb**: ${m.meshy} — eigen generatie met Meshy text-to-3D (taak ${m.task}${m.refine ? ', met PBR-textuur' : ''}); eigendom van de projecteigenaar volgens de Meshy-voorwaarden`
       : `- **${m.id}.glb**: ${info.name} — Poly Haven (${Object.keys(info.authors || {}).join(', ')}), CC0, https://polyhaven.com/a/${m.asset}`);
   }
   // Sketchfab-modellen ook in het assetregister (licentie + maker), zie src/assets/schema.js

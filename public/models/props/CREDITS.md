@@ -55,3 +55,13 @@ CC0-modellen van Poly Haven, Sketchfab-modellen (licentie per regel; privé/niet
 - **market_stall.glb**: Medieval Market Stall Asset 4/4 — Sketchfab (Uğur Yakışık), CC-BY, https://sketchfab.com/3d-models/medieval-market-stall-asset-44-cb20f7fb78f84347a1bb3b72403c9944
 - **pallets.glb**: Low Poly | Pallets — Sketchfab (Anna Denisova), CC-BY, https://sketchfab.com/3d-models/low-poly-pallets-18fbfb830f294b44aa8dff530cc2ea12
 - **cake_display.glb**: Canarian Cafe - cake display — Sketchfab (Lanzaman), CC-BY, https://sketchfab.com/3d-models/canarian-cafe-cake-display-867570f94d654385bb9750248849892b
+- **doner_grill.glb**: verticale dönergrill met vleeskegel — eigen generatie met Meshy text-to-3D (taak 01a279af-1fa5-728d-b308-b88cd5619a6e, met PBR-textuur); eigendom van de projecteigenaar volgens de Meshy-voorwaarden
+- **espresso_machine.glb**: espressomachine (twee groepen) — eigen generatie met Meshy text-to-3D (taak 01a279af-2005-7626-942f-a7e5f1f0b787, met PBR-textuur); eigendom van de projecteigenaar volgens de Meshy-voorwaarden
+- **bread_rack.glb**: broodrek met broden — eigen generatie met Meshy text-to-3D (taak 01a279af-d00b-746b-9258-b35266c4f275, met PBR-textuur); eigendom van de projecteigenaar volgens de Meshy-voorwaarden
+- **clothes_rack.glb**: kledingrek met kleding — eigen generatie met Meshy text-to-3D (taak 01a279af-968a-73a1-a9bc-652be2a46823, met PBR-textuur); eigendom van de projecteigenaar volgens de Meshy-voorwaarden
+- **pharmacy_shelf.glb**: drogisterijschap — eigen generatie met Meshy text-to-3D (taak 01a279af-6fb6-763e-81a2-ec23c8e6801c, met PBR-textuur); eigendom van de projecteigenaar volgens de Meshy-voorwaarden
+- **fruit_stand.glb**: groente- en fruitkraam met kratten — eigen generatie met Meshy text-to-3D (taak 01a279af-968b-75eb-afad-47d21381b19b, met PBR-textuur); eigendom van de projecteigenaar volgens de Meshy-voorwaarden
+- **scooter.glb**: geparkeerde snorscooter — eigen generatie met Meshy text-to-3D (taak 01a279af-229e-771e-a6d1-0611f6f56ad5, met PBR-textuur); eigendom van de projecteigenaar volgens de Meshy-voorwaarden
+- **wheelie_bin.glb**: grijze kliko met groen deksel — eigen generatie met Meshy text-to-3D (taak 01a279ae-f95c-70b9-bd46-e853641fad47, met PBR-textuur); eigendom van de projecteigenaar volgens de Meshy-voorwaarden
+- **underground_bin.glb**: inwerpzuil ondergrondse container — eigen generatie met Meshy text-to-3D (taak 01a279ae-f92d-77a7-8c74-a6ca262fc956, met PBR-textuur); eigendom van de projecteigenaar volgens de Meshy-voorwaarden
+- **bar_taps.glb**: tapzuil met drie kranen — eigen generatie met Meshy text-to-3D (taak 01a279af-20a7-7387-9500-00c8cae627bd, met PBR-textuur); eigendom van de projecteigenaar volgens de Meshy-voorwaarden

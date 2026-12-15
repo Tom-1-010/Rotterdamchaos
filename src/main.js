@@ -35,6 +35,7 @@ import {buildStadhuisplein,setPleinNight,pleinUpdate,SKIHUT,pleinInfo} from './w
 import {doelwaterLOD,buildDoelwater,setDoelwaterNight,doelwaterUpdate,doelwaterInfo,DW} from './world/doelwater.js';
 import {meentLOD,buildMeent,setMeentNight,meentUpdate,meentInfo,MG} from './world/meent-garage.js';
 import {buildMaastoren,updateMaastoren,setMaastorenNight,maastorenSpot,mtInfo} from './world/maastoren.js';
+import {shopsInfo,shopCamera,shopSpot} from './world/shops.js';
 import {UNITS as MT_UNITS,LIFT_STOPS as MT_STOPS,liftSpot as mtLiftSpot,liftFloorAt as mtFloorAt,boxWorld as mtBoxWorld,MT} from './world/maastoren-data.js';
 import {createPropertyStore} from './game/property.js';
 import {createMaastorenUI} from './game/maastoren-ui.js';
@@ -3762,8 +3763,10 @@ window.__debugView=v=>{
     const fx=Math.sin(ry),fz=Math.cos(ry);G.debugCam={cam:[p.x-fx*4.5+fz*1.5,p.y+1.9,p.z-fz*4.5-fx*1.5],look:[p.x+fx*2,p.y+.9,p.z+fz*2],fov:50};}
 };
 window.__stopPose=name=>stopSignPose(name);
+// begaanbare winkels (shops.js): info, camerastandpunt en speler naar binnen
+window.__shops={info:()=>shopsInfo(),camera:(id,mode)=>shopCamera(id,mode),spot:id=>shopSpot(id)};
 window.__stats=()=>({calls:renderer.info.render.calls,tris:renderer.info.render.triangles,geos:renderer.info.memory.geometries,texs:renderer.info.memory.textures,
-  rw:RW.stats,trams:tramInfo(),boats:boatInfo(),plein:pleinInfo,doelwater:doelwaterInfo,meent:meentInfo,structure:(RW.structures&&RW.structures.zoneAt(player.group.position.x,player.group.position.y-.1,player.group.position.z)?.zone.name)||null,interior:(RW.interiorAt&&RW.interiorAt(player.group.position.x,player.group.position.z)?.name)||null,vehicles:vehicles.length,peds:peds.length,cyclists:cyclists.length,player:player.group.position.toArray().map(v=>+v.toFixed(1))});
+  rw:RW.stats,trams:tramInfo(),boats:boatInfo(),plein:pleinInfo,doelwater:doelwaterInfo,meent:meentInfo,shops:shopsInfo().built,structure:(RW.structures&&RW.structures.zoneAt(player.group.position.x,player.group.position.y-.1,player.group.position.z)?.zone.name)||null,interior:(RW.interiorAt&&RW.interiorAt(player.group.position.x,player.group.position.z)?.name)||null,vehicles:vehicles.length,peds:peds.length,cyclists:cyclists.length,player:player.group.position.toArray().map(v=>+v.toFixed(1))});
 // testhaak: wat ligt er onder schermpunt (nx, ny in -1..1)?
 window.__pick=(nx,ny)=>{
   const rc=new THREE.Raycaster();rc.setFromCamera(new THREE.Vector2(nx,ny),camera);

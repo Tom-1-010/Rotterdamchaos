@@ -20,7 +20,7 @@ import {MeshoptDecoder, MeshoptEncoder} from 'meshoptimizer';
 import {PNG} from 'pngjs';
 import {rdToWgs84} from '../../src/world/geo-rd.js';
 import {lonLatToLocal, ROOT, CACHE, ensureDir} from './geo.mjs';
-import {chooseStyle, robustColor, hash01, STYLE_NAMES} from './facade-style.mjs';
+import {chooseStyle, robustColor, hash01, STYLE_NAMES, KEEP_PHOTO} from './facade-style.mjs';
 
 await MeshoptDecoder.ready; await MeshoptEncoder.ready;
 const io = new NodeIO().registerExtensions(ALL_EXTENSIONS).registerDependencies({'meshopt.decoder': MeshoptDecoder, 'meshopt.encoder': MeshoptEncoder});
@@ -32,13 +32,6 @@ const OSM = JSON.parse(fs.readFileSync(path.join(WORLD, 'osm.json'), 'utf8'));
 const AX0 = T.x0, AZ0 = T.z0, AX1 = T.x0 + T.width * T.cell, AZ1 = T.z0 + T.height * T.cell;
 const ONLY = process.argv.includes('--only') ? process.argv[process.argv.indexOf('--only') + 1].split(',') : null;
 
-// Landmarks die (tot fase C) het fotomodel houden: BAG-pand-id's, gecontroleerd op bouwjaar en hoogte
-const KEEP_PHOTO = {
-  '0599100100007493': 'Markthal (2014)', '0599100000701291': 'Kubuswoningen (1984)', '0599100000642847': 'Blaaktoren/Potlood (1984)',
-  '0599100100007430': 'Rotterdam Centraal (2014)', '0599100000701897': 'Stadhuis (1920)', '0599100000767596': 'Postkantoor Coolsingel (1915)',
-  '0599100000690521': 'Witte Huis (1897)', '0599100000702379': 'Laurenskerk', '0599100000642881': 'Hotel New York (1901)',
-  '0599100000661084': 'Euromast (1960)',
-};
 const r2 = v => Math.round(v * 100) / 100;
 const toLocal = (x, y, h) => { const w = rdToWgs84(x, y), p = lonLatToLocal(w.lon, w.lat); return [p[0], h, p[2]]; };
 const lum = c => .2126 * c[0] + .7152 * c[1] + .0722 * c[2];
