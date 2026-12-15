@@ -30,14 +30,31 @@ export class WorldRuntime{
   _wanted(o){return this.pinned.has(o.district)||this.streamer.loaded.has(o._chunk);}
   loadDistrict(id){this.pinned.add(id);let n=0;for(const o of this.registry.listObjects({district:id}))if(!this.live.has(o.id)){this.queue.push(o.id);n++;}return n;}
   unloadDistrict(id){this.pinned.delete(id);let n=0;for(const o of this.registry.listObjects({district:id}))if(this.live.has(o.id)&&!this.streamer.loaded.has(o._chunk)){this.despawn(o.id);n++;}return n;}
-  /** Aanroepen elke frame met speler-/camerapositie. Spawnt max `spawnsPerFrame` objecten per aanroep. */
+  /** Aanroepen elke frame met speler-/camerapositie. Spawnt max `spawnsPerFrame` objecten en blijft binnen ~4 ms per frame. */
   update(x,z,cameraPos=null){
     if(!this.enabled)return;
     const {load,unload}=this.streamer.update(x,z);
     for(const k of load)for(const id of this.registry.chunks.get(k)||[])if(!this.live.has(id))this.queue.push(id);
     for(const k of unload)for(const id of this.registry.chunks.get(k)||[]){const o=this.registry.getObject(id);if(o&&!this.pinned.has(o.district))this.despawn(id);}
-    for(let i=0;i<this.spawnsPerFrame&&this.queue.length;i++){const id=this.queue.shift(),o=this.registry.getObject(id);if(o&&!this.live.has(id))this.spawn(o);}
+    const start=typeof performance!=='undefined'?performance.now():0;
+    let spawned=0;
+    while(spawned<this.spawnsPerFrame&&this.queue.length){
+      if(spawned>0&&typeof performance!=='undefined'&&performance.now()-start>4)break;
+      const id=this.queue.shift(),o=this.registry.getObject(id);
+      if(o&&!this.live.has(id)){this.spawn(o);spawned++;}
+    }
     if(cameraPos)for(const e of this.live.values()){const md=e.maxDistance;if(md)e.obj.visible=e.obj.position.distanceToSquared(cameraPos)<md*md;}
+  }
+  /** Alle objecten van vastgezette districten in één keer opbouwen (tijdens het laadscherm, niet tijdens spelen). */
+  prewarmPinned(){
+    let n=0;
+    for(const district of this.pinned){
+      for(const o of this.registry.listObjects({district})){
+        if(this.live.has(o.id))continue;
+        this.spawn(o);n++;
+      }
+    }
+    return n;
   }
   spawn(o){
     const group=new THREE.Group();group.name=o.name||o.id;group.userData.objectId=o.id;

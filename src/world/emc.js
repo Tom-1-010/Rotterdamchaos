@@ -26,7 +26,13 @@ function tex(name, suffix, srgb) {
   texCache.set(k, t); return t;
 }
 const signMats = new Set();
-export function setEmcNight(k) { U.uNight.value = k; for (const m of signMats) m.emissiveIntensity = .15 + k * 1.3; }
+let signNightK = -99, signNightCount = -1;
+export function setEmcNight(k) {
+  U.uNight.value = k;
+  if (Math.abs(k - signNightK) < .01 && signMats.size === signNightCount) return;
+  signNightK = k; signNightCount = signMats.size;
+  for (const m of signMats) m.emissiveIntensity = .15 + k * 1.3;
+}
 
 /* GLSL-hash identiek aan hash01() in facade.js (zodat ver/dichtbij dezelfde ramen verlichten) */
 const GLSL_HASH = `

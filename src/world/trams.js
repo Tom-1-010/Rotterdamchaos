@@ -528,13 +528,20 @@ function buildStopSigns(RW, osmStops) {
 }
 // cirkels langs alle trams voor botsingen (x, z, r)
 export function tramCircles(out = []) {
-  out.length = 0;
+  // cirkels hergebruiken: elke frame nieuwe objecten maken gaf tientallen GC-allocs per frame
+  let n = 0;
   for (const tr of trams) for (let k = 0; k < 3; k++) {
     const g = tr.secs[k], len = SECTIONS[k].len;
     if (!g.visible) continue;
     const fx = Math.sin(g.rotation.y), fz = Math.cos(g.rotation.y);
-    for (let d = -len / 2 + 1.2; d <= len / 2 - 1.1; d += 2.1) out.push({x: g.position.x + fx * d, z: g.position.z + fz * d, y: g.position.y, r: 1.25, tram: tr});
+    for (let d = -len / 2 + 1.2; d <= len / 2 - 1.1; d += 2.1) {
+      let c = out[n];
+      if (!c) { c = {}; out[n] = c; }
+      c.x = g.position.x + fx * d; c.z = g.position.z + fz * d; c.y = g.position.y; c.r = 1.25; c.tram = tr;
+      n++;
+    }
   }
+  out.length = n;
   return out;
 }
 export function setTramNight(f) {

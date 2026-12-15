@@ -517,6 +517,10 @@ function spawnVehicleModel(modelId,{x=0,z=0,yaw=0,driver='parked',color=null,pol
 }
 function vehicleForward(v){return new THREE.Vector3(Math.sin(v.yaw),0,Math.cos(v.yaw));}
 function vehicleRight(v){return new THREE.Vector3(Math.cos(v.yaw),0,-Math.sin(v.yaw));}
+// herbruikbare hulpobjecten voor de hoofdlus (voorkomt honderden Vector3-allocaties per frame = GC-haperingen)
+const _vehTmp={x:0,z:0,y:0},_smokePos=new THREE.Vector3();
+const _obsBlocker={x:0,z:0,spd:0},_steer={steer:0,diff:0,dist:0},_collF={x:0,z:0};
+const _driveCtrl={throttle:0,steer:0,handbrake:false},_noCtrl={throttle:0,steer:0,handbrake:false};
 // punt rechts van de wegas (rechts rijden): x oost, z zuid → rechts van (hx,hz) is (-hz,hx)
 function laneOffsetPoint(node,headingVec,side){
   if(side===undefined)side=node.lane??1.6;
@@ -771,7 +775,7 @@ function pickPedTarget(node,prevKey){
 }
 function pedTargetPoint(ped){
   const cur=nodes.get(ped.nodeKey),nxt=nodes.get(ped.targetKey);
-  if(!cur||!nxt)return ped.group.position.clone();
+  if(!cur||!nxt){ped.toX=ped.group.position.x;ped.toZ=ped.group.position.z;return;}
   const hx=nxt.x-cur.x,hz=nxt.z-cur.z,L=Math.hypot(hx,hz)||1;
   const fx=hx/L,fz=hz/L;
   const rx=-fz*ped.side,rz=fx*ped.side;
@@ -785,7 +789,6 @@ function pedTargetPoint(ped){
     ped.toX=nxt.x+rx*dir*off;ped.toZ=nxt.z+rz*dir*off;
     ped.segLen=dist2d(ped.fromX,ped.fromZ,ped.toX,ped.toZ);
   }
-  return {x:ped.toX,z:ped.toZ};
 }
 const copLines=['Goedemiddag.','Alles in orde hier?','Rustig aan, hè.','Mag ik even uw legitimatie?','Wij houden een oogje in het zeil.'];
 function spawnPed(x,z,opts={}){
@@ -948,7 +951,7 @@ function updatePeds(dt){
       }
       continue;
     }
-    let moveDir=null,moveSpeed=ped.speed;
+    let moveX=0,moveZ=0,hasMove=false,moveSpeed=ped.speed;
     if(ped.bike&&life.mode==='walk'&&distance>75&&ped.bike.group.position.distanceTo(pp)>75){
       const bike=ped.bike;
       clearPose(ped);
@@ -961,11 +964,13 @@ function updatePeds(dt){
     const goal=ped.state==='flee'&&life.damage<25?null:destination(ped,blocked,distance>75);
     if(goal){
       ped.state='walk';ped.targetKey=null;ped.segFrom=null;
-      if(goal!==pos)moveDir=new THREE.Vector3(goal.x-pos.x,0,goal.z-pos.z).normalize();
-      else poseReset(ped.ch);
+      if(goal!==pos){
+        const gx=goal.x-pos.x,gz=goal.z-pos.z,L=Math.hypot(gx,gz)||1;
+        moveX=gx/L;moveZ=gz/L;hasMove=true;
+      }else poseReset(ped.ch);
     }else if(ped.state==='flee'){
       ped.stateT-=dt;
-      moveDir=ped.fleeDir;moveSpeed=4.4;
+      moveX=ped.fleeDir.x;moveZ=ped.fleeDir.z;hasMove=true;moveSpeed=4.4;
       const d=dist2d(pos.x,pos.z,pp.x,pp.z);
       if(d<9&&ped.talkCool<=0){
         ped.talkCool=rand(10,22);
@@ -981,22 +986,24 @@ function updatePeds(dt){
         const nn=nearestNode(pos.x,pos.z);if(!nn)continue;
         ped.nodeKey=nodeKey(nn.x,nn.z);ped.targetKey=choice(nn.neighbors);
       }
-      const tp=pedTargetPoint(ped);
-      const dx=tp.x-pos.x,dz=tp.z-pos.z,d=Math.hypot(dx,dz);
+      pedTargetPoint(ped);
+      const dx=ped.toX-pos.x,dz=ped.toZ-pos.z,d=Math.hypot(dx,dz);
       if(d<2.2){
         ped.prevKey=ped.nodeKey;ped.nodeKey=ped.targetKey;ped.segFrom=null;
         const nn=nodes.get(ped.nodeKey);
         const nxt=pickPedTarget(nn,ped.prevKey);ped.targetKey=nxt.nextKey;
       }else{
-        moveDir=new THREE.Vector3(dx/d,0,dz/d);
+        moveX=dx/d;moveZ=dz/d;hasMove=true;
         // auto's ontwijken: opzij stappen als een auto nadert
         for(const v of vehicles){
           if(Math.abs(v.speed)<2)continue;
-          const f=vehicleForward(v),r=vehicleRight(v);
+          const sv=Math.sin(v.yaw),cv=Math.cos(v.yaw);
+          const fx=sv,fz=cv,rx=cv,rz=-sv;
           const relx=pos.x-v.group.position.x,relz=pos.z-v.group.position.z;
-          const ahead=relx*f.x+relz*f.z,lat=relx*r.x+relz*r.z;
+          const ahead=relx*fx+relz*fz,lat=relx*rx+relz*rz;
           if(ahead>0&&ahead<9&&Math.abs(lat)<3){
-            moveDir=new THREE.Vector3(r.x*Math.sign(lat||1),0,r.z*Math.sign(lat||1));
+            const sgn=Math.sign(lat||1);
+            moveX=rx*sgn;moveZ=rz*sgn;
             moveSpeed=3.4;break;
           }
         }
@@ -1009,26 +1016,26 @@ function updatePeds(dt){
       }
     }
     if(ped.pauseT>0){
-      ped.pauseT-=dt;moveDir=null;
+      ped.pauseT-=dt;hasMove=false;
       ped.yaw=angleLerp(ped.yaw,Math.atan2(pp.x-pos.x,pp.z-pos.z),clamp(dt*6,0,1));
       ped.group.rotation.y=ped.yaw;
     }
-    if(moveDir){
+    if(hasMove){
       moveSpeed*=life.mobility;
       if(life.wounds.linkerbeen+life.wounds.rechterbeen>10)moveSpeed*=.75+.25*Math.sin(life.elapsedClock*6);
       ped.effort=moveSpeed/1.4;
-      const targetYaw=Math.atan2(moveDir.x,moveDir.z);
+      const targetYaw=Math.atan2(moveX,moveZ);
       ped.yaw=angleLerp(ped.yaw,targetYaw,clamp(dt*8,0,1));
-      pos.x+=moveDir.x*moveSpeed*dt;pos.z+=moveDir.z*moveSpeed*dt;
+      pos.x+=moveX*moveSpeed*dt;pos.z+=moveZ*moveSpeed*dt;
       ped.phase+=dt*moveSpeed*2.4;
       animateWalk(ped.ch,ped.phase,ped.state==='flee'?1.25:.9);
       ped.group.rotation.y=ped.yaw;
     }
-    if(collideCircle(pos,.45)&&moveSpeed>4&&moveDir){
+    if(collideCircle(pos,.45)&&moveSpeed>4&&hasMove){
       knockPed(ped,false,moveSpeed);continue;
     }
     clampToWorld(pos,6);
-    if(inWater(pos.x,pos.z,pos.y)){pos.x-=(moveDir?moveDir.x:0)*moveSpeed*dt*1.5;pos.z-=(moveDir?moveDir.z:0)*moveSpeed*dt*1.5;ped.segFrom=null;ped.side*=-1;}
+    if(inWater(pos.x,pos.z,pos.y)){pos.x-=(hasMove?moveX:0)*moveSpeed*dt*1.5;pos.z-=(hasMove?moveZ:0)*moveSpeed*dt*1.5;ped.segFrom=null;ped.side*=-1;}
     const oldY=pos.y;
     pos.y=.116+groundHeight(pos.x,pos.z,pos.y);
     if(oldY-pos.y>1.8)knockPed(ped,false,Math.sqrt(19.62*(oldY-pos.y)));
@@ -1192,6 +1199,10 @@ function dismount(c,i,speed){
     if(c.life.mode==='panic')startPedFlee(p,c.life.notice.victim.group.position);
   }
 }
+function aheadOf(px,pz,fx,fz,x,z,r){
+  const ax=x-px,az=z-pz,f=ax*fx+az*fz,l=Math.abs(-ax*fz+az*fx);
+  return f>0&&f<7&&l<r?f:99;
+}
 function updateCyclists(dt){
   const pv=player.vehicle;
   for(let i=cyclists.length-1;i>=0;i--){
@@ -1218,11 +1229,10 @@ function updateCyclists(dt){
     // obstakels vooruit: auto's, speler, trams
     const fx=Math.sin(c.group.rotation.y),fz=Math.cos(c.group.rotation.y);
     let vT=c.vMax;
-    const ahead=(x,z,r)=>{const ax=x-pos.x,az=z-pos.z,f=ax*fx+az*fz,l=Math.abs(-ax*fz+az*fx);return f>0&&f<7&&l<r?f:99;};
-    for(const v of vehicles){const f=ahead(v.group.position.x,v.group.position.z,v.wid/2+.7);if(f<99)vT=Math.min(vT,Math.max(0,(f-v.len/2-1)*1.2));}
-    {const f=ahead(player.group.position.x,player.group.position.z,1);if(f<99)vT=Math.min(vT,Math.max(0,(f-1.5)*1.2));}
-    for(const t of TRAMC){const f=ahead(t.x,t.z,1.6);if(f<99)vT=Math.min(vT,Math.max(0,(f-2)*1.2));}
-    for(let j=0;j<cyclists.length;j++){if(j===i)continue;const o=cyclists[j].group.position;const f=ahead(o.x,o.z,.8);if(f<99)vT=Math.min(vT,Math.max(0,(f-2.2)*1.5));}
+    for(const v of vehicles){const f=aheadOf(pos.x,pos.z,fx,fz,v.group.position.x,v.group.position.z,v.wid/2+.7);if(f<99)vT=Math.min(vT,Math.max(0,(f-v.len/2-1)*1.2));}
+    {const f=aheadOf(pos.x,pos.z,fx,fz,player.group.position.x,player.group.position.z,1);if(f<99)vT=Math.min(vT,Math.max(0,(f-1.5)*1.2));}
+    for(const t of TRAMC){const f=aheadOf(pos.x,pos.z,fx,fz,t.x,t.z,1.6);if(f<99)vT=Math.min(vT,Math.max(0,(f-2)*1.2));}
+    for(let j=0;j<cyclists.length;j++){if(j===i)continue;const o=cyclists[j].group.position;const f=aheadOf(pos.x,pos.z,fx,fz,o.x,o.z,.8);if(f<99)vT=Math.min(vT,Math.max(0,(f-2.2)*1.5));}
     c.v+=clamp(vT-c.v,-4*dt,1.4*dt);
     const ty=Math.atan2(dx,dz);
     c.group.rotation.y=angleLerp(c.group.rotation.y,ty,clamp(dt*3.2,0,1));
@@ -1238,7 +1248,7 @@ function updateCyclists(dt){
     // aangereden door de speler
     if(pv&&Math.abs(pv.speed)>4){
       const vx=pos.x-pv.group.position.x,vz=pos.z-pv.group.position.z;
-      const f=vehicleForward(pv),a=vx*f.x+vz*f.z,l=Math.abs(-vx*f.z+vz*f.x);
+      const pf=Math.sin(pv.yaw),pr=Math.cos(pv.yaw),a=vx*pf+vz*pr,l=Math.abs(-vx*pr+vz*pf);
       if(Math.abs(a)<pv.len/2+.4&&l<pv.wid/2+.45){
         dismount(c,i,Math.abs(pv.speed));
         c.ch.mixer.update(.016);
@@ -1535,6 +1545,8 @@ function applyPerf(s){
 applyPerf(perf.state);
 
 const CAM_OVERRIDE={active:false,position:new THREE.Vector3(),target:new THREE.Vector3(),fov:56};
+const _camFocus=new THREE.Vector3(),_camOff=new THREE.Vector3(),_camPos=new THREE.Vector3();
+const _camFollow={dist:0,targetPos:null,clearance:undefined};
 function rcCameraLook(v,{distance=5.2,height=1.65,fov=58}={}){
   const p=v.group.position,fx=Math.sin(v.yaw),fz=Math.cos(v.yaw);
   CAM_OVERRIDE.active=true;
@@ -1572,11 +1584,11 @@ function updateCamera(dt,t){
   let wantDist=player.mode==='car'?vlen*1.05+1.6+Math.abs(player.vehicle.speed)*.07:CAM.targetDist;
   if(player.mode==='car')CAM.dist=lerp(CAM.dist,wantDist,clamp(dt*3,0,1));
   else CAM.dist=lerp(CAM.dist,CAM.targetDist,clamp(dt*6,0,1));
-  const focus=player.group.position.clone();
+  const focus=_camFocus.copy(player.group.position);
   focus.y+=player.mode==='car'?1.25+vlen*.08:1.52+Math.max(0,CAM.dist-4)*.06;
   if(player.mode==='car'){
-    const v=player.vehicle,f=vehicleForward(v);
-    focus.addScaledVector(f,clamp(v.speed*.12,0,3));
+    const v=player.vehicle,lead=clamp(v.speed*.12,0,3);
+    focus.x+=Math.sin(v.yaw)*lead;focus.z+=Math.cos(v.yaw)*lead;
   }else{
     // schouder-offset: personage iets links van het beeldmidden
     const sh=.42*clamp(CAM.dist/4.2,.4,1.3);
@@ -1587,12 +1599,13 @@ function updateCamera(dt,t){
   CAM.targetPos.lerp(focus,1-Math.exp(-dt*(player.mode==='car'?11:14)));
   const cp=Math.cos(CAM.pitch),sp=Math.sin(CAM.pitch);
   let dist=CAM.dist;
-  const off=new THREE.Vector3(Math.sin(CAM.yaw)*cp,sp,Math.cos(CAM.yaw)*cp);
-  let camPos=CAM.targetPos.clone().addScaledVector(off,dist);
+  const off=_camOff.set(Math.sin(CAM.yaw)*cp,sp,Math.cos(CAM.yaw)*cp);
+  const camPos=_camPos.copy(CAM.targetPos).addScaledVector(off,dist);
   // voorkom door gebouwen/muren camereren: inkorten als het pad een collider kruist
   {
     // botsing met echte panden (dakhoogte-raster) + losse obstakels
-    let limit=Math.min((RW.ready?RW.clipRay(CAM.targetPos,off,dist):dist),followDistance({...CAM,clearance:undefined},off,colliders,1));
+    _camFollow.dist=CAM.dist;_camFollow.targetPos=CAM.targetPos;_camFollow.clearance=undefined;
+    let limit=Math.min((RW.ready?RW.clipRay(CAM.targetPos,off,dist):dist),followDistance(_camFollow,off,colliders,1));
     const old=CAM.clearance??limit;
     const desired=limit<dist?limit*.92:limit;
     CAM.clearance=Math.min(limit,old+(desired-old)*(1-Math.exp(-dt*(old>desired?18:3.5))));
@@ -1618,7 +1631,7 @@ function updateCamera(dt,t){
 
 /* ================= SPELER-BEWEGING ================= */
 player.speedNow=0;
-const _camFwd=new THREE.Vector3(),_camRight=new THREE.Vector3();
+const _camFwd=new THREE.Vector3(),_camRight=new THREE.Vector3(),_footDir=new THREE.Vector3();
 function updatePlayerFoot(dt){
   const pos=player.group.position;
   player.lastPos.copy(pos);
@@ -1628,7 +1641,7 @@ function updatePlayerFoot(dt){
   const sprint=(keys['ShiftLeft']||keys['ShiftRight'])&&axis.y>0;
   const speed=(sprint?7.4:4.3)*clamp(axis.mag>0?1:0,0,1);
   const mag=axis.mag;
-  const dir=new THREE.Vector3();
+  const dir=_footDir.set(0,0,0);
   dir.addScaledVector(_camFwd,axis.y).addScaledVector(_camRight,axis.x);
   if(dir.lengthSq()>0.0001){
     dir.normalize();
@@ -1705,9 +1718,9 @@ function collideVehiclesWithPoint(pos,r,isPlayer){
   for(const v of vehicles){
     if(v.wrecked)continue;
     if(pos.y!==undefined&&Math.abs(v.group.position.y-pos.y)>2)continue; // andere verdieping (garage/bureau)
-    const f=vehicleForward(v);
+    const fx=Math.sin(v.yaw),fz=Math.cos(v.yaw);
     for(const s of [1,-1]){
-      const cx=v.group.position.x+f.x*s*(v.len/2-.9),cz=v.group.position.z+f.z*s*(v.len/2-.9);
+      const cx=v.group.position.x+fx*s*(v.len/2-.9),cz=v.group.position.z+fz*s*(v.len/2-.9);
       const dx=pos.x-cx,dz=pos.z-cz,d=Math.hypot(dx,dz),rr=r+v.wid/2+.15;
       if(d<rr&&d>.001){
         pos.x=cx+dx/d*rr;pos.z=cz+dz/d*rr;
@@ -1715,7 +1728,7 @@ function collideVehiclesWithPoint(pos,r,isPlayer){
         if(Math.abs(v.speed)>6&&G.elapsed-player.lastHurt>0.5){
           damagePlayer(10+Math.abs(v.speed)*.5);
           player.vy=5;if(player.onGround){player.onGround=false;player.jumpY=.2;}
-          player.vel.set(f.x*v.speed*.7+dx*2,0,f.z*v.speed*.7+dz*2);
+          player.vel.set(fx*v.speed*.7+dx*2,0,fz*v.speed*.7+dz*2);
           const sc=player.vel.length()/Math.max(.001,dtSafe);
           AudioSys.crash(.8);
           if(v!==player.vehicle)addCrime(0,'aangereden',true);
@@ -1730,13 +1743,13 @@ function tryPunch(){
   player.punchAnim=1;player.punchCool=.42;
   AudioSys.punch();
   const pp=player.group.position;
-  const f=new THREE.Vector3(Math.sin(player.yaw),0,Math.cos(player.yaw));
+  const fx=Math.sin(player.yaw),fz=Math.cos(player.yaw);
   let best=null,bd=2.5;
   for(const ped of peds){
     if(ped.state==='down')continue;
     const dx=ped.group.position.x-pp.x,dz=ped.group.position.z-pp.z;
     const d=Math.hypot(dx,dz);
-    if(d<bd&&(dx*f.x+dz*f.z)/Math.max(d,.01)>.1){best=ped;bd=d;}
+    if(d<bd&&(dx*fx+dz*fz)/Math.max(d,.01)>.1){best=ped;bd=d;}
   }
   if(best){
     knockPed(best);
@@ -2007,9 +2020,9 @@ function findEnterCandidate(){
   let best=null,bd=1e9;
   for(const v of vehicles){
     if(v.wrecked)continue;
-    const f=vehicleForward(v),r=vehicleRight(v);
+    const fx=Math.sin(v.yaw),fz=Math.cos(v.yaw),rx=Math.cos(v.yaw),rz=-Math.sin(v.yaw);
     const dx=pp.x-v.group.position.x,dz=pp.z-v.group.position.z;
-    const lx=dx*r.x+dz*r.z,lz=dx*f.x+dz*f.z;
+    const lx=dx*rx+dz*rz,lz=dx*fx+dz*fz;
     for(const s of [-1,1])for(const zz of [-.9,.7]){
       const wx=lx-s*(v.wid/2+.55),wz=lz-zz*(v.len>6?.9:.65);
       const d=Math.hypot(wx,wz);
@@ -2119,19 +2132,19 @@ function pedsNear(dist){
 function updatePlayerInCar(dt){
   const v=player.vehicle;if(!v)return;
   const axis=inputAxis();
-  const handbrake=!!(keys['Space']||touchJumpQueued);
-  const controls={throttle:axis.y>-0.05?axis.y:axis.y,steer:-axis.x,handbrake};
+  const controls=_driveCtrl;
   // inputAxis: y=+1 is vooruit. throttle direct gebruiken.
   controls.throttle=axis.y;
   controls.steer=-axis.x; // linkerflank: A geeft axis.x=-1 -> steer +1 (linksom yaw+)
+  controls.handbrake=!!(keys['Space']||touchJumpQueued);
   if(G.debugDrive)updateTraffic(v,dt); // testhaak: autopiloot over het wegennet
   else updateVehiclePhysics(v,dt,controls,true);
   // speler meenemen in de stoel (verborgen: het realistische model past niet onder elk dak)
   player.group.visible=false;
-  const f=vehicleForward(v),r=vehicleRight(v);
+  const fx=Math.sin(v.yaw),fz=Math.cos(v.yaw),rx=Math.cos(v.yaw),rz=-Math.sin(v.yaw);
   const cabZ=v.group.userData.parts?.cabZ||0;
-  const sx=v.group.position.x-r.x*.45+f.x*cabZ;
-  const sz=v.group.position.z-r.z*.45+f.z*cabZ;
+  const sx=v.group.position.x-rx*.45+fx*cabZ;
+  const sz=v.group.position.z-rz*.45+fz*cabZ;
   player.lastPos.copy(player.group.position);
   player.group.position.set(sx,v.group.position.y+.08,sz);
   player.group.rotation.y=v.yaw;
@@ -2174,16 +2187,15 @@ function updateVehiclePhysics(v,dt,controls,isPlayerDriven=false){
   const turnRate=steerIn*1.95*speedFactor*(controls.handbrake?1.55:1);
   v.yaw+=turnRate*dt*(v.speed<0?-1:1)* (v.speed===0?0:1);
   // NB: bij achteruitrijden keert de stuursensatie automatisch om door detekenschaal hierboven
-  const f=vehicleForward(v);
-  pos.x+=f.x*v.speed*dt;
-  pos.z+=f.z*v.speed*dt;
+  const fx=Math.sin(v.yaw),fz=Math.cos(v.yaw);
+  pos.x+=fx*v.speed*dt;
+  pos.z+=fz*v.speed*dt;
   // tweecirkel-botsing met gebouwen
   let hitWall=false;
-  const r=vehicleRight(v);
   for(const s of [1,-1]){
-    const cx=pos.x+f.x*s*(v.len/2-.9),cz=pos.z+f.z*s*(v.len/2-.9);
-    const tmp={x:cx,z:cz,y:pos.y};
-    if(pushFromTrams(tmp,v.wid/2+.1)){hitWall=true;pos.x+=tmp.x-cx;pos.z+=tmp.z-cz;tmp.x=pos.x+f.x*s*(v.len/2-.9);tmp.z=pos.z+f.z*s*(v.len/2-.9);}
+    const cx=pos.x+fx*s*(v.len/2-.9),cz=pos.z+fz*s*(v.len/2-.9);
+    const tmp=_vehTmp;tmp.x=cx;tmp.z=cz;tmp.y=pos.y;
+    if(pushFromTrams(tmp,v.wid/2+.1)){hitWall=true;pos.x+=tmp.x-cx;pos.z+=tmp.z-cz;tmp.x=pos.x+fx*s*(v.len/2-.9);tmp.z=pos.z+fz*s*(v.len/2-.9);}
     if(collideCircle(tmp,v.wid/2+.12)){
       hitWall=true;
       pos.x+=tmp.x-cx;pos.z+=tmp.z-cz;
@@ -2212,8 +2224,8 @@ function updateVehiclePhysics(v,dt,controls,isPlayerDriven=false){
   const gh=groundHeight(pos.x,pos.z,pos.y);
   // stoepranden (12 cm) en hellingen volgen; vallen gaat sneller dan stijgen
   pos.y=gh>pos.y?lerp(pos.y,gh,clamp(dt*16,0,1)):Math.max(gh,pos.y-dt*9);
-  const fA={x:pos.x+f.x*v.len*.5,z:pos.z+f.z*v.len*.5},fB={x:pos.x-f.x*v.len*.5,z:pos.z-f.z*v.len*.5};
-  const slope=Math.atan2(groundHeight(fA.x,fA.z,pos.y)-groundHeight(fB.x,fB.z,pos.y),v.len);
+  const fAx=pos.x+fx*v.len*.5,fAz=pos.z+fz*v.len*.5,fBx=pos.x-fx*v.len*.5,fBz=pos.z-fz*v.len*.5;
+  const slope=Math.atan2(groundHeight(fAx,fAz,pos.y)-groundHeight(fBx,fBz,pos.y),v.len);
   g.rotation.order='YXZ';
   g.rotation.y=v.yaw;
   g.rotation.x=lerp(g.rotation.x,-slope*.9,clamp(dt*8,0,1));
@@ -2230,37 +2242,40 @@ function updateVehiclePhysics(v,dt,controls,isPlayerDriven=false){
   if(v.smokeT>0)v.smokeT-=dt;
   if((v.health<42||v.wrecked)&&v.smokeT<=0){
     v.smokeT=v.wrecked?.05:.14;
-    const sp=new THREE.Vector3(pos.x-f.x*v.len*.28,1.15,pos.z-f.z*v.len*.28);
+    const sp=_smokePos.set(pos.x-fx*v.len*.28,1.15,pos.z-fz*v.len*.28);
     if(v.wrecked)sp.y=1.2;
     spawnSmoke(sp,v.wrecked?2.4:1.2);
     if(v.wrecked&&Math.random()<.16)spawnBurst(sp,0xff7a1a,1,1.5,1.1,.5,-1,2);
   }
 }
 function obstacleAhead(v,look=9){
-  const pos=v.group.position,f=vehicleForward(v),r=vehicleRight(v);
-  let slow=Infinity,blocker=null;
-  const consider=(x,z,halfLat,spd)=>{
-    const dx=x-pos.x,dz=z-pos.z;
-    const ahead=dx*f.x+dz*f.z,lat=dx*r.x+dz*r.z;
-    if(ahead>0&&ahead<look&&Math.abs(lat)<halfLat){if(ahead<slow){slow=ahead;blocker={x,z,spd};}}
+  const pos=v.group.position;
+  const fx=Math.sin(v.yaw),fz=Math.cos(v.yaw),rx=Math.cos(v.yaw),rz=-Math.sin(v.yaw);
+  const px=pos.x,pz=pos.z;
+  let slow=Infinity,found=false;
+  const test=(x,z,halfLat,spd)=>{
+    const dx=x-px,dz=z-pz;
+    const ahead=dx*fx+dz*fz,lat=dx*rx+dz*rz;
+    if(ahead>0&&ahead<look&&Math.abs(lat)<halfLat&&ahead<slow){slow=ahead;_obsBlocker.x=x;_obsBlocker.z=z;_obsBlocker.spd=spd;found=true;}
   };
   for(const o of vehicles){
     if(o===v)continue;
-    consider(o.group.position.x,o.group.position.z,o.wid/2+v.wid/2+.3,Math.abs(o.speed));
+    test(o.group.position.x,o.group.position.z,o.wid/2+v.wid/2+.3,Math.abs(o.speed));
   }
   for(const ped of peds){
     if(ped.state==='down')continue;
-    consider(ped.group.position.x,ped.group.position.z,1.5,0);
+    test(ped.group.position.x,ped.group.position.z,1.5,0);
   }
-  if(player.mode==='foot')consider(player.group.position.x,player.group.position.z,1.6,0);
-  else if(player.vehicle&&player.vehicle!==v)consider(player.vehicle.group.position.x,player.vehicle.group.position.z,2.4,Math.abs(player.vehicle.speed));
-  return blocker;
+  if(player.mode==='foot')test(player.group.position.x,player.group.position.z,1.6,0);
+  else if(player.vehicle&&player.vehicle!==v)test(player.vehicle.group.position.x,player.vehicle.group.position.z,2.4,Math.abs(player.vehicle.speed));
+  return found?_obsBlocker:null;
 }
 function steerTowards(v,tx,tz,dt,maxSteer=1){
   const pos=v.group.position;
   const desiredYaw=Math.atan2(tx-pos.x,tz-pos.z);
-  let diff=angleDiff(v.yaw,desiredYaw);
-  return {steer:clamp(diff*1.9,-maxSteer,maxSteer),diff,dist:dist2d(pos.x,pos.z,tx,tz)};
+  const diff=angleDiff(v.yaw,desiredYaw);
+  _steer.steer=clamp(diff*1.9,-maxSteer,maxSteer);_steer.diff=diff;_steer.dist=dist2d(pos.x,pos.z,tx,tz);
+  return _steer;
 }
 function chooseNextNode(v){
   v.prevNode=v.node;
@@ -2274,7 +2289,8 @@ function updateTraffic(v,dt){
   const pos=v.group.position;
   if(v.reverseT>0){
     v.reverseT-=dt;
-    updateVehiclePhysics(v,dt,{throttle:-.7,steer:v.reverseSteer||.6});
+    _driveCtrl.throttle=-.7;_driveCtrl.steer=v.reverseSteer||.6;_driveCtrl.handbrake=false;
+    updateVehiclePhysics(v,dt,_driveCtrl);
     return;
   }
   if(!v.targetNode||!nodes.get(v.targetNode)){
@@ -2283,21 +2299,22 @@ function updateTraffic(v,dt){
   }
   const cur=nodes.get(v.node),nxt=nodes.get(v.targetNode);
   if(!cur||!nxt){v.targetNode=null;return;}
-  const hv=new THREE.Vector3(nxt.x-cur.x,0,nxt.z-cur.z);
-  if(hv.lengthSq()<.01){chooseNextNode(v);return;}
-  hv.normalize();
-  const tp=laneOffsetPoint(nxt,hv);
-  const st=steerTowards(v,tp.x,tp.z,dt);
-  if(st.dist<4)chooseNextNode(v);
+  const hx=nxt.x-cur.x,hz=nxt.z-cur.z,hl=Math.hypot(hx,hz);
+  if(hl*hl<.01){chooseNextNode(v);return;}
+  const hnx=hx/hl,hnz=hz/hl;
+  const side=nxt.lane??1.6;
+  const st=steerTowards(v,nxt.x-hnz*side,nxt.z+hnx*side,dt);
+  const stDiff=st.diff,stDist=st.dist,stSteer=st.steer;
+  if(stDist<4)chooseNextNode(v);
   const look=v.type==='truck'||v.type==='bus'?14:11;
   const blocker=obstacleAhead(v,look);
   // stadsverkeer: echte maximumsnelheid (30/50 km/h uit OSM); zonder data 50 km/h, hoofdwegen iets harder
   const lim=Math.min(cur.vmax||99,nxt.vmax||cur.vmax||99);
   const cruise=Math.min(v.maxSpeed,(lim<99?Math.max(4,lim*1.03):cur.lane<1.5?11.5:13.5)*(v.cruiseK||(v.cruiseK=rand(.88,1.08))));
-  let desired=cruise*(Math.abs(st.diff)>1.1?.32:Math.abs(st.diff)>.45?.6:1);
+  let desired=cruise*(Math.abs(stDiff)>1.1?.32:Math.abs(stDiff)>.45?.6:1);
   // verkeerslicht bij de volgende knoop
   if(nxt.signal){
-    const dToJ=dist2d(pos.x,pos.z,nxt.x,nxt.z),state=signalState(hv.x,hv.z);
+    const dToJ=dist2d(pos.x,pos.z,nxt.x,nxt.z),state=signalState(hnx,hnz);
     if(state!==2&&dToJ>8&&dToJ<30){
       const stopD=dToJ-10;
       if(state===0||stopD>Math.abs(v.speed)*1.2)desired=Math.min(desired,Math.max(0,stopD*.55));
@@ -2328,7 +2345,8 @@ function updateTraffic(v,dt){
     const n=nearestNode(pos.x,pos.z);
     if(n){pos.set(n.x,groundHeight(n.x,n.z,n.y),n.z);v.node=nodeKey(n.x,n.z);v.targetNode=choice(n.neighbors);v.speed=0;v.stuckT=0;}
   }
-  updateVehiclePhysics(v,dt,{throttle,steer:st.steer});
+  _driveCtrl.throttle=throttle;_driveCtrl.steer=stSteer;_driveCtrl.handbrake=false;
+  updateVehiclePhysics(v,dt,_driveCtrl);
 }
 function updatePoliceCar(v,dt){
   const pos=v.group.position,pp=player.group.position;
@@ -2342,7 +2360,7 @@ function updatePoliceCar(v,dt){
     L.glowR.material.opacity=ph>0?.75:.04;
     L.glowB.material.opacity=ph<=0?.75:.04;
   }
-  if(v.reverseT>0){v.reverseT-=dt;updateVehiclePhysics(v,dt,{throttle:-.7,steer:v.reverseSteer||.7});return;}
+  if(v.reverseT>0){v.reverseT-=dt;_driveCtrl.throttle=-.7;_driveCtrl.steer=v.reverseSteer||.7;_driveCtrl.handbrake=false;updateVehiclePhysics(v,dt,_driveCtrl);return;}
   const dPlayer=dist2d(pos.x,pos.z,pp.x,pp.z);
   let tx=pp.x,tz=pp.z;
   let direct=dPlayer<85;
@@ -2359,9 +2377,8 @@ function updatePoliceCar(v,dt){
       let idx=Math.min(1,v.path.length-1);
       const a=nodes.get(v.path[Math.max(0,idx-1)]),b=nodes.get(v.path[idx]);
       if(a&&b){
-        const hv=new THREE.Vector3(b.x-a.x,0,b.z-a.z).normalize();
-        const lp=laneOffsetPoint(b,hv,3.2);
-        tx=lp.x;tz=lp.z;
+        const hx=b.x-a.x,hz=b.z-a.z,L=Math.hypot(hx,hz)||1;
+        tx=b.x-hz/L*3.2;tz=b.z+hx/L*3.2;
         if(dist2d(pos.x,pos.z,b.x,b.z)<7&&v.path.length>2)v.path.splice(1,1);
       }
     }
@@ -2369,12 +2386,11 @@ function updatePoliceCar(v,dt){
     // achtervolging: voorspel positie van de speler
     const lead=player.mode==='car'?clamp(Math.abs(player.vehicle.speed)*.35,0,9):2;
     let vx=0,vz=0;
-    if(player.mode==='car'&&player.vehicle){const f=vehicleForward(player.vehicle);vx=f.x*player.vehicle.speed;vz=f.z*player.vehicle.speed;}
+    if(player.mode==='car'&&player.vehicle){vx=Math.sin(player.vehicle.yaw)*player.vehicle.speed;vz=Math.cos(player.vehicle.yaw)*player.vehicle.speed;}
     else{vx=player.vel.x;vz=player.vel.z;}
     tx=pp.x+vx*.18;tz=pp.z+vz*.18;
     if(player.mode==='car'&&dPlayer<22){
-      const f=vehicleForward(player.vehicle);
-      tx=pp.x-f.x*2.2;tz=pp.z-f.z*2.2;
+      tx=pp.x-Math.sin(player.vehicle.yaw)*2.2;tz=pp.z-Math.cos(player.vehicle.yaw)*2.2;
     }
   }
   const st=steerTowards(v,tx,tz,dt,1);
@@ -2394,7 +2410,8 @@ function updatePoliceCar(v,dt){
     v.stuckT+=dt;
     if(v.stuckT>1.4){v.reverseT=.75;v.reverseSteer=st.steer>=0?-.9:.9;v.stuckT=0;}
   }else v.stuckT=Math.max(0,v.stuckT-dt*2);
-  updateVehiclePhysics(v,dt,{throttle,steer:st.steer});
+  _driveCtrl.throttle=throttle;_driveCtrl.steer=st.steer;_driveCtrl.handbrake=false;
+  updateVehiclePhysics(v,dt,_driveCtrl);
 }
 function updateVehicles(dt){
   // speler-rijgedrag eerst
@@ -2403,10 +2420,10 @@ function updateVehicles(dt){
     v.controls?.update(dt);
     if(vehicleLibrary)vehicleLibrary.updateLOD(v,camera,{force:v===player.vehicle,override:v.lodOverride});
     if(v===player.vehicle)continue;
-    if(v.wrecked){updateVehiclePhysics(v,dt,{});continue;}
+    if(v.wrecked){updateVehiclePhysics(v,dt,_noCtrl);continue;}
     if(v.driver==='parked'){
       v.speed=lerp(v.speed,0,clamp(dt*2,0,1));
-      if(Math.abs(v.speed)>.05)updateVehiclePhysics(v,dt,{});
+      if(Math.abs(v.speed)>.05)updateVehiclePhysics(v,dt,_noCtrl);
       continue;
     }
     if(v.driver==='traffic')updateTraffic(v,dt);
@@ -2418,9 +2435,9 @@ function updateVehicles(dt){
   for(const v of vehicles){
     if(v.hitPedCool>0){v.hitPedCool-=dt;}
     if(Math.abs(v.speed)<4.5||v.hitPedCool>0)continue;
-    const f=vehicleForward(v);
+    _collF.x=Math.sin(v.yaw);_collF.z=Math.cos(v.yaw);
     for(const ped of peds){
-      if(vehicleContact(v,ped.group.position,f)){
+      if(vehicleContact(v,ped.group.position,_collF)){
         if(ped.state==='down')continue;
         knockPed(ped,false,Math.abs(v.speed));
         v.hitPedCool=1.2;
@@ -2442,22 +2459,27 @@ function updateVehicles(dt){
 function collideVehiclePairs(dt){
   for(let i=0;i<vehicles.length;i++){
     const a=vehicles[i];
-    const af=vehicleForward(a);
-    const aPts=[{x:a.group.position.x+af.x*(a.len/2-.9),z:a.group.position.z+af.z*(a.len/2-.9)},{x:a.group.position.x-af.x*(a.len/2-.9),z:a.group.position.z-af.z*(a.len/2-.9)}];
+    const ap=a.group.position;
+    const afx=Math.sin(a.yaw),afz=Math.cos(a.yaw),aLen=a.len/2-.9;
     for(let j=i+1;j<vehicles.length;j++){
       const b=vehicles[j];
-      const d=dist2d(a.group.position.x,a.group.position.z,b.group.position.x,b.group.position.z);
-      if(d>(a.len+b.len)*.62||Math.abs(a.group.position.y-b.group.position.y)>2)continue;
-      const bf=vehicleForward(b);
-      const bPts=[{x:b.group.position.x+bf.x*(b.len/2-.9),z:b.group.position.z+bf.z*(b.len/2-.9)},{x:b.group.position.x-bf.x*(b.len/2-.9),z:b.group.position.z-bf.z*(b.len/2-.9)}];
+      if(a.driver==='parked'&&b.driver==='parked')continue;
+      const bp=b.group.position;
+      const d=dist2d(ap.x,ap.z,bp.x,bp.z);
+      if(d>(a.len+b.len)*.62||Math.abs(ap.y-bp.y)>2)continue;
+      const bfx=Math.sin(b.yaw),bfz=Math.cos(b.yaw),bLen=b.len/2-.9;
       let pushed=false;
-      for(const pa of aPts)for(const pb of bPts){
-        const dx=pb.x-pa.x,dz=pb.z-pa.z,dd=Math.hypot(dx,dz),rr=(a.wid+b.wid)/2+.25;
+      const rr=(a.wid+b.wid)/2+.25;
+      for(let q=0;q<4;q++){
+        const sa=q<2?1:-1,sb=(q&1)?-1:1;
+        const pax=ap.x+afx*aLen*sa,paz=ap.z+afz*aLen*sa;
+        const pbx=bp.x+bfx*bLen*sb,pbz=bp.z+bfz*bLen*sb;
+        const dx=pbx-pax,dz=pbz-paz,dd=Math.hypot(dx,dz);
         if(dd<rr&&dd>.001){
           const push=(rr-dd)/2;
           const nx=dx/dd,nz=dz/dd;
-          a.group.position.x-=nx*push;a.group.position.z-=nz*push;
-          b.group.position.x+=nx*push;b.group.position.z+=nz*push;
+          ap.x-=nx*push;ap.z-=nz*push;
+          bp.x+=nx*push;bp.z+=nz*push;
           pushed=true;
         }
       }
@@ -2626,6 +2648,7 @@ const dayStops=[
   {h:24, tint:0x2a3550,fog:0x10151f,sun:0x8899cc,sunI:.10,hemi:.2,env:.14,fogNear:60, fogFar:900, night:1},
 ];
 const _c1=new THREE.Color(),_c2=new THREE.Color(),_c3=new THREE.Color();
+const _sunDir=new THREE.Vector3(),_moonDir=new THREE.Vector3();
 function stopColor(a,b,key,t,out){out.setHex(a[key]);_c3.setHex(b[key]);out.lerp(_c3,t);return out;}
 let nightFactor=0,envSet=false;
 const HDRI_SUN_AZ=.628; // azimut van de zon in de HDRI-foto (gemeten)
@@ -2645,7 +2668,7 @@ function updateDayCycle(dt){
   hemi.intensity=lerp(a.hemi,b.hemi,t);
   scene.fog.near=lerp(a.fogNear,b.fogNear,t);scene.fog.far=lerp(a.fogFar,b.fogFar,t)*PERF.viewScale;
   const envI=lerp(a.env,b.env,t);
-  if(Math.abs(envI-(scene.userData.envI??-1))>.01){
+  if(Math.abs(envI-(scene.userData.envI??-1))>.02){
     scene.userData.envI=envI;
     scene.traverse(o=>{const m=o.material;if(!m)return;for(const mm of Array.isArray(m)?m:[m]){if('envMapIntensity' in mm){if(mm.userData.envBase===undefined)mm.userData.envBase=mm.envMapIntensity;mm.envMapIntensity=mm.userData.envBase*envI;}}});
   }
@@ -2655,26 +2678,25 @@ function updateDayCycle(dt){
   const prog=clamp((h-6)/14,0,1);
   const elev=Math.sin(prog*Math.PI)*.96;
   const th=Math.PI*prog; // oost (+x) → zuid (+z) → west (-x)
-  const sunDir=new THREE.Vector3(Math.cos(th)*Math.cos(elev),Math.sin(elev)+.04,Math.sin(th)*Math.cos(elev)).normalize();
+  const sunDir=_sunDir.set(Math.cos(th)*Math.cos(elev),Math.sin(elev)+.04,Math.sin(th)*Math.cos(elev)).normalize();
   const isDay=h>5.9&&h<20.1;
-  const lightPos=focus.clone().addScaledVector(sunDir,520);
-  sunLight.position.copy(lightPos);
+  sunLight.position.set(focus.x+sunDir.x*520,focus.y+sunDir.y*520,focus.z+sunDir.z*520);
   sunLight.target.position.set(focus.x,focus.y,focus.z);
   sunLight.target.updateMatrixWorld();
-  sunSprite.position.copy(focus).addScaledVector(sunDir,3000);
+  sunSprite.position.set(focus.x+sunDir.x*3000,focus.y+sunDir.y*3000,focus.z+sunDir.z*3000);
   sunSprite.material.opacity=0;
   skyMat.uniforms.rot.value=HDRI_SUN_AZ-Math.atan2(sunDir.z,sunDir.x);
   // maan
   const mprog=clamp(((h+24-19.5)%24)/10,0,1);
-  const moonDir=new THREE.Vector3(Math.cos(mprog*Math.PI)*.8,Math.sin(mprog*Math.PI)*.9+.15,.35).normalize();
-  moonSprite.position.copy(focus).addScaledVector(moonDir,3000);
+  const moonDir=_moonDir.set(Math.cos(mprog*Math.PI)*.8,Math.sin(mprog*Math.PI)*.9+.15,.35).normalize();
+  moonSprite.position.set(focus.x+moonDir.x*3000,focus.y+moonDir.y*3000,focus.z+moonDir.z*3000);
   moonSprite.scale.set(160,160,1);
   const isNight=h<5.8||h>20.2;
   moonSprite.material.opacity=isNight?.9:0;
   skyMat.uniforms.sunDir.value.copy(isDay?sunDir:moonDir);
   skyMat.uniforms.sunCol.value.setHex(isDay?0xfff1d6:0x9fb4e6).multiplyScalar(isDay?1:.25);
   if(!isDay){
-    sunLight.position.copy(focus).addScaledVector(moonDir,520);
+    sunLight.position.set(focus.x+moonDir.x*520,focus.y+moonDir.y*520,focus.z+moonDir.z*520);
     sunLight.color.setHex(0x8fa8dd);
     sunLight.intensity=.22;
   }
@@ -3749,6 +3771,7 @@ async function initWorldEngine(){
   if(IS_DEV_WORLD)(await import('./world/geo-builder.js')).registerGeoBuilders(runtime);   // alleen nodig voor geodata-werelden
   const firstDistrict=Object.keys(world.config.districts)[0];
   runtime.loadDistrict(firstDistrict);
+  runtime.prewarmPinned();   // tijdens het laden opbouwen i.p.v. in burstjes tijdens het spelen (voorkomt haperingen)
   const spawn=world.config.districts[firstDistrict].spawn;
   if(IS_DEV_WORLD&&spawn){SPAWN.x=spawn[0];SPAWN.z=spawn[1];SPAWN.yaw=spawn[2]||0;}
   if(IS_DEV_WORLD&&spawn&&player.group){player.group.position.set(spawn[0],0,spawn[1]);player.yaw=spawn[2]||0;CAM.init=false;CAM.yaw=(spawn[2]||0)+Math.PI;}

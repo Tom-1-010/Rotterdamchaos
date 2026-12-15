@@ -1226,11 +1226,12 @@ function reclassGround(geo, cls) {
     return [c, g];
   });
 }
-async function loadGroundChunk(ch) {
-  ch.gState = 1;
+// Zwaarste deel van het streamen (geometrie bakken, meubilair/puien bouwen, in de scène zetten):
+// dit doet de browser op de hoofdthread. Daarom bouwen we hooguit één chunk per korte tijd af,
+// zodat er geen frame is waarin drie chunks tegelijk verwerkt en geüpload worden.
+function finalizeGroundChunk(ch, g) {
+  if (ch.gState !== 1) return;
   try {
-    const g = await gltf.loadAsync(`${WURL}ground/${ch.groundFile}`);
-    if (ch.gState !== 1) return; // intussen weer verwijderd
     const group = new THREE.Group();
     g.scene.updateMatrixWorld(true);
     const list = [];
@@ -1271,6 +1272,19 @@ async function loadGroundChunk(ch) {
     ch.gState = 0;
   }
 }
+async function fetchGroundChunk(ch, queue = false) {
+  ch.gState = 1;
+  try {
+    const g = await gltf.loadAsync(`${WURL}ground/${ch.groundFile}`);
+    if (ch.gState !== 1) return; // intussen weer verwijderd
+    if (queue) groundReady.push({ch, g});
+    else finalizeGroundChunk(ch, g);
+  } catch (e) {
+    console.warn('grond', ch.key, e);
+    if (ch.gState === 1) ch.gState = 0;
+  }
+}
+async function loadGroundChunk(ch) { return fetchGroundChunk(ch, false); }
 function unloadGroundChunk(ch) {
   for(const site of ch.services||[])services.delete(site);
   ch.services=null;
@@ -1290,8 +1304,51 @@ function unloadGroundChunk(ch) {
 }
 
 /* ---------------- per frame ---------------- */
-let checkT = 0, loading = 0, hiPending = 0;
+let checkT = 0, loading = 0;
 const GROUND_IN = 430, GROUND_OUT = 560, HI_IN = 360, HI_OUT = 480;
+const GROUND_MAX_OUTSTANDING = 4, GROUND_FINALIZE_INTERVAL = .04;
+const HI_MAX_INFLIGHT = 3, HI_APPLY_INTERVAL = .04;
+const groundReady = [];      // gltf geladen, wacht op verwerking op de hoofdthread
+const hiQueue = [], hiReady = [];
+let groundFinalizeT = 0, hiInFlight = 0, hiApplyT = 0;
+function dropGroundReady(ch) {
+  for (let i = groundReady.length - 1; i >= 0; i--) if (groundReady[i].ch === ch) groundReady.splice(i, 1);
+}
+function cancelHi(ch) {
+  ch.hiGen = (ch.hiGen || 0) + 1;
+  for (let i = hiQueue.length - 1; i >= 0; i--) if (hiQueue[i].ch === ch) hiQueue.splice(i, 1);
+  for (let i = hiReady.length - 1; i >= 0; i--) if (hiReady[i].ch === ch) { hiReady[i].tex.dispose?.(); hiReady.splice(i, 1); }
+}
+function pumpGround(dt) {
+  groundFinalizeT -= dt;
+  if (groundFinalizeT > 0 || !groundReady.length) return;
+  groundFinalizeT = GROUND_FINALIZE_INTERVAL;
+  const item = groundReady.shift();
+  if (item.ch.gState === 1) finalizeGroundChunk(item.ch, item.g);
+}
+function pumpHi(dt) {
+  while (hiInFlight < HI_MAX_INFLIGHT && hiQueue.length) {
+    const item = hiQueue.shift();
+    if (item.ch.hiState !== 1 || item.ch.hiGen !== item.gen || item.b.hi) continue;
+    hiInFlight++;
+    texLoader.load(item.b.hiUrl, tex => {
+      hiInFlight--;
+      if (item.ch.hiState !== 1 || item.ch.hiGen !== item.gen || item.b.hi) { tex.dispose?.(); return; }
+      tex.flipY = false; tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = aniso;
+      hiReady.push({...item, tex});
+    }, undefined, () => { hiInFlight--; });
+  }
+  hiApplyT -= dt;
+  if (hiApplyT > 0 || !hiReady.length) return;
+  hiApplyT = HI_APPLY_INTERVAL;
+  while (hiReady.length) {
+    const item = hiReady.shift();
+    if (item.ch.hiState !== 1 || item.ch.hiGen !== item.gen || item.b.hi) { item.tex.dispose?.(); continue; }
+    // alleen de texture wisselen; het materiaal krijgt geen needsUpdate (voorkomt shader-hercompilatie)
+    item.b.hi = item.tex; item.b.mat.map = item.tex; RW.stats.hiTex++;
+    break;
+  }
+}
 export function updateRealWorld(camera, dt, t, night = 0) {
   if (!RW.ready) return;
   updatePropsNight(night, dt);
@@ -1307,6 +1364,8 @@ export function updateRealWorld(camera, dt, t, night = 0) {
     u.wSunCol.value.copy(su.sunCol.value);
     u.wNight.value = su.night.value;
   }
+  // streaming gefaseerd afwerken: hooguit één zware chunk/textuur per interval, niet allemaal in hetzelfde frame
+  pumpHi(dt); pumpGround(dt);
   checkT -= dt;
   if (checkT > 0) return;
   checkT = .25;
@@ -1320,35 +1379,27 @@ export function updateRealWorld(camera, dt, t, night = 0) {
     if (ch.groundFile) {
       if (d < groundIn && ch.gState === 0) want.push([d, ch]);
       else if (d > groundOut && ch.gState === 2) unloadGroundChunk(ch);
-      else if (d > groundOut && ch.gState === 1) ch.gState = 0;
+      else if (d > groundOut && ch.gState === 1) { ch.gState = 0; dropGroundReady(ch); }
     }
     // scherpe gevelatlas
     if (ch.bld.length) {
       if (d < hiIn && ch.hiState === 0) {
-        ch.hiState = 1;
-        for (const b of ch.bld) {
-          if (b.hi) continue;
-          hiPending++;
-          texLoader.load(b.hiUrl, tex => {
-            hiPending--;
-            tex.flipY = false; tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = aniso;
-            if (ch.hiState === 0) { tex.dispose(); return; }
-            b.hi = tex; b.mat.map = tex; b.mat.needsUpdate = true; RW.stats.hiTex++;
-          }, undefined, () => { hiPending--; });
-        }
+        ch.hiState = 1; ch.hiGen = (ch.hiGen || 0) + 1;
+        const gen = ch.hiGen;
+        for (const b of ch.bld) if (!b.hi) hiQueue.push({ch, b, gen});
       } else if (d > hiOut && ch.hiState === 1) {
-        ch.hiState = 0;
-        for (const b of ch.bld) if (b.hi) { b.mat.map = b.lo; b.mat.needsUpdate = true; b.hi.dispose(); b.hi = null; RW.stats.hiTex--; }
+        ch.hiState = 0; cancelHi(ch);
+        for (const b of ch.bld) if (b.hi) { b.mat.map = b.lo; b.hi.dispose(); b.hi = null; RW.stats.hiTex--; }
       }
     }
   }
   want.sort((a, b) => a[0] - b[0]);
   // openstaand streamwerk (testhaak: visuele QA wacht tot dit 0 is)
-  RW.stats.pending = loading + want.length + hiPending;
+  RW.stats.pending = loading + groundReady.length + want.length + hiQueue.length + hiInFlight + hiReady.length;
   for (const [, ch] of want) {
-    if (loading >= 3) break;
+    if (loading >= 3 || loading + groundReady.length >= GROUND_MAX_OUTSTANDING) break;
     loading++;
-    loadGroundChunk(ch).finally(() => loading--);
+    fetchGroundChunk(ch, true).finally(() => loading--);
   }
 }
 // wacht tot de grond rond een punt geladen is (start van het spel)

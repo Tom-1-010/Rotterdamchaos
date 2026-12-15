@@ -397,10 +397,14 @@ export function buildStorefronts(ch, RW) {
   inst(RW.models.planter, plant);
   return g;
 }
+let signNightF = -99, signNightCount = -1;
 export function updateStorefrontsNight(f) {
   night.f = f;
   if (!mats) return;
   mats.glass.userData.u.sfNight.value = f;
   mats.sign.emissiveIntensity = .08 + f * .9;
+  // alleen de (per chunk aangemaakte) bordmaterialen bijwerken als de nacht echt verandert of er borden bij komen
+  if (Math.abs(f - signNightF) < .01 && chunkSigns.size === signNightCount) return;
+  signNightF = f; signNightCount = chunkSigns.size;
   for (const m of chunkSigns) m.emissiveIntensity = mats.sign.emissiveIntensity;
 }
