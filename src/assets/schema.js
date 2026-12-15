@@ -3,7 +3,10 @@ export const ASSET_CATEGORIES=['building','bridge','vehicle','character','vegeta
 export const ASSET_FORMATS=['glb','gltf','hdr','exr','jpg','png','webp','ktx2','ogg','mp3','wav','json'];
 export const OPEN_LICENSES=['CC0','CC-BY','CC-BY-SA','MIT','Apache-2.0','OGL','PD','Rijksdienst-open-data','CC-BY-4.0','Meshy-Pro',
   // Door de projecteigenaar via Meshy gegenereerd uit eigen referentiebeelden; zie docs/POLITIE.md
-  'Meshy-Generated'];
+  'Meshy-Generated',
+  // Privé/niet-commercieel project (keuze van de eigenaar, dec. 2026): ook niet-commerciële en Sketchfab-standaardlicenties,
+  // altijd met maker en bron in license.attribution
+  'CC-BY-NC','CC-BY-NC-SA','CC-BY-ND','CC-BY-NC-ND','Sketchfab-Standard'];
 export const BUDGETS={maxTrianglesProp:20000,maxTrianglesVehicle:60000,maxTrianglesBuilding:150000,maxTextureBytes:8*1024*1024};
 
 /** Volledige recordvorm (alle velden documenteren; ontbrekende optionele velden mogen weg). */

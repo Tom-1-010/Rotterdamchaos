@@ -1,6 +1,6 @@
 # Rekwisieten
 
-CC0-modellen van Poly Haven en eigen Meshy-generaties, vereenvoudigd en gecomprimeerd met tools/worldgen/models.mjs.
+CC0-modellen van Poly Haven, Sketchfab-modellen (licentie per regel; privé/niet-commercieel project) en eigen Meshy-generaties, vereenvoudigd en gecomprimeerd met tools/worldgen/models.mjs.
 
 - **utility_box.glb**: Utility Box 01 — Poly Haven (James Ray Cock), CC0, https://polyhaven.com/a/utility_box_01
 - **trash_can.glb**: Metal Trash Can — Poly Haven (GurJas Studios), CC0, https://polyhaven.com/a/metal_trash_can
@@ -36,3 +36,22 @@ CC0-modellen van Poly Haven en eigen Meshy-generaties, vereenvoudigd en gecompri
 - **office_desk.glb**: Metal Office Desk — Poly Haven (Ulan Cabanilla), CC0, https://polyhaven.com/a/metal_office_desk
 - **office_chair.glb**: ergonomische bureaustoel — eigen generatie met Meshy text-to-3D (taak 01a2747d-53ea-7683-a100-84af5d2e81a8); eigendom van de projecteigenaar volgens de Meshy-voorwaarden
 - **monitor.glb**: beeldscherm met toetsenbord en muis — eigen generatie met Meshy text-to-3D (taak 01a2747e-8c39-7308-bbd5-9cb0f12ef0ce); eigendom van de projecteigenaar volgens de Meshy-voorwaarden
+- **amsterdammertje.glb**: City parking asset  "Amsterdammertje" — Sketchfab (ustoopia), CC-BY, https://sketchfab.com/3d-models/city-parking-asset-amsterdammertje-cd54b7c41a104b49ab74d2aca7907869
+- **dutch_bike.glb**: Dutch Bicycle — Sketchfab (Fairyflosslord7), CC-BY, https://sketchfab.com/3d-models/dutch-bicycle-1967bfe65c164c589351985e7becc8b8
+- **nl_traffic_light.glb**: Dutch Traffic Light — Sketchfab (tickinggears), CC-BY, https://sketchfab.com/3d-models/dutch-traffic-light-51e10b3176ed4554bcc5ce306f8de3ee
+- **bike_signpost.glb**: Dutch Signpost for bikes — Sketchfab (VRVisuals.nl), CC-BY, https://sketchfab.com/3d-models/dutch-signpost-for-bikes-9a2ef4d6f4494d5db9f8ec7e1248fc99
+- **bike_rack.glb**: CC0 - Bicycle Stand 4 — Sketchfab (plaggy), CC-BY, https://sketchfab.com/3d-models/cc0-bicycle-stand-4-597656d383f94bca8fa098905a126ee1
+- **bus_shelter.glb**: Modern Bus Stop Shelter — Sketchfab (Ottto3d), CC-BY, https://sketchfab.com/3d-models/modern-bus-stop-shelter-2904d92a65b947e7bed44319bc320e84
+- **kebab_shop.glb**: Kebab shop — Sketchfab (BaranCapik), CC-BY, https://sketchfab.com/3d-models/kebab-shop-f459501a39da45ac903136fb927b3a10
+- **chips_shelf.glb**: Supermarket Potato Chips Shelf Asset — Sketchfab (Rendevr), CC-BY, https://sketchfab.com/3d-models/supermarket-potato-chips-shelf-asset-4e4ccc3074f0474bbfa23611c46a4029
+- **groceries.glb**: Groceries Pack! Low poly assets for your games! — Sketchfab (tulex_art), CC-BY, https://sketchfab.com/3d-models/groceries-pack-low-poly-assets-for-your-games-46d7eb7049ac4becae4258518f86818d
+- **cash_register.glb**: Cash Register — Sketchfab (bretzel44), CC-BY, https://sketchfab.com/3d-models/cash-register-1efcbed7fd124a89a9265c693d91b655
+- **display_case.glb**: Display Case for Groceries — Sketchfab (Kirill Chechin), CC-BY, https://sketchfab.com/3d-models/display-case-for-groceries-2b777f898a3d4ee9bf124390f0440b31
+- **display_fridge.glb**: Retro Display Fridge — Sketchfab (Coozy), CC-BY, https://sketchfab.com/3d-models/retro-display-fridge-02db5309fbb24c3888841b483c85f485
+- **pub_counter.glb**: Pub counter — Sketchfab (chris_models), CC-BY, https://sketchfab.com/3d-models/pub-counter-e3fe5390541649a0bb4dee299e3b07e7
+- **beer_bar.glb**: Beer_Bar — Sketchfab (Viktor_), CC-BY, https://sketchfab.com/3d-models/beer-bar-e4d0a82b0d6e47e09697276f3e62a246
+- **atm.glb**: ATM Machine — Sketchfab (oscarherry3d), CC-BY, https://sketchfab.com/3d-models/atm-machine-22ca75eb5e0d4ee0a02c5b5100a55006
+- **shopping_cart.glb**: psx shopping cart — Sketchfab (Brainsick Games), CC-BY, https://sketchfab.com/3d-models/psx-shopping-cart-96534b56f0d9487db08f00f1f9301fa1
+- **market_stall.glb**: Medieval Market Stall Asset 4/4 — Sketchfab (Uğur Yakışık), CC-BY, https://sketchfab.com/3d-models/medieval-market-stall-asset-44-cb20f7fb78f84347a1bb3b72403c9944
+- **pallets.glb**: Low Poly | Pallets — Sketchfab (Anna Denisova), CC-BY, https://sketchfab.com/3d-models/low-poly-pallets-18fbfb830f294b44aa8dff530cc2ea12
+- **cake_display.glb**: Canarian Cafe - cake display — Sketchfab (Lanzaman), CC-BY, https://sketchfab.com/3d-models/canarian-cafe-cake-display-867570f94d654385bb9750248849892b
