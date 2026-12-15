@@ -21,6 +21,8 @@ vec3 aces(vec3 c){
 vec3 toSRGB(vec3 c){return mix(c*12.92,1.055*pow(c,vec3(1./2.4))-.055,step(.0031308,c));}
 void main(){
   vec4 s=texture2D(tDiffuse,vUv);
+  if(any(isnan(s.rgb)))s.rgb=vec3(0.); // NaN-pixel (zie bloom) niet doorgeven
+  s.rgb=min(s.rgb,vec3(1e4));
   vec3 tm=toSRGB(aces(max(s.rgb,0.)));
   // hemel (alpha 0) is al weergaveklaar; half-transparante deeltjes ervoor mengen mee
   vec3 c=mix(clamp(s.rgb,0.,1.),tm,clamp(s.a,0.,1.));
@@ -108,6 +110,12 @@ export function createPostFX(renderer) {
       if (fx.bloomOn && !bloom) {
         bloom = new UnrealBloomPass(new THREE.Vector2(Math.round(size.x / 2), Math.round(size.y / 2)), fx.bloomCfg.strength, fx.bloomCfg.radius, fx.bloomCfg.threshold);
         // alleen kleur optellen; alpha (hemelmasker) ongemoeid laten
+        // HDR-uitschieters (zon op glas/water) overlopen in HalfFloat naar Inf; Inf × 0 in de blur = NaN, en dat
+        // wordt additief over het hele beeld gesmeerd (zwart scherm). Invoer van de bloom daarom saneren en begrenzen.
+        const hp = bloom.materialHighPassFilter;
+        hp.fragmentShader = hp.fragmentShader.replace('vec4 texel = texture2D( tDiffuse, vUv );',
+          'vec4 texel = texture2D( tDiffuse, vUv ); texel.rgb = any(isnan(texel.rgb)) ? vec3(0.) : min(texel.rgb, vec3(48.));');
+        hp.needsUpdate = true;
         const m = bloom.blendMaterial;
         m.blending = THREE.CustomBlending; m.blendEquation = THREE.AddEquation;
         m.blendSrc = THREE.OneFactor; m.blendDst = THREE.OneFactor;
