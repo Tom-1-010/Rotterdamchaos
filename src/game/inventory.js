@@ -22,6 +22,11 @@ export class Inventory {
   constructor(items){
     this.slots=Array(8).fill(null);
     this.stock={};
+    // Fictieve handelsvoorraad (partijen met kwaliteit) leeft in dezelfde inventaris;
+    // de wiel-items blijven ongewijzigd. Zie src/game/crime/products.js.
+    this.lots=[];
+    this.goodsCapacity=24;
+    this.nextLotId=1;
     for(const item of items){
       if(!Number.isInteger(item.slot)||this.slots[item.slot]!==null||item.id in this.stock||
          !Number.isInteger(item.quantity)||item.quantity<0||typeof item.action!=='function')
@@ -43,6 +48,15 @@ export class Inventory {
   get(slot){
     const item=this.slots[slot];
     return item?.quantity>0?item:null;
+  }
+  goodsSnapshot(){
+    return {capacity:this.goodsCapacity,nextLotId:this.nextLotId,lots:this.lots.map(l=>({...l}))};
+  }
+  restoreGoods(saved){
+    if(!saved||!Array.isArray(saved.lots)){this.lots=[];return;}
+    this.lots=saved.lots.map(l=>({...l}));
+    if(saved.nextLotId)this.nextLotId=saved.nextLotId;
+    if(saved.capacity)this.goodsCapacity=saved.capacity;
   }
 }
 

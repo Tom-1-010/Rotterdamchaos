@@ -36,6 +36,16 @@ import {UNITS as MT_UNITS,LIFT_STOPS as MT_STOPS,liftSpot as mtLiftSpot,liftFloo
 import {createPropertyStore} from './game/property.js';
 import {createMaastorenUI} from './game/maastoren-ui.js';
 import {makeBicycle,poseCyclist,setBikeNight,BIKE} from './game/cyclists.js';
+import {createCrimeSystem} from './game/crime/crime-system.js';
+import {createCrimeUI} from './game/crime/ui/crime-ui.js';
+import {createInteriorWorld} from './game/crime/world/interiors.js';
+import {createBusinessNpcManager} from './game/crime/world/business-npcs.js';
+import {playCrimeGesture,applyCrimeAnimation,clearCrimeGesture} from './game/crime/world/animations.js';
+import {makeProductProp} from './game/crime/world/props.js';
+import {BUSINESS_LOCATIONS,getBusinessDef} from './game/crime/data/locations.js';
+import {getContact as getCrimeContact} from './game/crime/data/contacts.js';
+import {CRIME_CONFIG} from './game/crime/crime-config.js';
+let crime=null,crimeUI=null,crimeWorld=null,crimePeds=null,crimePedsTick=0,crimeMainPaused=false;
 const TRAMC=[];
 // duw een cirkel (pos, r) buiten de trams; true bij contact
 function pushFromTrams(pos,r){
@@ -65,9 +75,16 @@ let train=null,lighthouseHead=null;
 
 function nodeKey(x,z){return x+','+z;}
 // water: watermasker uit de BGT; op een brugdek (y in de buurt van het dek) is het geen water
-function inWater(x,z,y){return RW.ready?RW.water(x,z,y):false;}
+function inWater(x,z,y){
+  if(crimeWorld?.floorAt(x,z)!=null)return false;
+  return RW.ready?RW.water(x,z,y):false;
+}
 // begaanbare hoogte (NAP); met y kiest hij tussen maaiveld en brugdek
-function groundHeight(x,z,y){return RW.ready?RW.height(x,z,y):0;}
+function groundHeight(x,z,y){
+  const cf=crimeWorld?.floorAt(x,z);
+  if(cf!=null)return cf;
+  return RW.ready?RW.height(x,z,y):0;
+}
 function isBridgeX(){return false;}
 function bridgeHeightAt(){return 0;}
 function clampToWorld(pos,pad=4){
@@ -195,6 +212,7 @@ function box(w,h,d,mat,x,y,z,parent=scene,shadow=true){
 }
 
 function collideCircle(pos,r){
+  if(crimeWorld?.inside&&crimeWorld.floorAt(pos.x,pos.z)!=null)return crimeWorld.collide(pos,r);
   let hit=RW.ready?RW.collideCircle(pos,r):false;
   if(collideAABBs(pos,r))hit=true;
   return hit;
@@ -923,10 +941,28 @@ function updatePeds(dt){
   for(const ped of peds){
     const pos=ped.group.position;
     const life=ped.life,distance=pos.distanceTo(pp);
+    if(ped.crimeRetired){scene.remove(ped.group);ped.retired=true;continue;}
     if((ped.crashed&&distance>180)||(ped.bike&&(distance>240||life.dead&&distance>75))){
       scene.remove(ped.group);
       if(ped.bike)scene.remove(ped.bike.group);
       ped.retired=true;continue;
+    }
+    if(ped.crimeAnchored&&ped.state!=='down'){
+      const a=ped.crimeAnchor;if(!a)continue;
+      pos.x=a.x;pos.z=a.z;pos.y=(a.y??0)+.116;
+      ped.pauseT=ped.crimeTalking?999:0;
+      if(ped.crimeTalking){
+        const pp=player.group.position;
+        const targetYaw=Math.atan2(pp.x-pos.x,pp.z-pos.z);
+        ped.yaw=angleLerp(ped.yaw,targetYaw,clamp(dt*7,0,1));
+      }else{
+        ped.yaw=angleLerp(ped.yaw,a.yaw??ped.yaw,clamp(dt*4,0,1));
+        if(ped.ch.want!=='sit')ped.ch.want='idle';
+      }
+      ped.group.rotation.set(0,ped.yaw,0);
+      if(ped.group.crashed){/* niet van toepassing */}
+      ped.group.visible=true;
+      continue;
     }
     think(ped,dt,distance,ped.effort||0);
     ped.effort=0;
@@ -1076,12 +1112,14 @@ function makePickupMesh(type,amount=0,extra={}){
     box(.56,.32,.36,new THREE.MeshStandardMaterial({color:0x4b5a2a,roughness:.72}),0,.34,0,g);
     box(.58,.05,.38,new THREE.MeshStandardMaterial({color:0x2e3a1a,roughness:.7}),0,.52,0,g);
     for(let i=0;i<3;i++)box(.06,.15,.06,new THREE.MeshStandardMaterial({color:0xd8a83a,metalness:.55,roughness:.4}),-.15+i*.15,.62,0,g);
+  }else if(type==='product'){
+    const model=makeProductProp(extra.product||'green',1.5);model.position.y=.15;g.add(model);
   }else{
     box(.62,.8,.4,pickupMeshMats.armor,0,.6,0,g);
     const shieldTex=signTexture('★',{bg:'#0a2a66',fg:'#bfe3ff',w:96,h:96});
     const sp=new THREE.Mesh(new THREE.PlaneGeometry(.5,.5),new THREE.MeshBasicMaterial({map:shieldTex}));sp.position.set(0,.62,.22);g.add(sp);
   }
-  const glow=glowSprite(type==='cash'?'rgba(80,255,140,.55)':type==='health'?'rgba(255,90,110,.55)':type==='weapon'?'rgba(255,160,60,.6)':type==='ammo'?'rgba(255,225,90,.55)':'rgba(90,170,255,.55)');
+  const glow=glowSprite(type==='cash'?'rgba(80,255,140,.55)':type==='health'?'rgba(255,90,110,.55)':type==='weapon'?'rgba(255,160,60,.6)':type==='ammo'?'rgba(255,225,90,.55)':type==='product'?'rgba(255,205,110,.6)':'rgba(90,170,255,.55)');
   glow.scale.set(2.4,2.4,1);glow.position.y=.6;g.add(glow);
   return g;
 }
@@ -1272,12 +1310,17 @@ function updatePickups(dt,t){
       if(p.respawnT<=0){p.active=true;p.mesh.visible=true;}
       continue;
     }
+    if(p.coolUntil&&G.elapsed<p.coolUntil)continue;
     p.mesh.rotation.y+=dt*1.8;
     p.mesh.position.y=groundHeight(p.x,p.z)+Math.sin(t*2.4+p.phase)*.16+.18;
     const d=dist2d(pp.x,pp.z,p.x,p.z);
     const rr=inCar?3.1:1.7;
     if(d<rr){
-      if(p.type==='cash'){
+      if(p.type==='product'){
+        const res=crime?.addGoods(p.product,p.amount,p.quality);
+        if(!res?.ok){if(res?.reason==='vol')showToastSmall('Je tas is vol.');continue;}
+        AudioSys.pickup();G.saveDirty=true;showToastSmall(`${p.name||'Product'} opgepakt`);
+      }else if(p.type==='cash'){
         addMoney(p.amount,true,'gevonden geld');AudioSys.cash();
         showToastSmall('+ '+formatEuro(p.amount));
       }else if(p.type==='health'){
@@ -1374,6 +1417,7 @@ const INPUT={enabled:true};   // false tijdens editor-modus (src/editor)
 addEventListener('keydown',e=>{
   if(!INPUT.enabled)return;
   if(['ArrowUp','ArrowDown','ArrowLeft','ArrowRight','Space'].includes(e.code))e.preventDefault();
+  if(crimeUI&&crimeUI.isOpen){crimeUI.key(e);e.preventDefault();return;}
   if(mtUI&&(mtUI.isOpen||mtUI.busy)){if(mtUI.isOpen)mtUI.key(e);e.preventDefault();return;}
   keys[e.code]=true;
   if(!G.started||G.paused&&e.code!=='Escape'&&e.code!=='KeyP')return;
@@ -1385,7 +1429,12 @@ addEventListener('keydown',e=>{
     else if(e.code==='KeyQ')cycleWeapon();
     else if(e.code==='KeyC')beginReload();
   }
-  if(e.code==='KeyE'&&!e.repeat)maastorenAction();
+  if(e.code==='KeyN'&&!e.repeat){crimeUI?.toggle('phone');return;}
+  if(e.code==='KeyE'&&!e.repeat){
+    const mtHere=mtSpot.lift||(mtSpot.bed&&properties.owns(mtSpot.property));
+    if(mtHere){if(!maastorenAction())crimeActionKey();}
+    else if(!crimeActionKey())maastorenAction();
+  }
   if(e.code==='Space'&&player.mode==='foot'&&!e.repeat)player.jumpQueued=true;
   if(e.code==='KeyF'&&!e.repeat)toggleVehicleAction();
   if(e.code==='KeyO'&&!e.repeat)vehicleDoorKey('door_FL');
@@ -1440,23 +1489,234 @@ const inventory=createInventory({
   }
 },Object.values(weaponItems));
 syncWeaponInventory();
-const wheel=mountWheel(inventory,()=>G.started&&!G.dead&&!G.paused&&!G.mapOpen,()=>{
+const wheel=mountWheel(inventory,()=>G.started&&!G.dead&&!G.paused&&!G.mapOpen&&!(crimeUI&&crimeUI.isOpen),()=>{
   camDrag=null;
   player.jumpQueued=touchJumpQueued=false;
   joy.active=false;
   G.aiming=false;touchFireHeld=false;
   for(const key in keys)keys[key]=false;
 });
-renderer.domElement.addEventListener('contextmenu',e=>e.preventDefault());
+/* ================= CRIMINEEL HANDELSSYSTEEM: KOPPELING ================= */
+const CRIME_SEED=Number(new URLSearchParams(location.search).get('crimeSeed'))||1337;
+function crimeAnchorPos(anchor){
+  if(!anchor)return null;
+  if(crimeWorld){const d=crimeWorld.getDoorAnchor(anchor);if(d)return {x:d.x,z:d.z};}
+  if(LOC&&LOC[anchor])return {x:LOC[anchor].x,z:LOC[anchor].z};
+  return null;
+}
+function crimeSound(name){
+  const fn={cash:()=>AudioSys.cash(),message:()=>AudioSys.message(),call:()=>AudioSys.ring(),ring:()=>AudioSys.ring(),talk:()=>AudioSys.talk(),
+    machine:()=>AudioSys.machine(),'machine-start':()=>AudioSys.machine(),malfunction:()=>AudioSys.malfunction(),repair:()=>AudioSys.repair(),
+    door:()=>AudioSys.door(),cabinet:()=>AudioSys.cabinet(),pickup:()=>AudioSys.pickup(),unlock:()=>AudioSys.unlock(),
+    mission:()=>AudioSys.missionDone(),fail:()=>AudioSys.missionFail(),police:()=>AudioSys.warning(),warning:()=>AudioSys.warning(),
+    conflict:()=>AudioSys.conflict(),step:()=>AudioSys.step()}[name];
+  if(fn)fn();
+}
+function crimeSetup(){
+  if(crime)return;
+  crime=createCrimeSystem({wallet,inventory,seed:CRIME_SEED,hooks:{
+    getPlayerPos:()=>({x:player.group.position.x,y:player.group.position.y,z:player.group.position.z}),
+    locationPosition:anchor=>crimeAnchorPos(anchor),
+    isDead:()=>G.dead,isPaused:()=>G.paused,
+    markDirty:()=>{G.saveDirty=true;},
+    saveGame:()=>saveGame(),
+    showSubtitle:(text,dur,who)=>showSubtitle(text,dur,who),
+    showToast:(big,small,dur)=>showToast(big,small,dur),
+    addCrime:(points,label)=>addCrime(points,label),
+    playerBusted:()=>onPlayerBusted(),
+    damagePlayer:(amount,pos)=>damagePlayer(amount,pos),
+    reportIncident:ped=>{if(ped)reportIncident(ped);},
+    playSound:name=>crimeSound(name),
+    closeOverlays:()=>{crimeUI?.close();wheel.cancel();if(mtUI?.isOpen)mtUI.close();},
+    playGesture:(ped,kind)=>{if(!ped)return;ped.pauseT=Math.max(ped.pauseT||0,1.1);if(kind==='wave'||kind==='deny')playGesture(ped.ch,kind);else playCrimeGesture(ped,kind);},
+    npcTalkStart:ped=>{if(!ped)return;ped.crimeTalking=true;ped.pauseT=999;clearCrimeGesture(ped.ch);if(ped.ch?.real)ped.ch.want='idle';},
+    npcTalkEnd:ped=>{if(!ped)return;ped.crimeTalking=false;if(!ped.crimeAnchored)ped.pauseT=0;clearCrimeGesture(ped.ch);if(ped.ch?.real)ped.ch.want='idle';},
+    npcWalkAway:(ped,conflict)=>{if(!ped)return;ped.crimeTalking=false;if(conflict){playCrimeGesture(ped,'angry',{duration:2.6});CAM.shake=Math.max(CAM.shake,.25);AudioSys.conflict();}if(!ped.crimeAnchored){ped.pauseT=0;startPedFlee(ped,player.group.position);}},
+    conflict:(ped,profile,stage)=>{if(ped)playCrimeGesture(ped,'angry',{duration:2.8});},
+    emitConflict:ped=>{
+      if(!ped)return;
+      for(const other of peds){
+        if(other===ped||other.state==='down')continue;
+        const d=dist2d(other.group.position.x,other.group.position.z,ped.group.position.x,ped.group.position.z);
+        if(d>20)continue;
+        if(other.isCop){addCrime(30,'openlijke ruzie');}
+        else if(Math.random()<.6){witness(other.life,ped,false);other.pauseT=Math.max(other.pauseT||0,.7);}
+      }
+    },
+    countWitnesses:ped=>{let n=0;const pp=ped?.group?.position||player.group.position;for(const other of peds){if(other===ped||other.isCop||other.state==='down')continue;if(dist2d(other.group.position.x,other.group.position.z,pp.x,pp.z)<24)n++;}return n;},
+    cashFx:pos=>{if(!pos)return;spawnBurst(new THREE.Vector3(pos.x,pos.y+1.2,pos.z),0x7dff9a,7,1.8,.7,.55,-1,1.2);},
+    dropProduct:lot=>{
+      const pp=player.group.position,fx=Math.sin(player.yaw),fz=Math.cos(player.yaw);
+      const x=pp.x+fx*2.1,z=pp.z+fz*2.1;
+      const p=addPickup('product',x,z,lot.qty,1e9,{product:lot.product,quality:lot.quality,name:lot.name,coolUntil:G.elapsed+2.2,noRespawn:true});
+      if(p)p.mesh.position.y=groundHeight(x,z)+.1;
+    },
+    getPlayerVehicle:()=>player.vehicle,
+    getVehicleCandidate:()=>player.enterCandidate,
+    getVehicleById:id=>vehicles.find(v=>v.id===+id||v.id===id)||null,
+    hasVehicle:()=>!!(player.vehicle||player.enterCandidate),
+    enterBusinessInterior:(id,def)=>enterCrimeInterior(id,def),
+    exitBusinessInterior:(id)=>{crimeWorld?.exit();crimePeds?.removeInteriorPeds();},
+    canEnterBusiness:id=>{
+      if(player.mode!=='foot')return false;
+      const a=crimeWorld?.getDoorAnchor(id);if(!a)return false;
+      return dist2d(player.group.position.x,player.group.position.z,a.x,a.z)<=6.5;
+    },
+    conversationExpired:sid=>crimeUI?.closeInteractionIf?.(sid),
+    onNotify:notif=>{crimeUI?.notify(notif);},
+  }});
+  crimeUI=createCrimeUI(crime,{
+    onOpen:()=>{for(const key in keys)keys[key]=false;camDrag=null;G.aiming=false;touchFireHeld=false;joy.active=false;},
+    onClose:()=>{},
+  });
+  crime.onEvent(ev=>{
+    if(ev.type==='toast')showToast(ev.big,ev.small,ev.duration||2200);
+    else if(ev.type==='level-up')AudioSys.reputation();
+    else if(ev.type==='sale'||ev.type==='refresh'||ev.type==='restore')crimeUI?.updateBadge?.();
+    else if(ev.type==='mission-choice')showSubtitle('Maak je keuze voor de opdracht via je telefoon (N).',3000,'OPDRACHT');
+    else if(ev.type==='refresh'&&crimeWorld?.active){/* interieurvisuals volgen in update */}
+  });
+  window.__crime=crime;
+  window.__crimeUI=crimeUI;
+}
+function nearestCrimeNpc(){
+  if(player.mode!=='foot'||G.dead)return null;
+  const pp=player.group.position;let best=null,bd=CRIME_CONFIG.interactions.reach;
+  for(const ped of peds){
+    if(ped.isCop||ped.state==='down'||ped.crimeRetired)continue;
+    if(ped.crimeEmployeeId&&!ped.crimeAnchored)continue;
+    const d=dist2d(ped.group.position.x,ped.group.position.z,pp.x,pp.z);
+    if(d<bd){bd=d;best=ped;}
+  }
+  return best;
+}
+function crimeNearbyAction(){
+  if(!crime||!G.started||G.dead||player.mode!=='foot')return null;
+  if(crimeWorld?.inside){
+    const pos=player.group.position;
+    const pt=crimeWorld.nearestPoint(pos);
+    let best=pt?{kind:'interior',pt,distance:pt.distance}:null;
+    let bd=best?best.distance:CRIME_CONFIG.interactions.interiorReach;
+    for(const ped of peds){
+      if(!ped.crimeEmployeeId||ped.crimeRetired||ped.state==='down')continue;
+      const d=dist2d(pos.x,pos.z,ped.group.position.x,ped.group.position.z);
+      if(d<bd){bd=d;best={kind:'ped',ped,distance:d};}
+    }
+    return best;
+  }
+  const pos=player.group.position;
+  const door=crimeWorld?.nearestOutsideDoor(pos,3.4)||null;
+  const ped=nearestCrimeNpc();
+  const pd=ped?dist2d(pos.x,pos.z,ped.group.position.x,ped.group.position.z):999;
+  if(door&&door.distance<=pd)return {kind:'door',door};
+  if(ped)return {kind:'ped',ped,distance:pd};
+  return null;
+}
+function crimePromptText(){
+  if(!crime||!G.started||G.dead)return '';
+  if(crimeUI&&crimeUI.isOpen)return '';
+  if(player.mode!=='foot')return '';
+  const act=crimeNearbyAction();
+  if(!act)return '';
+  if(act.kind==='interior')return act.pt.prompt;
+  if(act.kind==='door'){
+    const def=getBusinessDef(act.door.id);const biz=crime.state.businesses?.[act.door.id];
+    if(biz?.owned)return `[E] Binnengaan — ${def.name}`;
+    return `[E] Bekijken — ${def.name}`;
+  }
+  if(act.kind==='ped'){
+    const name=crime.promptNameForPed(act.ped);
+    return name?`[E] Aanspreken — ${name}`:'[E] Aanspreken';
+  }
+  return '';
+}
+function handleInteriorPoint(pt){
+  if(!pt||!crime?.insideBusiness)return false;
+  const bizId=crime.insideBusiness,def=getBusinessDef(bizId);
+  if(pt.kind==='exit'){leaveBusinessInterior();return true;}
+  if(pt.kind==='light'){const on=crimeWorld.toggleLight();AudioSys.beep(900,.04,'square',.05);showToastSmall(on?'Licht aan':'Licht uit');return true;}
+  if(pt.kind==='storage'){crimeWorld.toggleCabinet();AudioSys.cabinet();crimeUI?.openSection('business',{params:{bizId}});return true;}
+  if(pt.kind==='computer'||pt.kind==='office'){crimeUI?.openSection('business',{params:{bizId}});return true;}
+  if(pt.kind==='production'||pt.kind==='machine'||pt.kind==='workbench'){crimeUI?.openSection('production',{params:{bizId}});return true;}
+  return false;
+}
+function crimeActionKey(){
+  if(!crime||!G.started||G.paused||G.dead||crimeUI?.isOpen)return false;
+  if(player.mode!=='foot')return false;
+  const act=crimeNearbyAction();
+  if(!act)return false;
+  if(act.kind==='interior')return handleInteriorPoint(act.pt);
+  if(act.kind==='door'){
+    const door=act.door;
+    const biz=crime.state.businesses?.[door.id];
+    if(!biz?.owned){crimeUI?.openSection('business',{params:{bizId:door.id}});return true;}
+    const r=crime.enterBusiness(door.id);
+    if(!r.ok){showToastSmall(r.reason==='geschorst'?'Dit pand is tijdelijk geschorst.':'Kan niet naar binnen.');return true;}
+    return true;
+  }
+  if(act.kind==='ped'){
+    const res=crime.startConversation(act.ped);
+    if(res?.ok){crimeUI?.openInteraction(res.sessionId);return true;}
+  }
+  return false;
+}
+function enterCrimeInterior(id,def){
+  if(!crimeWorld)return false;
+  const biz=crime.state.businesses?.[id];if(!biz)return false;
+  if(player.mode==='car')exitVehicle(true);
+  const res=crimeWorld.enter(id,def,biz,crime.state);
+  if(!res?.ok)return false;
+  wheel.cancel();crimeUI?.close();
+  const sp=res.spawn;
+  teleportPlayer(sp.x,sp.z,sp.yaw);
+  player.baseY=0;player.group.position.y=.116;player.jumpY=0;player.vy=0;player.onGround=true;
+  CAM.yaw=sp.yaw+Math.PI;CAM.init=false;CAM.clearance=undefined;
+  crimePeds?.syncInterior();
+  AudioSys.door();
+  showToast('BINNEN',def.name,1900);
+  return true;
+}
+function leaveBusinessInterior(){
+  if(!crimeWorld?.inside)return false;
+  const id=crime?.insideBusiness||crimeWorld.active?.bizId;
+  const a=crimeWorld.getDoorAnchor(id);
+  crime?.exitBusiness();
+  crimeWorld.exit();crimePeds?.removeInteriorPeds();
+  if(a){teleportPlayer(a.x+(Math.sin(a.yaw||0)*.6),a.z+(Math.cos(a.yaw||0)*.6),a.yaw||0);}
+  AudioSys.door();
+  return true;
+}
+let crimeObjectiveKey='';
+function updateCrimeMission(){
+  if(!crime)return;
+  const active=crime.missionsView().active;
+  if(active){
+    if(!crimeMainPaused){crimeMainPaused=true;hideMarker();}
+    const next=active.objectives.find(o=>!o.done);
+    const desc=active.status==='keuze'?'Maak je keuze via je telefoon (N).':(next?`${next.label} — voortgang ${next.progress}`:'Opdracht wordt afgerond…');
+    const key=active.id+'|'+active.status+'|'+(next?next.id+':'+next.progress:'')+'|'+active.objectives.filter(o=>o.done).length;
+    if(crimeObjectiveKey!==key){crimeObjectiveKey=key;setObjective(active.title,desc);}
+    crime.checkMissionPosition?.();
+    const target=crime.missionTarget();
+    if(target?.position){
+      setMarker(target.position.x,target.position.z,target.type==='contact'?'generic':'flag',0xffca71);
+    }
+  }else if(crimeMainPaused){
+    crimeMainPaused=false;crimeObjectiveKey='';
+    if(mission.def&&!G.dead){resetMissionToStart();}
+    else hideMarker();
+  }
+}
+crimeSetup();
 renderer.domElement.addEventListener('pointerdown',e=>{
-  if(!INPUT.enabled)return;
+  if(!INPUT.enabled||crimeUI?.isOpen)return;
   if(e.button===2){G.aiming=true;renderer.domElement.setPointerCapture(e.pointerId);return;}
   if(e.button!==0)return;
   camDrag={x:e.clientX,y:e.clientY,moved:0,t:performance.now(),id:e.pointerId,fired:false};
   renderer.domElement.setPointerCapture(e.pointerId);
 });
 renderer.domElement.addEventListener('pointermove',e=>{
-  if(!INPUT.enabled)return;
+  if(!INPUT.enabled||crimeUI?.isOpen)return;
   if(!camDrag||e.pointerId!==camDrag.id)return;
   const dx=e.clientX-camDrag.x,dy=e.clientY-camDrag.y;
   camDrag.x=e.clientX;camDrag.y=e.clientY;
@@ -1466,6 +1726,7 @@ renderer.domElement.addEventListener('pointermove',e=>{
   CAM.autoT=2.2;
 });
 renderer.domElement.addEventListener('pointerup',e=>{
+  if(crimeUI?.isOpen){camDrag=null;G.aiming=false;return;}
   if(e.button===2){G.aiming=false;return;}
   if(camDrag&&e.pointerId===camDrag.id){
     const click=camDrag.moved<7&&performance.now()-camDrag.t<380;
@@ -1507,8 +1768,8 @@ if('ontouchstart' in window||navigator.maxTouchPoints>0)document.body.classList.
   };
   bindBtn('btnAct',press=>{
     if(!press){touchFireHeld=false;return;}
-    if(!G.started||G.paused)return;
-    if(player.mode==='foot'&&maastorenAction())return;
+    if(!G.started||G.paused||crimeUI?.isOpen)return;
+    if(player.mode==='foot'&&(crimeActionKey()||maastorenAction()))return;
     if(player.enterCandidate)toggleVehicleAction();
     else if(player.mode==='foot'){
       onFootPrimaryAction();
@@ -1605,7 +1866,10 @@ function updateCamera(dt,t){
   {
     // botsing met echte panden (dakhoogte-raster) + losse obstakels
     _camFollow.dist=CAM.dist;_camFollow.targetPos=CAM.targetPos;_camFollow.clearance=undefined;
-    let limit=Math.min((RW.ready?RW.clipRay(CAM.targetPos,off,dist):dist),followDistance(_camFollow,off,colliders,1));
+    const rwLimit=(crimeWorld?.inside&&crimeWorld.floorAt(CAM.targetPos.x,CAM.targetPos.z)!=null)
+      ? crimeWorld.clipCamera(CAM.targetPos,off,dist)
+      : (RW.ready?RW.clipRay(CAM.targetPos,off,dist):dist);
+    let limit=Math.min(rwLimit,followDistance(_camFollow,off,colliders,1));
     const old=CAM.clearance??limit;
     const desired=limit<dist?limit*.92:limit;
     CAM.clearance=Math.min(limit,old+(desired-old)*(1-Math.exp(-dt*(old>desired?18:3.5))));
@@ -2888,6 +3152,10 @@ function startMission(idx,retry=false){
   if(!retry)showSubtitle(def.intro,3400,def.who);
 }
 function missionTargetPos(){
+  if(crime?.hasActiveMission?.()){
+    const ct=crime.missionTarget();
+    if(ct?.position)return {x:ct.position.x,z:ct.position.z};
+  }
   if(!mission.active)return null;
   if(mission.type==='delivery'){
     const p=mission.stage==='pickup'?mission.def.pickup:mission.def.dropoff;
@@ -2935,6 +3203,7 @@ function resetMissionToStart(){
   startMission(mission.idx,true);
 }
 function updateMission(dt){
+  if(crime?.hasActiveMission?.())return;
   if(mission.delayT>0){
     mission.delayT-=dt;
     if(mission.delayT<=0&&G.started&&!G.dead)startMission(mission.idx);
@@ -3112,6 +3381,7 @@ function maastorenAction(){
   if(mtSpot.lift){mtUI.openLift(mtSpot.unit);return true;}
   if(mtSpot.bed&&properties.owns(mtSpot.property)){
     mtUI.fade('Goedemorgen, Rotterdam','08:00 · SPEL BEWAARD',()=>{
+      crime?.advanceSleep(8);
       G.timeMinutes=8*60;player.health=100;properties.setHome(mtSpot.property);saveGame();
     },2600);
     return true;
@@ -3144,6 +3414,8 @@ window.__maastoren={spot:()=>({...mtSpot}),teleport:k=>teleportToUnit(k),ride:(k
 function endRun(type){
   wheel.cancel();
   if(G.dead)return;
+  if(crimeUI)crimeUI.close();
+  if(type==='busted'&&crime)crime.onArrest({reason:'aangehouden'});
   G.dead=true;
   const stars=wantedStars();
   const wt=$('wastedText');
@@ -3157,7 +3429,14 @@ function endRun(type){
   AudioSys.setEngine(0,1,false);AudioSys.setSiren(0);
   setTimeout(()=>$('fade').classList.add('on'),750);
   setTimeout(()=>{
-    const fine=wallet.take(type==='busted'?200+stars*300:100+stars*75,type==='busted'?'boete':'ziekenhuiskosten');
+    const fineAmount=type==='busted'?200+stars*300:100+stars*75;
+    const fine=wallet.take(fineAmount,type==='busted'?'boete':'ziekenhuiskosten');
+    if(crime){
+      if(type==='busted')crime.recordExternalFine(fine,'boete arrestatie');
+      if(crime.insideBusiness)crime.exitBusiness();
+      crimeWorld?.exit();crimePeds?.removeInteriorPeds();
+      if(type==='busted')crime.releaseArrestGuard?.();
+    }
     player.health=100;player.armor=0;player.hasPackage=false;
     G.wantedPoints=0;G.busted=0;G.bustedWarned=false;
     clearPoliceCars();
@@ -3304,6 +3583,7 @@ function updateHUD(){
     else if(player.enterCandidate)prompt=`<b>[F]</b> Stap in de ${vehicleDutchName(player.enterCandidate)}`;
     else if(mtSpot.lift)prompt=`<b>[E]</b> Lift — ${mtSpot.unit==='lobby'?'kies een verdieping':'naar beneden of andere verdieping'}`;
     else if(mtSpot.bed&&properties.owns(mtSpot.property))prompt=`<b>[E]</b> Slapen tot 08:00 & opslaan`;
+    else if(crimePromptText())prompt=crimePromptText().replace('[E]','<b>[E]</b>');
   }
   if(hudCache.prompt!==prompt){
     hudCache.prompt=prompt;
@@ -3330,6 +3610,11 @@ function updateHUD(){
     else if(mission.type==='race')timerTxt=mission.timeLeft>0?`⏱ ${fmtTime(mission.timeLeft)}  •  Checkpoint ${mission.cpIdx+1}/${mission.checkpoints.length}`:`Checkpoint ${mission.cpIdx+1}/${mission.checkpoints.length}`;
     else if(mission.timeLeft>0)timerTxt='⏱ '+fmtTime(mission.timeLeft);
 
+  }
+  const cm=crime?.missionsView?.().active;
+  if(cm){
+    const done=cm.objectives.filter(o=>o.done).length;
+    timerTxt=(cm.timeLeftMin>0?`⏱ ${Math.ceil(cm.timeLeftMin)} spelmin · `:'')+`Doelen ${done}/${cm.objectives.length}`;
   }
   if(hudCache.timer!==timerTxt){hudCache.timer=timerTxt;$('missionTimer').textContent=timerTxt;}
   // wapen-HUD en richtkruis
@@ -3523,9 +3808,10 @@ function loadSaveData(){
 function saveGame(manual=false){
   if(!player.group)return;
   try{
-    localStorage.setItem(SAVE_KEY,JSON.stringify({
+    const base={
       inventory:inventory.snapshot(),money:player.money,missionIdx:mission.idx,health:Math.round(player.health),armor:Math.round(player.armor),property:properties.snapshot(),weapons:weaponState.snapshot()
-    }));
+    };
+    localStorage.setItem(SAVE_KEY,JSON.stringify(crime?crime.savePayload(base):base));
   }catch(e){}
   G.saveDirty=false;
   if(manual)showToast('SPEL BEWAARD',manual?'Tot snel in Rotterdam.':'',1300);
@@ -3541,9 +3827,14 @@ function applyLoadedSave(){
   weaponState.restore(loadedSave.weapons);
   syncWeaponInventory();
   syncWeaponView();
+  crime?.restore(loadedSave);
+  crimeUI?.updateBadge?.();
 }
 function resetGame(){
   wheel.cancel();
+  if(crimeUI)crimeUI.close();
+  if(crime?.insideBusiness)crime.exitBusiness();
+  crimeWorld?.exit();crimePeds?.removeInteriorPeds();
   inventory.restore();
   try{localStorage.removeItem(SAVE_KEY);}catch(e){}
   loadedSave=null;
@@ -3553,6 +3844,9 @@ function resetGame(){
   wallet.set(START_BALANCE);player.health=100;player.armor=0;properties.restore(null);
   weaponState.restore();
   syncWeaponInventory();syncWeaponView();
+  crime?.newGame(CRIME_SEED);
+  crimeMainPaused=false;hideMarker();
+  crimeUI?.updateBadge?.();
   G.wantedPoints=0;G.busted=0;G.hiddenT=0;
   clearPoliceCars();
   G.dead=false;
@@ -3573,6 +3867,7 @@ function startGame(withSave){
     loadedSave=null;
     wallet.set(START_BALANCE);mission.idx=0;properties.restore(null);
     weaponState.restore();syncWeaponInventory();syncWeaponView();
+    crime?.newGame(CRIME_SEED);crimeMainPaused=false;
   }
   $('titleScreen').classList.add('hidden');
   $('hud').classList.add('on');
@@ -3601,9 +3896,45 @@ document.addEventListener('visibilitychange',()=>{if(document.hidden&&G.started&
 
 /* ================= WERELD OPBOUWEN ================= */
 const scenery=[];
+function resolveCrimeWorld(){
+  if(!crime)return;
+  crimeWorld=createInteriorWorld({scene});
+  if(IS_DEV_WORLD){
+    // Ontwikkelwereld: geef de fictieve missie-/contactankers deterministische plekken rond de spawn.
+    const b={x:SPAWN.x,z:SPAWN.z,y:0,yaw:SPAWN.yaw||0};
+    let li=0;
+    for(const k of Object.keys(LOC_DEF)){
+      if(LOC[k])continue;
+      const col=li%5,row=Math.floor(li/5);li++;
+      LOC[k]=k==='start'?{...b,name:'Start'}:{x:b.x-24+col*10,z:b.z-14-row*10,y:0,yaw:0,name:k};
+    }
+    if(!LOC.start)LOC.start={...b,name:'Start'};
+  }
+  const anchors={};
+  const base=LOC.start||{x:SPAWN.x,z:SPAWN.z,y:0,yaw:SPAWN.yaw};
+  let idx=0;
+  for(const def of BUSINESS_LOCATIONS){
+    let sp=null;
+    if(!IS_DEV_WORLD){
+      const n=snapNode(def.anchor.lat,def.anchor.lon,def.anchor.hint);
+      if(n)sp=spotFromNode(n);
+    }
+    if(!sp){const col=idx%5,row=Math.floor(idx/5);sp={x:base.x+28+col*5,z:base.z+24+row*5,y:base.y||0,yaw:base.yaw||0};}
+    idx++;
+    anchors[def.id]={x:sp.x,z:sp.z,y:groundHeight(sp.x,sp.z,(sp.y??base.y??0)+.5),yaw:sp.yaw??base.yaw??0};
+  }
+  crimeWorld.placeOutsideDoors(BUSINESS_LOCATIONS,anchors);
+  crimePeds=createBusinessNpcManager({crime,world:crimeWorld,spawnPed,peds,
+    anchors:{start:LOC.start||base,garage:LOC.garage||LOC.start||base},
+    onRemovePed:ped=>{scene.remove(ped.group);}});
+  crimePeds.ensureContacts();
+  window.__crimeWorld=crimeWorld;
+  window.__crimePeds=crimePeds;
+  window.__crimeAnchors=anchors;
+}
 function initWorld(){
   if(IS_DEV_WORLD){   // ontwikkelwereld: geen echte stad; geografische wereld komt uit config/worlds via de WorldRuntime
-    createPlayer();createMissionMarker();updateDayCycle(0);return;
+    createPlayer();createMissionMarker();resolveCrimeWorld();updateDayCycle(0);return;
   }
   buildGraph();
   resolveLocations();
@@ -3616,6 +3947,7 @@ function initWorld(){
   createMissionMarker();
   scatterPickups();
   initialPeds(40);
+  resolveCrimeWorld();
   maintainParked(0,true);
   for(let i=0;i<trafficTarget;i++)spawnTrafficCar(true);
   updateDayCycle(0);
@@ -3638,15 +3970,17 @@ function simulate(nowMs,step,render=true){
   const dt=wheel.state.step(clamp(dtRaw,0,.05));
   dtSafe=dt;
   if(!player.group){renderer.render(scene,camera);return;}
-  if(!G.paused&&!G.mapOpen&&!(mtUI&&(mtUI.isOpen||mtUI.busy))){
+  if(!G.paused&&!G.mapOpen&&!(mtUI&&(mtUI.isOpen||mtUI.busy))&&!(crimeUI&&crimeUI.blocksSimulation)){
     if(G.started&&!G.dead){
       G.elapsed+=dt;
       player.enterCandidate=player.mode==='foot'?findEnterCandidate():null;
       updateVehicles(dt);
-      if(player.mode==='foot'&&!G.dead)updatePlayerFoot(dt);
+      if(player.mode==='foot'&&!G.dead&&!(crimeUI&&crimeUI.isOpen))updatePlayerFoot(dt);
       maintainTraffic(dt);
       maintainPolice(dt);
       updateMission(dt);
+      crime?.tick(dt);
+      updateCrimeMission();
       updateMarkerVisual(t);
       if(G.saveDirty){G.saveT+=dt;if(G.saveT>2){G.saveT=0;saveGame();}}
     }else if(G.started&&G.dead){
@@ -3666,6 +4000,8 @@ function simulate(nowMs,step,render=true){
     tramCircles(TRAMC);
     updateBoats(dt,camera.position);
     maastorenFrame();
+    crimeWorld?.update(dt,player.group.position,crime?.state||{clock:0},crime);
+    if(crime?.insideBusiness){crimePedsTick-=dt;if(crimePedsTick<=0){crimePedsTick=1;crimePeds?.update();}}
     {const pu=pleinUpdate(player.group.position,RW);
       if(pu.ev==='enter')showToast(SKIHUT.name,SKIHUT.adres+' • Après-ski, het hele jaar',2600);
       else if(pu.ev==='leave')showToastSmall('Stadhuisplein');}
@@ -3679,7 +4015,7 @@ function simulate(nowMs,step,render=true){
     maintainParked(dt);
     if(player.ch)updatePerson(player.ch,dt,camera.position);
     updateWeaponFrame(dt);
-    for(const ped of peds)if(ped.group.visible){clearPose(ped);updatePerson(ped.ch,dt,camera.position);express(ped,camera.position);}
+    for(const ped of peds)if(ped.group.visible){clearPose(ped);updatePerson(ped.ch,dt,camera.position);express(ped,camera.position);applyCrimeAnimation(ped.ch,dt);}
     updateProps(dt);
     updatePickups(dt,t);
     updateEffects(dt);
@@ -3695,7 +4031,7 @@ function simulate(nowMs,step,render=true){
   }
   if(render){
     for(const v of vehicles)v.group.visible=v.group.position.distanceToSquared(camera.position)<450*450;
-    for(let pi=0;pi<peds.length;pi++){const ped=peds[pi];ped.group.visible=pi<PERF.pedLimit&&ped.group.position.distanceToSquared(camera.position)<180*180;}
+    for(let pi=0;pi<peds.length;pi++){const ped=peds[pi];ped.group.visible=(pi<PERF.pedLimit||ped.crimeAnchored||ped.crimeEmployeeId)&&ped.group.position.distanceToSquared(camera.position)<180*180;}
     if(worldEngine)worldEngine.runtime.update(player.group.position.x,player.group.position.z,camera.position);
     if(!IS_DEV_WORLD){updateRealWorld(camera,dt,t,nightFactor);updateEmc(camera);updateMaastoren(camera,player.group.position);}
     // Schaduwmap: bij vaste tijdstappen (tests/API) altijd vers; in de rAF-lus om de andere frame.
@@ -3753,7 +4089,14 @@ window.render_game_to_text=()=>JSON.stringify({
   health:player.health,money:player.money,wanted:wantedStars(),mission:mission.stage,
   target:G.started?missionTargetPos():null,enter:!!player.enterCandidate,
   weapons:weaponPublicState(),
-  maastoren:{unit:mtInfo.unit,lift:!!mtSpot.lift,bed:!!mtSpot.bed,ui:mtUI?.view||null,...properties.snapshot()}
+  maastoren:{unit:mtInfo.unit,lift:!!mtSpot.lift,bed:!!mtSpot.bed,ui:mtUI?.view||null,...properties.snapshot()},
+  crime:crime?(()=>{const s=crime.summary();return {
+    level:s.level,levelName:s.levelName,xp:s.xp,reputation:s.reputation,satisfaction:s.satisfaction,
+    suspicion:s.suspicion,notoriety:s.notoriety,witness:s.witness,goods:s.goods,businesses:s.businesses,
+    employees:s.employees,mission:s.mission,missionId:s.missionId,inside:s.insideBusiness,day:s.day,
+    finance:s.finance,ui:crimeUI?.currentSection||(crimeUI?.isInteraction?'interaction':null),
+    activeMission:crime.missionsView().active?{id:crime.missionsView().active.id,objectives:crime.missionsView().active.objectives}:null,
+  };})():null
 });
 /* ================= WERELD-ENGINE & AI-API ================= */
 const URLQ=new URLSearchParams(location.search);
@@ -3812,6 +4155,27 @@ async function initWorldEngine(){
           if(op==='add')inv.add(arg);else if(op==='remove')inv.remove(arg.id||arg,arg.qty||1);else if(op==='clear')inv.clear();
           return inv.snapshot();},
         modelInfo:id=>{const d=vehicleLibrary?.def(id);return d?{...d,assetId:d.assetId}:null;},
+      },
+      crime:{
+        summary:()=>crime?.summary()||null,
+        products:()=>crime?.productsCatalog()||[],
+        businesses:()=>crime?.businessList()||[],
+        missions:()=>crime?.missionsView()||null,
+        phone:()=>crime?.phoneView()||null,
+        finance:()=>crime?.financeSummary()||null,
+        factions:()=>crime?.factionsView()||[],
+        events:()=>crime?.eventsView()||null,
+        startMission:id=>crime?.startMission(id)||null,
+        talk:contactId=>crime?.talkToContact(contactId)||null,
+        buyBusiness:id=>crime?.buyBusiness(id)||null,
+        buySupplies:(id,pack)=>crime?.buySupplies(id,pack)||null,
+        startProduction:(id,product,qty,score)=>crime?.startProduction(id,product,qty,score)||null,
+        collect:(id,machine,target)=>crime?.collectProduction(id,machine,target)||null,
+        enterBusiness:id=>crime?.enterBusiness(id)||null,
+        exitBusiness:()=>crime?.exitBusiness()||null,
+        triggerEvent:id=>crime?.triggerEvent(id)||null,
+        resolveDecision:(id,opt)=>crime?.resolveDecision(id,opt)||null,
+        advanceMinutes:m=>crime?.advanceTime(m)||null,
       },
       game:{
         setTime:h=>{G.timeMinutes=((h%24)+24)%24*60;updateDayCycle(0);},getTime:()=>+(G.timeMinutes/60).toFixed(3),

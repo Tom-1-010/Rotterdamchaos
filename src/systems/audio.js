@@ -166,6 +166,18 @@ export const AudioSys={
     this.radio=(this.radio+1)%this.stations.length;
     this.step=0;if(this.ctx)this.nextTime=this.ctx.currentTime+.06;
     return this.stations[this.radio].name;
-  }
+  },
+  message(){this.beep(880,.07,'triangle',.11);setTimeout(()=>this.beep(1175,.12,'triangle',.1),85);},
+  ring(){this.beep(740,.28,'sine',.12);setTimeout(()=>this.beep(988,.28,'sine',.12),260);},
+  talk(){this.beep(320,.035,'sine',.035);},
+  machine(){this.noiseHit(.18,.09,900);this.beep(120,.2,'sawtooth',.035);},
+  malfunction(){this.beep(180,.35,'square',.11);this.noiseHit(.22,.12,700);},
+  repair(){this.noiseHit(.08,.14,1200);setTimeout(()=>this.beep(520,.1,'triangle',.08),110);},
+  cabinet(){this.noiseHit(.06,.14,520);this.beep(140,.08,'sine',.08);},
+  unlock(){this.beep(660,.09,'triangle',.09);setTimeout(()=>this.beep(990,.14,'triangle',.08),90);},
+  reputation(){[523,659,880].forEach((f,i)=>setTimeout(()=>this.beep(f,.16,'triangle',.09),i*90));},
+  warning(){this.beep(440,.16,'square',.08);setTimeout(()=>this.beep(330,.22,'square',.08),160);},
+  step(){this.noiseHit(.035,.045,520);},
+  conflict(){this.noiseHit(.12,.28,650);this.beep(110,.18,'sawtooth',.08);}
 };
 
