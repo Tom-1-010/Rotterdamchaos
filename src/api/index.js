@@ -108,6 +108,16 @@ export function createApi(ctx){
       advance:ms=>window.advanceTime(ms),
       entities:()=>game.entities()
     },
+    weapons:{
+      state:()=>ctx.game?.weapons?.state?.()||null,
+      give:(id,ammo)=>ctx.game?.weapons?.give?.(id,ammo),
+      equip:id=>ctx.game?.weapons?.equip?.(id),
+      select:i=>ctx.game?.weapons?.select?.(i),
+      cycle:dir=>ctx.game?.weapons?.cycle?.(dir),
+      reload:()=>ctx.game?.weapons?.reload?.(),
+      fire:()=>ctx.game?.weapons?.fire?.(),
+      ammo:(amount,id)=>ctx.game?.weapons?.ammo?.(amount,id)
+    },
     editor:{
       enable:()=>ctx.editor?.enable(),disable:()=>ctx.editor?.disable(),toggle:()=>ctx.editor?.toggle(),
       select:id=>ctx.editor?.select(id),get enabled(){return !!ctx.editor?.enabled;},

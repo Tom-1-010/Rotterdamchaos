@@ -1,6 +1,6 @@
 // Slots run clockwise from north. Icons are SVG paths in a 24×24 viewBox.
 // model may hold a Three.js object or asset URL for use by the action.
-export function createInventory(actions){
+export function createInventory(actions,extra=[]){
   return new Inventory([
     {slot:0,id:'phone',name:'Telefoon',category:'Navigatie',model:null,quantity:1,
       icon:'M8 2h8q2 0 2 2v16q0 2-2 2H8q-2 0-2-2V4q0-2 2-2ZM10 5h4M11 19h2',
@@ -13,7 +13,8 @@ export function createInventory(actions){
       description:'Herstel tot 25 gezondheidspunten.',action:actions.eat},
     {slot:6,id:'notes',name:'Notitieboek',category:'Missie',model:null,quantity:1,
       icon:'M5 3h13q2 0 2 2v14q0 2-2 2H5ZM3 7h4M3 12h4M3 17h4M10 8h6M10 12h5',
-      description:'Bekijk je huidige opdracht.',action:actions.objective}
+      description:'Bekijk je huidige opdracht.',action:actions.objective},
+    ...extra
   ]);
 }
 
@@ -31,13 +32,13 @@ export class Inventory {
   }
   restore(saved){
     for(const item of this.slots){
-      if(!item)continue;
+      if(!item||item.noSave)continue;
       const count=saved?.[item.id];
       item.quantity=Number.isSafeInteger(count)&&count>=0?count:this.stock[item.id];
     }
   }
   snapshot(){
-    return Object.fromEntries(this.slots.filter(Boolean).map(i=>[i.id,i.quantity]));
+    return Object.fromEntries(this.slots.filter(i=>i&&!i.noSave).map(i=>[i.id,i.quantity]));
   }
   get(slot){
     const item=this.slots[slot];

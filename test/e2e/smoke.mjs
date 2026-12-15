@@ -82,6 +82,33 @@ await step('Stadhuisplein: pleinwanden als replica (3D BAG + Mapillary), fotomod
   assert.equal(st.plein.panden?.panden,7,'panden '+JSON.stringify(st.plein.panden));
   assert.ok(st.rw.pleinCulled>1000,'fotomodel-driehoeken weg: '+st.rw.pleinCulled);
   assert.ok(st.plein.vloer?.cells>500,'pleinvloer '+JSON.stringify(st.plein.vloer));});
+await step('wapens: selecteren, vuren, herladen en oppakken',async()=>{
+  const s0=await page.evaluate(()=>window.rc?.weapons?.state?.());
+  if(!s0)return; // rc is alleen in dev beschikbaar
+  assert.equal(s0.equipped,'fists');
+  assert.equal(s0.weapons.pistol.owned,true);
+  const eq=await page.evaluate(()=>window.rc.weapons.equip('pistol'));
+  assert.equal(eq.ok,true);assert.equal(eq.equipped,'pistol');
+  const mag0=eq.weapons.pistol.mag;
+  const f=await page.evaluate(()=>window.rc.weapons.fire());
+  assert.equal(f.fired,true);
+  assert.equal(f.weapons.pistol.mag,mag0-1);
+  assert.ok(f.lastShot&&f.lastShot.weapon==='pistol');
+  const r=await page.evaluate(()=>window.rc.weapons.reload());
+  assert.equal(r.started,true);assert.equal(r.reloading,true);
+  await advance(page,1600);
+  const after=await page.evaluate(()=>window.rc.weapons.state());
+  assert.equal(after.reloading,false);
+  assert.equal(after.weapons.pistol.mag,12);
+  const g=await page.evaluate(()=>window.rc.weapons.give('shotgun'));
+  assert.equal(g.added,true);assert.equal(g.equipped,'shotgun');
+  const sg=await page.evaluate(()=>window.rc.weapons.fire());
+  assert.equal(sg.fired,true);assert.equal(sg.lastShot.pellets,8);
+  const sel=await page.evaluate(()=>window.rc.weapons.select(0));
+  assert.equal(sel.ok,true);assert.equal(sel.equipped,'fists');
+  const st=await state(page);
+  assert.equal(st.weapons.equipped,'fists');
+});
 await step('geen console-errors',async()=>{assert.deepEqual(g.errors,[]);});
 await step('draw calls onder budget',async()=>{
   const dc=await page.evaluate(()=>window.rc?.performance?.getStats?.().drawCalls??0);

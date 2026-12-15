@@ -16,6 +16,8 @@ import {createLife,advance,impact,witness,vehicleContact} from './game/life.js';
 import {destination} from './game/errands.js';
 import {clearPose,express,editor} from './game/life-view.js';
 import {createInventory} from './game/inventory.js';
+import {WEAPONS,WEAPON_ORDER,createWeaponState,spreadDirections,raySphereHit,rangeFalloff} from './game/weapons.js';
+import {makeWeaponModel} from './game/weapon-models.js';
 import {mountWheel} from './game/wheel.js';
 import {createWallet,formatEuro,START_BALANCE} from './game/money.js';
 import {makeCashPile} from './game/euro-models.js';
@@ -609,7 +611,7 @@ const G={
   timeMinutes:14*60+12,elapsed:0,
   wantedPoints:0,hiddenT:0,busted:0,bustedWarned:false,
   radioName:'',saveDirty:false,saveT:0,
-  crimeCool:{},ambientTalkT:8,
+  crimeCool:{},ambientTalkT:8,aiming:false,
 };
 const CAM={yaw:2.6,pitch:.13,dist:4.2,targetDist:4.2,shake:0,autoT:0,targetPos:new THREE.Vector3(),init:false};
 const player={
@@ -1047,7 +1049,7 @@ const pickupMeshMats={
   health:new THREE.MeshStandardMaterial({color:0xf4f6f8,roughness:.5,emissive:0x66101c,emissiveIntensity:.35}),
   armor:new THREE.MeshStandardMaterial({color:0x2277ee,roughness:.45,metalness:.4,emissive:0x0a2a66,emissiveIntensity:.5}),
 };
-function makePickupMesh(type,amount=0){
+function makePickupMesh(type,amount=0,extra={}){
   const g=new THREE.Group();
   if(type==='cash'){
     // eurobiljetten en -munten naar bedrag (src/game/euro-models.js); tas bij onleesbaar/0 bedrag
@@ -1060,21 +1062,36 @@ function makePickupMesh(type,amount=0){
     box(.75,.75,.5,pickupMeshMats.health,0,.55,0,g);
     const c1=new THREE.Mesh(new THREE.BoxGeometry(.2,.55,.06),new THREE.MeshBasicMaterial({color:0xff2233}));c1.position.set(0,.55,.28);g.add(c1);
     const c2=new THREE.Mesh(new THREE.BoxGeometry(.55,.2,.06),new THREE.MeshBasicMaterial({color:0xff2233}));c2.position.set(0,.55,.28);g.add(c2);
+  }else if(type==='weapon'){
+    const model=makeWeaponModel(extra.weaponId);
+    if(model){model.scale.setScalar(1.65);model.position.y=.62;model.rotation.y=.5;g.add(model);}
+  }else if(type==='ammo'){
+    box(.56,.32,.36,new THREE.MeshStandardMaterial({color:0x4b5a2a,roughness:.72}),0,.34,0,g);
+    box(.58,.05,.38,new THREE.MeshStandardMaterial({color:0x2e3a1a,roughness:.7}),0,.52,0,g);
+    for(let i=0;i<3;i++)box(.06,.15,.06,new THREE.MeshStandardMaterial({color:0xd8a83a,metalness:.55,roughness:.4}),-.15+i*.15,.62,0,g);
   }else{
     box(.62,.8,.4,pickupMeshMats.armor,0,.6,0,g);
     const shieldTex=signTexture('★',{bg:'#0a2a66',fg:'#bfe3ff',w:96,h:96});
     const sp=new THREE.Mesh(new THREE.PlaneGeometry(.5,.5),new THREE.MeshBasicMaterial({map:shieldTex}));sp.position.set(0,.62,.22);g.add(sp);
   }
-  const glow=glowSprite(type==='cash'?'rgba(80,255,140,.55)':type==='health'?'rgba(255,90,110,.55)':'rgba(90,170,255,.55)');
+  const glow=glowSprite(type==='cash'?'rgba(80,255,140,.55)':type==='health'?'rgba(255,90,110,.55)':type==='weapon'?'rgba(255,160,60,.6)':type==='ammo'?'rgba(255,225,90,.55)':'rgba(90,170,255,.55)');
   glow.scale.set(2.4,2.4,1);glow.position.y=.6;g.add(glow);
   return g;
 }
-function addPickup(type,x,z,amount=0,respawn=18){
-  const mesh=makePickupMesh(type,amount);
+function addPickup(type,x,z,amount=0,respawn=18,extra={}){
+  const mesh=makePickupMesh(type,amount,extra);
   mesh.position.set(x,groundHeight(x,z),z);
   scene.add(mesh);
-  const p={mesh,type,x,z,amount,active:true,respawnT:0,respawnTime:respawn,phase:rand(10)};
+  const p={mesh,type,x,z,amount,active:true,respawnT:0,respawnTime:respawn,phase:rand(10),...extra};
   pickups.push(p);return p;
+}
+function addPickupNear(type,x,z,amount,respawn,extra={}){
+  for(const [dx,dz] of [[0,0],[3,0],[-3,0],[0,3],[0,-3],[3,3],[-3,3],[3,-3],[-3,-3],[6,0],[-6,0],[0,6],[0,-6]]){
+    const px=x+dx,pz=z+dz;
+    if(inWater(px,pz)||pointInAnyCollider(px,pz,1))continue;
+    return addPickup(type,px,pz,amount,respawn,extra);
+  }
+  return null;
 }
 function spawnCashPickup(x,z,amount){
   return addPickup('cash',x,z,amount,9);
@@ -1087,11 +1104,23 @@ function scatterPickups(){
   addPickup('cash',-222,126,60,14);
   addPickup('cash',-232,158,80,14);
   addPickup('cash',-156,148,40,12);
+  // Wapens en munitie: shotgun bij de EHBO-post, uzi bij het kogelvrije vest, patronen bij de start
+  addPickupNear('weapon',102,-26,0,75,{weaponId:'shotgun'});
+  addPickupNear('ammo',106,-23,24,26);
+  addPickupNear('weapon',-104,64,0,75,{weaponId:'smg'});
+  addPickupNear('ammo',-100,67,36,26);
+  if(LOC.start)addPickupNear('ammo',LOC.start.x,LOC.start.z,24,26);
   for(let i=0;i<12;i++){
     const n=choice(nodeList);
     const x=n.x+rand(-8,8),z=n.z+rand(-8,8);
     if(inWater(x,z)||pointInAnyCollider(x,z,2))continue;
     addPickup('cash',x,z,randInt(10,50),12);
+  }
+  for(let i=0;i<5;i++){
+    const n=choice(nodeList);
+    const x=n.x+rand(-8,8),z=n.z+rand(-8,8);
+    if(inWater(x,z)||pointInAnyCollider(x,z,2))continue;
+    addPickup('ammo',x,z,randInt(12,30),30);
   }
 }
 
@@ -1244,6 +1273,18 @@ function updatePickups(dt,t){
       }else if(p.type==='health'){
         if(player.health>=99){continue;}
         healPlayer(p.amount);showToastSmall('+ LEVEN');
+      }else if(p.type==='weapon'){
+        const res=weaponState.addWeapon(p.weaponId);
+        if(!res.added&&res.ammo<=0){continue;} // al bezeten en volle voorraad: laten liggen
+        syncWeaponInventory();syncWeaponView();
+        AudioSys.pickup();G.saveDirty=true;
+        showToastSmall(res.added?WEAPONS[p.weaponId].name+' opgepakt':'+ '+res.ammo+' PATRONEN');
+      }else if(p.type==='ammo'){
+        const res=weaponState.addAmmo(p.amount);
+        if(res.added<=0){continue;}
+        syncWeaponInventory();
+        AudioSys.pickup();G.saveDirty=true;
+        showToastSmall('+ '+res.added+' PATRONEN');
       }else{
         if(player.armor>=99){continue;}
         addArmor(p.amount);showToastSmall('+ KOGELVEST');
@@ -1318,7 +1359,7 @@ function updateProps(dt){
 /* ================= INPUT / CAMERA ================= */
 const keys={};
 const joy={x:0,y:0,active:false};
-let touchJumpQueued=false;
+let touchJumpQueued=false,touchFireHeld=false;
 const INPUT={enabled:true};   // false tijdens editor-modus (src/editor)
 addEventListener('keydown',e=>{
   if(!INPUT.enabled)return;
@@ -1326,6 +1367,14 @@ addEventListener('keydown',e=>{
   if(mtUI&&(mtUI.isOpen||mtUI.busy)){if(mtUI.isOpen)mtUI.key(e);e.preventDefault();return;}
   keys[e.code]=true;
   if(!G.started||G.paused&&e.code!=='Escape'&&e.code!=='KeyP')return;
+  if(!e.repeat){
+    if(e.code==='Digit1'||e.code==='Numpad1')selectWeaponByIndex(0);
+    else if(e.code==='Digit2'||e.code==='Numpad2')selectWeaponByIndex(1);
+    else if(e.code==='Digit3'||e.code==='Numpad3')selectWeaponByIndex(2);
+    else if(e.code==='Digit4'||e.code==='Numpad4')selectWeaponByIndex(3);
+    else if(e.code==='KeyQ')cycleWeapon();
+    else if(e.code==='KeyC')beginReload();
+  }
   if(e.code==='KeyE'&&!e.repeat)maastorenAction();
   if(e.code==='Space'&&player.mode==='foot'&&!e.repeat)player.jumpQueued=true;
   if(e.code==='KeyF'&&!e.repeat)toggleVehicleAction();
@@ -1346,7 +1395,7 @@ addEventListener('keydown',e=>{
   }
 });
 addEventListener('keyup',e=>{keys[e.code]=false;});
-addEventListener('blur',()=>{for(const k in keys)keys[k]=false;});
+addEventListener('blur',()=>{for(const k in keys)keys[k]=false;G.aiming=false;touchFireHeld=false;camDrag=null;});
 function inputAxis(){
   let x=0,y=0;
   if(keys['KeyW']||keys['ArrowUp'])y+=1;
@@ -1358,6 +1407,15 @@ function inputAxis(){
   return {x,y,mag:Math.min(1,Math.hypot(x,y))};
 }
 let camDrag=null;
+// Wapens: status in src/game/weapons.js; de wiel-items tonen/selecteren het wapen.
+const weaponState=createWeaponState();
+const weaponItems={};
+for(const def of Object.values(WEAPONS)){
+  const item={slot:def.slot,id:'w:'+def.id,name:def.name,category:def.category,model:null,quantity:0,
+    quantityLabel:'',noSave:true,icon:def.icon,description:def.description,
+    action:()=>equipWeapon(def.id)};
+  weaponItems[def.id]=item;
+}
 // radiaal inventarismenu (TAB) met slow motion
 const inventory=createInventory({
   map:()=>toggleBigMap(true),
@@ -1370,16 +1428,21 @@ const inventory=createInventory({
     G.saveDirty=true;
     showToastSmall('Broodje gegeten');
   }
-});
+},Object.values(weaponItems));
+syncWeaponInventory();
 const wheel=mountWheel(inventory,()=>G.started&&!G.dead&&!G.paused&&!G.mapOpen,()=>{
   camDrag=null;
   player.jumpQueued=touchJumpQueued=false;
   joy.active=false;
+  G.aiming=false;touchFireHeld=false;
   for(const key in keys)keys[key]=false;
 });
+renderer.domElement.addEventListener('contextmenu',e=>e.preventDefault());
 renderer.domElement.addEventListener('pointerdown',e=>{
   if(!INPUT.enabled)return;
-  camDrag={x:e.clientX,y:e.clientY,moved:0,t:performance.now(),id:e.pointerId};
+  if(e.button===2){G.aiming=true;renderer.domElement.setPointerCapture(e.pointerId);return;}
+  if(e.button!==0)return;
+  camDrag={x:e.clientX,y:e.clientY,moved:0,t:performance.now(),id:e.pointerId,fired:false};
   renderer.domElement.setPointerCapture(e.pointerId);
 });
 renderer.domElement.addEventListener('pointermove',e=>{
@@ -1393,12 +1456,14 @@ renderer.domElement.addEventListener('pointermove',e=>{
   CAM.autoT=2.2;
 });
 renderer.domElement.addEventListener('pointerup',e=>{
+  if(e.button===2){G.aiming=false;return;}
   if(camDrag&&e.pointerId===camDrag.id){
-    if(camDrag.moved<7&&performance.now()-camDrag.t<350&&G.started&&!G.paused&&player.mode==='foot')tryPunch();
+    const click=camDrag.moved<7&&performance.now()-camDrag.t<380;
+    if(click&&!camDrag.fired&&G.started&&!G.paused&&player.mode==='foot')onFootPrimaryAction();
     camDrag=null;
   }
 });
-renderer.domElement.addEventListener('pointercancel',()=>{camDrag=null;});
+renderer.domElement.addEventListener('pointercancel',()=>{camDrag=null;G.aiming=false;});
 renderer.domElement.addEventListener('wheel',e=>{
   if(!INPUT.enabled)return;
   CAM.targetDist=clamp(CAM.targetDist+Math.sign(e.deltaY)*.8,2.6,14);
@@ -1431,11 +1496,16 @@ if('ontouchstart' in window||navigator.maxTouchPoints>0)document.body.classList.
     el.addEventListener('pointercancel',()=>down(false));
   };
   bindBtn('btnAct',press=>{
-    if(!press||!G.started||G.paused)return;
+    if(!press){touchFireHeld=false;return;}
+    if(!G.started||G.paused)return;
     if(player.mode==='foot'&&maastorenAction())return;
     if(player.enterCandidate)toggleVehicleAction();
-    else if(player.mode==='foot')tryPunch();
+    else if(player.mode==='foot'){
+      onFootPrimaryAction();
+      touchFireHeld=WEAPONS[weaponState.equipped].kind==='gun';
+    }
   });
+  bindBtn('btnWeapon',press=>{if(press&&G.started&&!G.paused)cycleWeapon();});
   bindBtn('btnJump',press=>{touchJumpQueued=press;if(press)player.jumpQueued=true;});
   bindBtn('btnRadio',press=>{if(press)cycleRadioStation();});
 }
@@ -1605,6 +1675,19 @@ function updatePlayerFoot(dt){
     player.ch.punch=a;
   }else player.ch.punch=0;
   if(player.punchCool>0)player.punchCool-=dt;
+  // wapen vasthouden (procedureel model; realistische personen krijgen ch.aim via people.js)
+  if(WEAPONS[weaponState.equipped].kind==='gun'){
+    player.ch.aim=1;
+    if(!player.ch.real){
+      const sway=Math.sin(player.walkPhase)*.025*(player.speedNow>0?1:0);
+      player.ch.armR.rotation.set(-1.32-sway,0,-.08);
+      player.ch.elbowR.rotation.set(-.24,0,0);
+      if(weaponState.equipped==='shotgun'||weaponState.equipped==='smg'){
+        player.ch.armL.rotation.set(-1.05+sway*.5,0,.42);
+        player.ch.elbowL.rotation.set(-.55,0,0);
+      }
+    }
+  }else player.ch.aim=0;
   player.ch.contact.position.y=.035-player.jumpY;
   pos.y=.116+player.baseY+player.jumpY+Math.abs(Math.sin(player.walkPhase))*.05*(player.speedNow>0?1:0);
   player.group.rotation.y=player.yaw;
@@ -1657,6 +1740,261 @@ function tryPunch(){
     showSubtitle(choice(['Hé, doe normaal!','Die pak ik terug!','Au! Te ver gegaan, vriend.']),1700);
     CAM.shake=Math.max(CAM.shake,.18);
   }
+}
+
+/* ================= WAPENS ================= */
+const weaponView={group:null,id:null,kick:0};
+const weaponTracers=[];
+const _wpnDir=new THREE.Vector3(),_wpnOrigin=new THREE.Vector3(),_wpnPellet=new THREE.Vector3(),_wpnHit=new THREE.Vector3();
+const _wpnMuzzle=new THREE.Vector3(),_wpnHand=new THREE.Vector3(),_wpnBlood=new THREE.Vector3();
+let lastShotInfo=null,lastDryToastT=-9;
+function syncWeaponInventory(){
+  for(const id of WEAPON_ORDER){
+    const d=WEAPONS[id],item=weaponItems[id];if(!item)continue;
+    const w=weaponState.get(id);
+    if(d.kind==='gun'){
+      item.quantity=w.owned?w.mag+w.reserve:0;
+      item.quantityLabel=w.owned?`${w.mag}/${w.reserve}`:'';
+    }else{item.quantity=1;item.quantityLabel='';}
+  }
+}
+function syncWeaponView(){
+  const id=weaponState.equipped;
+  if(weaponView.id===id)return;
+  if(weaponView.group){
+    scene.remove(weaponView.group);
+    weaponView.group.traverse(o=>{if(o.isMesh)o.geometry?.dispose?.();});
+    weaponView.group=null;
+  }
+  weaponView.id=id;
+  const model=makeWeaponModel(id);
+  if(model){model.visible=false;scene.add(model);}
+  weaponView.group=model;weaponView.kick=0;
+}
+function equipWeapon(id,quiet=false){
+  if(!weaponState.equip(id))return false;
+  syncWeaponView();syncWeaponInventory();
+  G.saveDirty=true;
+  if(!quiet){showToastSmall(WEAPONS[id].name);AudioSys.beep(820,.035,'square',.05);}
+  return true;
+}
+function selectWeaponByIndex(i){
+  const id=WEAPON_ORDER[i];if(!id)return false;
+  if(!weaponState.owns(id)){AudioSys.beep(160,.05,'square',.04);showToastSmall('Dat wapen heb je nog niet.');return false;}
+  return equipWeapon(id);
+}
+function cycleWeapon(dir=1){
+  const id=weaponState.cycle(dir);
+  syncWeaponView();syncWeaponInventory();G.saveDirty=true;
+  showToastSmall(WEAPONS[id].name);AudioSys.beep(820,.035,'square',.05);
+  return id;
+}
+function beginReload(){
+  if(player.mode!=='foot'||G.dead)return false;
+  const d=WEAPONS[weaponState.equipped];
+  if(d.kind!=='gun')return false;
+  if(!weaponState.startReload())return false;
+  AudioSys.reloadStart();G.saveDirty=true;
+  return true;
+}
+function onFootPrimaryAction(){
+  if(player.mode!=='foot'||G.paused||G.dead||G.mapOpen)return;
+  const def=WEAPONS[weaponState.equipped];
+  if(def.kind==='melee')tryPunch();
+  else tryFireWeapon();
+}
+function currentAimYaw(){return Math.atan2(-Math.sin(CAM.yaw),-Math.cos(CAM.yaw));}
+function currentAimPitch(){return clamp((CAM.pitch-.13)*.55,-.22,.38);}
+function shotAim(outDir){
+  const yaw=currentAimYaw(),pitch=currentAimPitch();
+  const cp=Math.cos(pitch),sp=Math.sin(pitch);
+  outDir.set(Math.sin(yaw)*cp,-sp,Math.cos(yaw)*cp);
+  // personage draait mee met de camera-richting bij vuren
+  player.yaw=yaw;player.group.rotation.y=yaw;
+  return outDir;
+}
+function shotOrigin(dir,out){
+  const pos=player.group.position,def=WEAPONS[weaponState.equipped];
+  const rx=Math.cos(player.yaw),rz=-Math.sin(player.yaw);
+  const forward=Math.min(def.muzzle||.3,.55),side=.22;
+  out.set(pos.x+rx*side+dir.x*forward,pos.y+1.24+dir.y*forward,pos.z+rz*side+dir.z*forward);
+  return out;
+}
+function raycastShot(origin,dir,maxRange){
+  let best={t:maxRange,type:'none',target:null};
+  for(const ped of peds){
+    if(ped.state==='down'||ped.retired||ped.life?.dead)continue;
+    const p=ped.group.position;
+    const t=raySphereHit(origin,dir,{x:p.x,y:p.y+1.05,z:p.z},.6);
+    if(t>=0&&t<best.t)best={t,type:'ped',target:ped};
+  }
+  for(const v of vehicles){
+    const vp=v.group.position,f=vehicleForward(v);
+    const r=Math.max(v.wid*.55,.85);
+    for(const s of [-.3,0,.3]){
+      const t=raySphereHit(origin,dir,{x:vp.x+f.x*v.len*s,y:vp.y+.85,z:vp.z+f.z*v.len*s},r);
+      if(t>=0&&t<best.t)best={t,type:'vehicle',target:v};
+    }
+  }
+  for(const prop of dynamicProps){
+    if(!prop.active)continue;
+    const mp=prop.mesh.position;
+    const t=raySphereHit(origin,dir,{x:mp.x,y:mp.y+.62,z:mp.z},.75);
+    if(t>=0&&t<best.t)best={t,type:'prop',target:prop};
+  }
+  // muren: sample langs de kogelbaan (niet binnen een interieur/verdieping)
+  const indoor=(RW.interiorAt&&RW.interiorAt(origin.x,origin.z))||(RW.structures?.zoneAt&&RW.structures.zoneAt(origin.x,origin.y-.1,origin.z));
+  if(!indoor){
+    const limit=Math.min(best.t,maxRange);
+    for(let d=1.3;d<limit;d+=1.5){
+      const x=origin.x+dir.x*d,z=origin.z+dir.z*d;
+      if(pointInAnyCollider(x,z,0)){best={t:d,type:'wall',target:null};break;}
+    }
+  }
+  // grond
+  if(dir.y<-.0001){
+    let tg=(origin.y-.06)/(-dir.y);
+    if(tg>0&&tg<best.t){
+      const gy=groundHeight(origin.x+dir.x*tg,origin.z+dir.z*tg,origin.y-.5)+.06;
+      tg=(origin.y-gy)/(-dir.y);
+      if(tg>0&&tg<best.t)best={t:tg,type:'ground',target:null};
+    }
+  }
+  return best;
+}
+function spawnTracer(from,to,color=0xffe08a){
+  const geo=new THREE.BufferGeometry().setFromPoints([from,to]);
+  const mat=new THREE.LineBasicMaterial({color,transparent:true,opacity:.72,depthWrite:false});
+  const line=new THREE.Line(geo,mat);scene.add(line);
+  weaponTracers.push({line,life:.085,max:.085});
+}
+function updateTracers(dt){
+  for(let i=weaponTracers.length-1;i>=0;i--){
+    const tr=weaponTracers[i];tr.life-=dt;
+    if(tr.life<=0){scene.remove(tr.line);tr.line.geometry.dispose();tr.line.material.dispose();weaponTracers.splice(i,1);continue;}
+    tr.line.material.opacity=.72*clamp(tr.life/tr.max,0,1);
+  }
+}
+function tryFireWeapon(){
+  if(player.mode!=='foot'||G.paused||G.dead||G.mapOpen||!G.started)return false;
+  const def=WEAPONS[weaponState.equipped];
+  if(def.kind!=='gun'||weaponState.reloading)return false;
+  const res=weaponState.fire();
+  if(!res)return false;
+  if(res.empty){
+    syncWeaponInventory();
+    if(weaponState.startReload()){AudioSys.reloadStart();G.saveDirty=true;}
+    else{AudioSys.dryFire();if(G.elapsed-lastDryToastT>1.2){lastDryToastT=G.elapsed;showToastSmall('Geen patronen');}}
+    return false;
+  }
+  syncWeaponInventory();
+  const dir=shotAim(_wpnDir);
+  const origin=shotOrigin(dir,_wpnOrigin);
+  const spread=def.spread*(G.aiming?.65:1)+(player.speedNow>1.2?def.moveSpread*(G.aiming?.4:1):0);
+  const pellets=spreadDirections(def,dir,Math.random,spread);
+  const pedDmg=new Map(),vehDmg=new Map(),propsHit=new Set();
+  const counts={ped:0,vehicle:0,prop:0,wall:0,ground:0,none:0};
+  let impactAt=null;
+  for(const pdir of pellets){
+    const rayDir=_wpnPellet.set(pdir.x,pdir.y,pdir.z);
+    const hit=raycastShot(origin,rayDir,def.range);
+    const hitPos=_wpnHit.set(origin.x+rayDir.x*hit.t,origin.y+rayDir.y*hit.t,origin.z+rayDir.z*hit.t);
+    if(def.id==='shotgun'||counts.ped+counts.vehicle+counts.prop===0){
+      spawnTracer(_wpnMuzzle.set(origin.x+rayDir.x*.35,origin.y+rayDir.y*.35,origin.z+rayDir.z*.35),hitPos,def.id==='shotgun'?0xffd27a:0xffe6a0);
+    }
+    if(!impactAt)impactAt=hitPos.clone();
+    if(hit.type==='ped'){
+      pedDmg.set(hit.target,(pedDmg.get(hit.target)||0)+def.damage*rangeFalloff(hit.t,def.range));
+      counts.ped++;
+    }else if(hit.type==='vehicle'){
+      vehDmg.set(hit.target,(vehDmg.get(hit.target)||0)+def.damage*rangeFalloff(hit.t,def.range));
+      counts.vehicle++;
+    }else if(hit.type==='prop'){propsHit.add(hit.target);counts.prop++;}
+    else counts[hit.type]=(counts[hit.type]||0)+1;
+  }
+  // vuurmondflits, knal en terugslag
+  const muzzle=_wpnMuzzle.set(origin.x+dir.x*.16,origin.y+dir.y*.16,origin.z+dir.z*.16);
+  spawnBurst(muzzle,0xffd27a,def.id==='shotgun'?4:2,1.4,def.id==='shotgun'?.55:.34,.075,0,.3);
+  AudioSys.gunshot(def.sound);
+  CAM.shake=Math.max(CAM.shake,def.recoil);
+  weaponView.kick=1;
+  addCrime(def.crime||14,'schieten-'+def.id);
+  let pedHits=0,vehHits=0,propHits=0;
+  for(const [ped,dmg] of pedDmg){
+    pedHits++;
+    const wasDead=ped.life?.dead;
+    if(ped.state!=='down')knockPed(ped,false,Math.max(3.5,dmg/3.6));
+    else impact(ped.life,Math.max(3.5,dmg/3.6));
+    addCrime(ped.isCop?90:55,'beschieting');
+    if(ped.life?.dead&&!wasDead)addCrime(80,'dodelijk letsel');
+    AudioSys.bulletHit();
+    _wpnBlood.set(ped.group.position.x,ped.group.position.y+1.15,ped.group.position.z);
+    spawnBurst(_wpnBlood,0xb3202a,4,2.2,.34,.35,-5,2);
+    const xh=$('crosshair');if(xh){xh.classList.add('hit');setTimeout(()=>xh.classList.remove('hit'),90);}
+  }
+  for(const [v,dmg] of vehDmg){
+    if(v.wrecked)continue;
+    vehHits++;
+    v.health-=dmg*.6;
+    v.controls?.impact?.(dmg>25?'front':(Math.random()<.5?'left':'right'),clamp(dmg*.35,0,16));
+    if(v.health<=0&&!v.wrecked)wreckVehicle(v,true);
+    else if(v.driver==='traffic'&&Math.random()<.35){spawnPedAtDoor(v,true);v.driver='parked';}
+    if(vehHits<=2){
+      _wpnBlood.set(v.group.position.x,v.group.position.y+1,v.group.position.z);
+      spawnBurst(_wpnBlood,0xffcc66,3,2,.3,.22,-2,1);
+    }
+  }
+  for(const prop of propsHit){
+    propHits++;
+    triggerProp(prop,origin,prop.type==='explosive'?4:3.2,false);
+  }
+  if(!pedHits&&!vehHits&&!propHits&&(counts.wall||counts.ground)&&impactAt)spawnBurst(impactAt,counts.wall?0xb8b2a4:0x9d917b,2,1.7,.28,.25,-2,1);
+  lastShotInfo={weapon:def.id,pellets:pellets.length,counts,pedHits,vehHits,propHits,at:+G.elapsed.toFixed(2)};
+  G.saveDirty=true;
+  return true;
+}
+function updateWeaponView(dt){
+  weaponView.kick=Math.max(0,weaponView.kick-dt*7.5);
+  const armed=WEAPONS[weaponState.equipped].kind==='gun';
+  const onFoot=player.mode==='foot'&&G.started&&!G.dead&&!G.paused;
+  if(player.ch)player.ch.aim=armed&&onFoot?1:0;
+  const g=weaponView.group;if(!g)return;
+  const show=armed&&onFoot&&!!player.group;
+  g.visible=show;
+  if(!show)return;
+  const ch=player.ch;
+  if(ch.real&&ch.bones?.Bip01_R_Hand)ch.bones.Bip01_R_Hand.getWorldPosition(_wpnHand);
+  else if(ch.elbowR){ch.elbowR.updateWorldMatrix(true,false);_wpnHand.set(0,-.318,.015).applyMatrix4(ch.elbowR.matrixWorld);}
+  else {_wpnHand.copy(player.group.position);_wpnHand.y+=1.2;}
+  const yaw=player.yaw,pitch=currentAimPitch(),kick=weaponView.kick;
+  const gx=Math.sin(yaw),gz=Math.cos(yaw);
+  g.position.set(_wpnHand.x+gx*(.07-kick*.035),_wpnHand.y+.035,_wpnHand.z+gz*(.07-kick*.035));
+  g.rotation.set(pitch-kick*.09,yaw,0,'YXZ');
+  if(player.speedNow>0){g.position.y+=Math.sin(player.walkPhase*2)*.007;g.rotation.z=Math.sin(player.walkPhase)*.018;}
+  else g.rotation.z=0;
+}
+function updateWeaponFrame(dt){
+  updateTracers(dt);
+  if(!G.started){updateWeaponView(dt);return;}
+  const reloaded=weaponState.step(dt);
+  if(reloaded){syncWeaponInventory();AudioSys.reloadDone();showToastSmall('Vuurwapen herladen');G.saveDirty=true;}
+  if(player.mode==='foot'&&!G.dead&&!G.paused&&!G.mapOpen){
+    const def=WEAPONS[weaponState.equipped];
+    if(G.aiming&&def.kind==='gun'){
+      const ty=currentAimYaw();
+      player.yaw=angleLerp(player.yaw,ty,clamp(dt*10,0,1));
+      player.group.rotation.y=player.yaw;
+    }
+    if(def.kind==='gun'&&def.auto&&camDrag&&camDrag.moved<8&&!G.mapOpen){
+      if(tryFireWeapon())camDrag.fired=true;
+    }else if(def.kind==='gun'&&touchFireHeld){
+      tryFireWeapon();
+    }
+  }else touchFireHeld=false;
+  updateWeaponView(dt);
+}
+function weaponPublicState(){
+  return {...weaponState.summary(),lastShot:lastShotInfo,aiming:!!G.aiming};
 }
 /* ---- instappen / uitstappen ---- */
 function findEnterCandidate(){
@@ -2968,6 +3306,35 @@ function updateHUD(){
 
   }
   if(hudCache.timer!==timerTxt){hudCache.timer=timerTxt;$('missionTimer').textContent=timerTxt;}
+  // wapen-HUD en richtkruis
+  const wdef=WEAPONS[weaponState.equipped];
+  const onFoot=player.mode==='foot'&&!G.dead&&G.started;
+  let wname=wdef.name,wammo='—',wclass='';
+  if(wdef.kind==='gun'){
+    if(weaponState.reloading){wammo='HERLADEN…';wclass='reloading';}
+    else{
+      const w=weaponState.get(wdef.id);
+      wammo=w.mag+' / '+w.reserve;
+      if(w.mag===0)wclass=w.reserve>0?'reloading':'empty';
+    }
+  }
+  const wkey=onFoot?`${wname}|${wammo}|${wclass}`:'';
+  if(hudCache.weapon!==wkey){
+    hudCache.weapon=wkey;
+    const wh=$('weaponHud');if(wh)wh.classList.toggle('on',onFoot);
+    if(onFoot){
+      $('weaponName').textContent=wname;
+      $('weaponAmmo').textContent=wammo;
+      $('weaponAmmo').className=wclass;
+    }
+  }
+  const cross=onFoot&&wdef.kind==='gun'&&!G.paused&&!G.mapOpen&&!(mtUI&&(mtUI.isOpen||mtUI.busy));
+  const ckey=cross+'|'+(G.aiming?1:0);
+  if(hudCache.cross!==ckey){
+    hudCache.cross=ckey;
+    const ch=$('crosshair');
+    if(ch){ch.classList.toggle('on',cross);ch.classList.toggle('aiming',cross&&!!G.aiming);}
+  }
   if(!hudCache.hintFade&&G.elapsed>14){
     hudCache.hintFade=true;
     $('controlsHint').style.opacity='0';
@@ -3131,7 +3498,7 @@ function saveGame(manual=false){
   if(!player.group)return;
   try{
     localStorage.setItem(SAVE_KEY,JSON.stringify({
-      inventory:inventory.snapshot(),money:player.money,missionIdx:mission.idx,health:Math.round(player.health),armor:Math.round(player.armor),property:properties.snapshot()
+      inventory:inventory.snapshot(),money:player.money,missionIdx:mission.idx,health:Math.round(player.health),armor:Math.round(player.armor),property:properties.snapshot(),weapons:weaponState.snapshot()
     }));
   }catch(e){}
   G.saveDirty=false;
@@ -3145,6 +3512,9 @@ function applyLoadedSave(){
   player.health=clamp(loadedSave.health||100,20,100);
   player.armor=clamp(loadedSave.armor||0,0,100);
   properties.restore(loadedSave.property);
+  weaponState.restore(loadedSave.weapons);
+  syncWeaponInventory();
+  syncWeaponView();
 }
 function resetGame(){
   wheel.cancel();
@@ -3155,6 +3525,8 @@ function resetGame(){
   for(let i=vehicles.length-1;i>=0;i--)if(vehicles[i].marked&&vehicles[i]!==player.vehicle)removeVehicle(vehicles[i]);
   mission.vehicle=null;mission.active=false;mission.def=null;mission.delayT=0;
   wallet.set(START_BALANCE);player.health=100;player.armor=0;properties.restore(null);
+  weaponState.restore();
+  syncWeaponInventory();syncWeaponView();
   G.wantedPoints=0;G.busted=0;G.hiddenT=0;
   clearPoliceCars();
   G.dead=false;
@@ -3174,6 +3546,7 @@ function startGame(withSave){
     try{localStorage.removeItem(SAVE_KEY);}catch(e){}
     loadedSave=null;
     wallet.set(START_BALANCE);mission.idx=0;properties.restore(null);
+    weaponState.restore();syncWeaponInventory();syncWeaponView();
   }
   $('titleScreen').classList.add('hidden');
   $('hud').classList.add('on');
@@ -3276,6 +3649,7 @@ function simulate(nowMs,step,render=true){
     updatePeds(dt);
     maintainParked(dt);
     if(player.ch)updatePerson(player.ch,dt,camera.position);
+    updateWeaponFrame(dt);
     for(const ped of peds)if(ped.group.visible){clearPose(ped);updatePerson(ped.ch,dt,camera.position);express(ped,camera.position);}
     updateProps(dt);
     updatePickups(dt,t);
@@ -3346,6 +3720,7 @@ window.render_game_to_text=()=>JSON.stringify({
   coordinates:'metres, +x east, +z south',position:player.group?player.group.position:null,
   health:player.health,money:player.money,wanted:wantedStars(),mission:mission.stage,
   target:G.started?missionTargetPos():null,enter:!!player.enterCandidate,
+  weapons:weaponPublicState(),
   maastoren:{unit:mtInfo.unit,lift:!!mtSpot.lift,bed:!!mtSpot.bed,ui:mtUI?.view||null,...properties.snapshot()}
 });
 /* ================= WERELD-ENGINE & AI-API ================= */
@@ -3417,7 +3792,23 @@ async function initWorldEngine(){
         setInputEnabled:v=>{INPUT.enabled=v;if(!v)for(const k in keys)keys[k]=false;},
         getCamera:()=>camera,
         entities:()=>({vehicles:vehicles.map((v,i)=>({i,driver:v.driver,police:!!v.isPolice,model:v.modelId,modelName:v.modelName,plate:v.plate,health:Math.round(v.health),x:+v.group.position.x.toFixed(2),y:+v.group.position.y.toFixed(2),z:+v.group.position.z.toFixed(2),yaw:+v.yaw.toFixed(3)})),peds:peds.map((p,i)=>({i,x:+p.group.position.x.toFixed(2),y:+p.group.position.y.toFixed(2),z:+p.group.position.z.toFixed(2)}))}),
-        teleport:(x,z)=>{player.group.position.set(x,groundHeight(x,z),z);CAM.init=false;return true;}
+        teleport:(x,z)=>{player.group.position.set(x,groundHeight(x,z),z);CAM.init=false;return true;},
+        weapons:{
+          state:()=>weaponPublicState(),
+          give:(id,ammo=0)=>{
+            const d=WEAPONS[id];if(!d||d.kind!=='gun')throw new Error('onbekend vuurwapen '+id);
+            const res=weaponState.addWeapon(id);
+            if(ammo>0)weaponState.addAmmo(ammo,id);
+            syncWeaponInventory();syncWeaponView();G.saveDirty=true;
+            return {...res,...weaponPublicState()};
+          },
+          equip:id=>{const ok=equipWeapon(id,true);return {ok,...weaponPublicState()};},
+          cycle:dir=>{cycleWeapon(dir);return weaponPublicState();},
+          reload:()=>({started:beginReload(),...weaponPublicState()}),
+          fire:()=>{const fired=tryFireWeapon();return {fired,...weaponPublicState()};},
+          ammo:(amount,id)=>{const res=weaponState.addAmmo(amount,id);syncWeaponInventory();G.saveDirty=true;return {...res,...weaponPublicState()};},
+          select:i=>{const ok=selectWeaponByIndex(+i);return {ok,...weaponPublicState()};}
+        }
       }};
     const [{createApi},{createEditor}]=await Promise.all([import('./api/index.js'),import('./editor/index.js')]);   // dev-only chunks: niet in het speelpad
     window.rc=createApi(ctx);window.rc._ctx=ctx;ctx.api=window.rc;

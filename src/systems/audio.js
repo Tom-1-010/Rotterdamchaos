@@ -111,6 +111,29 @@ export const AudioSys={
   cash(){this.beep(880,.09,'square',.12);setTimeout(()=>this.beep(1320,.16,'square',.12),70);},
   pickup(){this.beep(660,.1,'triangle',.2);setTimeout(()=>this.beep(990,.18,'triangle',.2),80);},
   punch(){this.noiseHit(.09,.35,700);},
+  gunshot(kind='pistol'){
+    if(!this.ctx)return;
+    const t=this.ctx.currentTime+.001;
+    const dur=kind==='shotgun'?.32:kind==='pistol'?.17:.08;
+    const vol=kind==='shotgun'?.85:kind==='pistol'?.6:.34;
+    // scherpe knal (gefilterde ruis)
+    const src=this.ctx.createBufferSource();src.buffer=this.noiseBuf;
+    const f=this.ctx.createBiquadFilter();f.type='lowpass';
+    f.frequency.setValueAtTime(kind==='shotgun'?1500:kind==='pistol'?2600:3200,t);
+    f.frequency.exponentialRampToValueAtTime(kind==='shotgun'?180:450,t+dur);
+    const g=this.ctx.createGain();g.gain.setValueAtTime(vol,t);g.gain.exponentialRampToValueAtTime(.001,t+dur);
+    src.connect(f);f.connect(g);g.connect(this.master);src.start(t);src.stop(t+dur+.02);
+    // lage dreun
+    const o=this.ctx.createOscillator(),og=this.ctx.createGain();o.type='sine';
+    o.frequency.setValueAtTime(kind==='shotgun'?95:160,t);
+    o.frequency.exponentialRampToValueAtTime(kind==='shotgun'?32:55,t+dur*.85);
+    og.gain.setValueAtTime(vol*.7,t);og.gain.exponentialRampToValueAtTime(.001,t+dur*.9);
+    o.connect(og);og.connect(this.master);o.start(t);o.stop(t+dur+.02);
+  },
+  dryFire(){this.beep(170,.045,'square',.05);},
+  reloadStart(){this.noiseHit(.06,.16,700);this.beep(230,.05,'square',.045);},
+  reloadDone(){this.noiseHit(.05,.2,900);this.beep(420,.07,'square',.06);},
+  bulletHit(){this.noiseHit(.055,.2,1300);},
   crash(intensity=1){this.noiseHit(.25,.4*intensity,900);this.beep(70,.2,'sine',.3*intensity);},
   door(){this.noiseHit(.07,.25,500);this.beep(160,.08,'sine',.2);},
   horn(){this.beep(370,.32,'sawtooth',.12);this.beep(440,.32,'sawtooth',.12);},

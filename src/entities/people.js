@@ -169,6 +169,29 @@ export function updatePerson(ch, dt, cameraPos, maxDist = 70) {
   }
   ch.mixer.update(dt);
   if (ch.punch > 0.001) applyPunch(ch, ch.punch);
+  else if (ch.aim > 0.001) applyAim(ch, ch.aim);
+}
+
+// Richten: rechterarm (en bij lange wapens de linker) naar voren, bovenop de loopanimatie
+function applyAim(ch, a) {
+  const B = ch.bones;
+  const ua = B.Bip01_R_UpperArm, fa = B.Bip01_R_Forearm;
+  if (!ua) return;
+  ch.model.updateMatrixWorld(true);
+  const rot = (bone, ang) => {
+    if (!bone) return;
+    _ax.set(1, 0, 0).applyQuaternion(ch.group.getWorldQuaternion(_qw)).normalize();
+    _q.setFromAxisAngle(_ax, -ang);
+    bone.parent.getWorldQuaternion(_qp);
+    const local = _qp.clone().invert().multiply(_q).multiply(_qp);
+    bone.quaternion.premultiply(local);
+  };
+  rot(ua, 1.18 * a);
+  rot(fa, -.35 * a);
+  if (ch.aim === 1) {
+    rot(B.Bip01_L_UpperArm, .7 * a);
+    rot(B.Bip01_L_Forearm, -.55 * a);
+  }
 }
 
 // Mep: rechterarm zwaait naar voren rond de zijwaartse as van het lichaam

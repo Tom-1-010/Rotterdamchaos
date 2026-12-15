@@ -29,7 +29,8 @@ export function mountWheel(inventory,canOpen,releaseInput){
   function paint(){
     const item=inventory.get(state.slot);
     sectors.forEach((g,i)=>g.classList.toggle('chosen',!!item&&i===state.slot));
-    detail.querySelector('small').textContent=item?item.category+' · '+item.quantity+'×':'Rotterdam';
+    const qty=item?.quantityLabel||(item?.quantity>1?item.quantity+'×':'');
+    detail.querySelector('small').textContent=item?item.category+(qty?' · '+qty:''):'Rotterdam';
     detail.querySelector('path').setAttribute('d',item?.icon||'');
     detail.querySelector('svg').style.display=item?'block':'none';
     detail.querySelector('strong').textContent=item?.name||'Inventaris';
@@ -49,7 +50,7 @@ export function mountWheel(inventory,canOpen,releaseInput){
       sectors.forEach((g,i)=>{
         const item=inventory.get(i);
         g.querySelector('.symbol').setAttribute('d',item?.icon||'');
-        g.querySelector('text').textContent=item?.quantity>1?item.quantity+'×':'';
+        g.querySelector('text').textContent=item?.quantityLabel||(item?.quantity>1?item.quantity+'×':'');
       });
       paint();
       layer.classList.add('visible');
