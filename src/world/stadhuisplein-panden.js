@@ -281,4 +281,9 @@ export function buildPleinPanden(scene, RW) {
 function norm(n) { const l = Math.hypot(...n) || 1; return n.map(v => v / l); }
 
 /** Nachtlicht: verlichte ramen en winkelpuien (f = 0 dag … 1 nacht). */
-export function setPandenNight(f) { for (const m of nightMats) m.emissiveIntensity = f * m.userData.glow; }
+let pandenNightF = -99, pandenNightCount = -1;
+export function setPandenNight(f) {
+  if (Math.abs(f - pandenNightF) < .01 && nightMats.length === pandenNightCount) return;
+  pandenNightF = f; pandenNightCount = nightMats.length;
+  for (const m of nightMats) m.emissiveIntensity = f * m.userData.glow;
+}
