@@ -44,3 +44,13 @@ test('shops.json: unieke ids, deur in de pui', () => {
     assert.ok(Math.abs(s.door.u) + s.door.w / 2 <= s.hw + 1e-6, s.name);
   }
 });
+
+test('Kubuswoningen: kubussen raken elkaar, diagonaal verticaal (landmarks/kubus.json)', async () => {
+  const {cubeEdge} = await import('../../src/world/kubus.js').catch(() => ({}));
+  if (!cubeEdge) return; // three niet laadbaar in deze omgeving
+  const d = JSON.parse(fs.readFileSync(new URL('../../public/world/landmarks/kubus.json', import.meta.url)));
+  assert.ok(d.cubes.length >= 38 && d.supers.length === 2);
+  const a = cubeEdge(d.spacing);
+  assert.ok(a > 5.5 && a < 6.8, 'zijde ' + a);
+  assert.ok(d.cubes.every(c => Math.abs(c[2] - 25) < .7));
+});

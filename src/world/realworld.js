@@ -10,7 +10,7 @@ import {MeshoptDecoder} from 'three/examples/jsm/libs/meshopt_decoder.module.js'
 import {RGBELoader} from 'three/examples/jsm/loaders/RGBELoader.js';
 import {mergeGeometries} from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import {buildProps, updatePropsNight} from './streetprops.js';
-import {loadEmcData, EMC_URL, prepareZones, cullGeometry, cullGeometryBy} from './emc-data.js';
+import {loadEmcData, EMC_URL, prepareZones, cullGeometry, cullGeometryBy, inZones} from './emc-data.js';
 import {facadeMaterial as bagFacadeMaterial, facadeRoofMaterial, makeMask} from './facades.js';
 import {services, buildStorefronts, updateStorefrontsNight} from './storefronts.js';
 import {registerStadhuisplein} from './stadhuisplein.js';
@@ -19,6 +19,7 @@ import {registerMeent} from './meent-garage.js';
 import {Structures, pointInPoly as inPoly, distToPolyEdge} from './structures.js';
 import {registerMaastoren} from './maastoren.js';
 import {registerShops, updateShops} from './shops.js';
+import {registerKubus, setKubusNight} from './kubus.js';
 import {loadPleinPanden} from './stadhuisplein-panden.js';
 import {centerline, heightProfile, locate, atS, HALF_WIDTH} from './erasmus-geom.js';
 import {buildTerraceModel} from './terrace-set.js';
@@ -877,6 +878,8 @@ export async function loadRealWorld(ctx, onProgress = () => {}) {
   { const emc = await loadEmcData(EMC_URL); RW.emcZones = [...(emc?.zones ? prepareZones(emc.zones) : []), ...mtZones]; }
   // Stadhuisplein: eigen replica's van de pleinwanden (3D BAG + Mapillary) i.p.v. fotomodel
   RW.pleinZones = await loadPleinPanden();
+  // Kubuswoningen: replica (fase C), fotomodel boven de voet weggesneden
+  try { await registerKubus(RW, scene, WURL + 'landmarks/kubus.json'); } catch (e) { console.warn('kubuswoningen', e); }
   // Gevels voor de hele stad (3D BAG + procedurele gevelshader, zie facades.js); ?facades=0 = alleen fotomodel
   RW.facadeIndex = null; RW.facadeMask = null;
   if (typeof location === 'undefined' || new URLSearchParams(location.search).get('facades') !== '0') {
@@ -958,7 +961,11 @@ function extractModel(g) {
   merged.computeBoundingBox();
   const bb = merged.boundingBox;
   merged.translate(-(bb.min.x + bb.max.x) / 2, -bb.min.y, -(bb.min.z + bb.max.z) / 2);
-  for (const m of mats) { m.envMapIntensity = .6; }
+  for (const m of mats) {
+    m.envMapIntensity = .6;
+    // alleen uv (kanaal 0) blijft bewaard: textures die naar uv1/uv2 wijzen omzetten (anders shaderfout)
+    for (const k of ['map', 'normalMap', 'roughnessMap', 'metalnessMap', 'aoMap', 'emissiveMap', 'alphaMap', 'bumpMap']) if (m[k]) m[k].channel = 0;
+  }
   return {geometry: merged, materials: mats.length === 1 ? mats[0] : mats, height: bb.max.y - bb.min.y};
 }
 
@@ -1066,6 +1073,8 @@ async function loadBuildingChunk(kind, info, ch) {
       if (conc) { const cm = new THREE.Mesh(conc, pbr('granite', {color: 0x898781, size: 2.2, env: .45, anti: 'tone'})); cm.castShadow = cm.receiveShadow = true; cm.matrixAutoUpdate = false; root.add(cm); }
     }
     // begaanbare interieurs: fotomodel binnen de ruimte (tot net boven het plafond) weghalen
+    // nagebouwde landmarks (kubus.js): fotomodel boven y0 binnen de contour weg
+    if (kind === 'buildings' && RW.landmarkCuts?.length) for (const L of RW.landmarkCuts) cullGeometryBy(baked, (x, y, z) => y > L.y0 && inZones(x, z, L.zones));
     if (kind === 'buildings' && RW.interiors.length) cullGeometryBy(baked, (x, y, z) => { const I = RW.interiorAt(x, z, -.8); return !!I && y < I.ceil + .4; });
     // nagebouwde panden (structures.js): fotomodel binnen de footprint weghalen
     if (kind === 'buildings' && RW.structures.list.length) RW.stats.structCulled = (RW.stats.structCulled || 0) + cullGeometryBy(baked, (x, y, z) => RW.structures.culls(x, y, z));
@@ -1412,6 +1421,7 @@ export function updateRealWorld(camera, dt, t, night = 0) {
   updatePropsNight(night, dt);
   updateStorefrontsNight(night);
   updateShops(scene, camera, dt, night);
+  setKubusNight(night);
   if (waterMat) {
     const u = waterMat.userData.u, su = skyMat.uniforms;
     u.wTime.value = t;

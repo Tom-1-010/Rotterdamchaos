@@ -73,6 +73,8 @@ float fGlass=0.,fRough=.9,fMetal=0.;vec3 fEmit=vec3(0.);
   float dist=length(vFW-cameraPosition);
   // detail vervaagt bij kleine schermgrootte van een travee (geen moiré)
   float detail=1.-smoothstep(.12,.45,max(fw.x/bayW,fw.y/floorH)*3.);
+  // fijn detail (stenen, kozijnlatten, lamellen, letters) vervaagt zodra een pixel > ±2 cm gevel beslaat
+  float fine=1.-smoothstep(.012,.04,max(fw.x,fw.y));
   float nb=max(1.,floor(L/bayW+.5)),bw=L/nb;
   float bi=floor(u/bw),bu=fract(u/bw);
   float isLow=step(4.5,style);
@@ -86,8 +88,8 @@ float fGlass=0.,fRough=.9,fMetal=0.;vec3 fEmit=vec3(0.);
     vec2 bp=vec2(u/.22,v/.0625);float row=floor(bp.y);bp.x+=mod(row,2.)*.5;
     vec2 bf=fract(bp);float bid=fH2(floor(bp)+seed);
     float mortar=1.-fBox(bf,vec2(.045,.08),vec2(.955,.92),fw*vec2(1./.22,1./.0625)*1.5);
-    wall=base*(.82+.32*bid)*(.9+.2*fN2(floor(bp)*.31));
-    wall=mix(wall,vec3(.56,.54,.5)*(.8+.2*base.g/.5),mortar*.85*detail);
+    wall=base*(.82+.32*mix(.5,bid,fine))*(.9+.2*mix(.5,fN2(floor(bp)*.31),fine));
+    wall=mix(wall,vec3(.56,.54,.5)*(.8+.2*base.g/.5),mix(.14,mortar*.85,fine));
     wr=.92;
   }else if(mat<1.5){ // beton/natuursteen: panelen op verdiepingslijnen
     float jv=1.-smoothstep(0.,fw.y*1.5+.01,abs(fract((v-pl)/floorH+.02)-.02)*floorH);
@@ -118,9 +120,11 @@ float fGlass=0.,fRough=.9,fMetal=0.;vec3 fEmit=vec3(0.);
     vec2 wl=vec2((bu-(.5-hw))*bw,(ff-sill)*floorH),ws=vec2(winW*bw,winH*floorH);
     if(ribbon>.5){wl.x=mod(u,bw*.5);ws.x=bw*.5;}
     float fr=1.-fBox(wl,vec2(fwid),ws-fwid,fw*1.2);
+    float frAvg=clamp(2.*fwid*(1./ws.x+1./ws.y),0.,1.);
     // roeden: historisch 2x2 vlakken, wederopbouw kalf, modern niets
     if(style<.5)fr=max(fr,1.-smoothstep(0.,fw.x*1.5+.012,abs(wl.x-ws.x*.5)))*1.;
     if(style<.5||style>.5&&style<1.5)fr=max(fr,1.-smoothstep(0.,fw.y*1.5+.012,abs(wl.y-ws.y*.68)));
+    fr=mix(frAvg+(style<1.5?.08:0.),fr,fine);
     vec3 frameCol=style<.5?vec3(.86,.85,.8):style<1.5?vec3(.16,.17,.18):style<2.5?vec3(.6,.6,.58):style<3.5?vec3(.13,.14,.15):vec3(.5,.52,.54);
     // dorpel en latei (historisch/wederopbouw)
     float sillB=(1.-step(.5,abs(bu-.5)/(hw+.04)))*fBox(vec2(0.,ff),vec2(-1.,sill-.025),vec2(1.,sill),vec2(1.,fw.y/floorH))*edge*above*topOk*(1.-isLow)*step(style,2.5)*(1.-ribbon);
@@ -138,7 +142,7 @@ float fGlass=0.,fRough=.9,fMetal=0.;vec3 fEmit=vec3(0.);
     vec2 gp=clamp((wl/ws)*2.-1.,-1.,1.);
     float dl;vec3 room=fRoom(gp,normalize(ld),id,lit,dl);
     float blind=step(fH1(id*2.3),.3);float bl=step(1.-((gp.y+1.)*.5),fH1(id*4.1)*.9)*blind;
-    room=mix(room,vec3(.82,.8,.74),bl*(.6+.4*step(.5,fract(gp.y*9.))));
+    room=mix(room,vec3(.82,.8,.74),bl*(.6+.4*mix(.5,step(.5,fract(gp.y*9.)),fine)));
     float glass=win*(1.-fr);
     vec3 glassCol=vec3(.02,.025,.03);
     c=mix(c,frameCol,win*fr*detail);
@@ -159,13 +163,13 @@ float fGlass=0.,fRough=.9,fMetal=0.;vec3 fEmit=vec3(0.);
         vec3 signC=vec3(fH1(pid*3.),fH1(pid*5.),fH1(pid*7.));signC=mix(vec3(.08),signC,.75);
         c=mix(vec3(.12,.12,.13)*(.8+.4*grime),signC*.7,fascia);
         float letters=step(.55,fN2(vec2(mod7*6.,pv*8.)))*fBox(vec2(mod7,pv),vec2(1.,ph-.62),vec2(6.2,ph-.18),fw)*step(.5,fH1(pid));
-        c=mix(c,vec3(.95,.93,.88),letters*.9);
+        c=mix(c,vec3(.95,.93,.88),letters*.9*fine);
         float d2;vec3 shopRoom=fRoom(vec2(mod7/7.2*2.-1.,pv/(ph-.85)*2.-1.),normalize(vec3(dot(V,T)/3.6,dot(V,vec3(0,1,0))/1.6,-dot(V,vFN)/4.)),pid,1.,d2);
         room=mix(room,shopRoom*1.15+vec3(.04,.035,.02),g);
         fGlass=max(fGlass*(1.-g),g*(1.-door*.15));
         c=mix(c,vec3(.15,.16,.17),door*(1.-g));
         fEmit+=(signC*1.4+.3)*letters*uNight*1.6+signC*fascia*uNight*.25;
-        lit=1.;
+        lit=.55; // winkelpui: gedempter dan de volle kamerverlichting (anders overstraalt de bloom)
       }else{
         // woon/kantoorentree: plintband, voordeur per twee traveeën, kleine ramen
         float band=1.-step(.55,pv);
@@ -193,7 +197,7 @@ float fGlass=0.,fRough=.9,fMetal=0.;vec3 fEmit=vec3(0.);
 const FRAG_CUT = /* glsl */`
 for(int i=0;i<8;i++){if(i>=uCutN)break;vec4 a=uCutA[i],b=uCutB[i];vec2 d=vFW.xz-a.xy;
  float u=d.x*a.z-d.y*a.w,v=d.x*a.w+d.y*a.z;
- if(abs(u)<b.x&&v>-b.y-1.2&&v<b.y&&vFW.y>b.z-1.8&&vFW.y<b.w)discard;}
+ if(abs(u)<b.x&&v>-b.y-1.2&&v<-b.y+.9&&vFW.y>b.z-1.8&&vFW.y<b.w)discard;}
 `;
 export function setFacadeCuts(list) {
   const n = Math.min(list.length, MAX_FACADE_CUTS);
@@ -220,7 +224,7 @@ export function facadeMaterial() {
       .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\ntotalEmissiveRadiance+=fEmit;')
       .replace('#include <lights_fragment_end>', '#include <lights_fragment_end>\nreflectedLight.indirectSpecular*=1.+fGlass*1.4;\nreflectedLight.directDiffuse*=1.-fGlass*.9;');
   };
-  m.customProgramCacheKey = () => 'rc-facade-v2';
+  m.customProgramCacheKey = () => 'rc-facade-v3';
   m.extensions = {derivatives: true};
   material = m;
   return m;

@@ -36,7 +36,7 @@ export const localToWorld = (I, u, v) => { const c = Math.cos(I.yaw), s = Math.s
 
 // Grootste rechthoek achter gevelrand a→b (in voetafdruk `ring`) rond de projectie van punt p.
 // ok(x, z) mag extra plekken uitsluiten (andere panden, andere winkels). Geeft null als er geen ruimte is.
-export function fitRect(ring, a, b, p, {inset = .35, maxW = 10, maxD = 13, minW = 3.2, minD = 3.5, ok = () => true} = {}) {
+export function fitRect(ring, a, b, p, {inset = .35, maxW = 8, maxD = 10, minW = 3.2, minD = 3.5, ok = () => true} = {}) {
   const ex = b[0] - a[0], ez = b[1] - a[1], L = Math.hypot(ex, ez);
   if (L < minW + .8) return null;
   const tx = ex / L, tz = ez / L;
@@ -90,6 +90,8 @@ export function furnish(kind, hw, hd, seed = 0) {
       for (let v = front + 3.2; v < back - 2; v += 2.3) {
         if (aisleW > 1.5) out.push({m: 'chips_shelf', u: .8, v, yaw: r('s' + v) < .5 ? 0 : Math.PI, w: aisleW});
       }
+      // smalle zaak: schappen langs de zijwand
+      if (aisleW <= 1.5) for (let v = front + 3.4; v + 1.9 < back - 1; v += 4) out.push({m: 'chips_shelf', u: hw - .45, v: v + 1.9, yaw: -Math.PI / 2, w: 3.8});
       const cu = -hw + .9;
       counter(cu, front + 2.2, 1.6, Math.PI / 2);
       out.push({m: 'cash_register', u: cu, v: front + 2.2, y: 1.07, yaw: -Math.PI / 2, h: .35});
@@ -105,7 +107,7 @@ export function furnish(kind, hw, hd, seed = 0) {
       out.push({m: 'cash_register', u: w / 2 - .5, v: back - 1.1, y: 1.07, yaw: 0, h: .35});
       if (kind === 'kebab') out.push({m: 'doner_grill', fallback: 'spit', u: -.6, v: back - .15, yaw: 0, h: 1.0}, {m: 'doner_grill', fallback: 'spit', u: .5, v: back - .15, yaw: 0, h: 1.0});
       else out.push({m: 'display_fridge', u: 0, v: back, yaw: 0, w: Math.min(w, 3.2)});
-      for (let v = front + 1.6; v < back - 2.6; v += 2) for (let u = -hw + 1; u < hw - .8; u += 2.2) {
+      for (let v = front + 1.8; v < back - 2.8; v += 2.4) for (let u = -hw + 1.1; u < hw - .9; u += 2.6) {
         out.push({m: 'wood_table', u, v, yaw: 0, h: .75});
         out.push({m: 'stool', u: u - .55, v, yaw: 0, h: .46}, {m: 'stool', u: u + .55, v, yaw: 0, h: .46});
       }
@@ -118,7 +120,7 @@ export function furnish(kind, hw, hd, seed = 0) {
       for (let k = 0; k < Math.floor(len / .75); k++) out.push({m: 'bar_stool', u: bu - .75, v: bv - len / 2 + .45 + k * .75, yaw: 0, h: .78});
       if (kind === 'cafe') out.push({m: 'bar_taps', u: bu, v: bv, y: 1.07, yaw: -Math.PI / 2, h: .55}, {m: 'beer_bar', u: bu, v: bv + len / 2 - .6, y: 1.07, yaw: -Math.PI / 2, h: .55});
       else out.push({m: 'espresso_machine', u: bu, v: bv, y: 1.07, yaw: -Math.PI / 2, h: .5}, {m: 'cake_display', u: bu, v: bv + len / 2 - .5, y: 1.07, yaw: -Math.PI / 2, h: .5}, {m: 'cash_register', u: bu, v: bv - len / 2 + .5, y: 1.07, yaw: -Math.PI / 2, h: .35});
-      for (let v = front + 1.5; v < hd - 1; v += 2.1) for (let u = -hw + 1; u < bu - 1.9; u += 2.2) {
+      for (let v = front + 1.6; v < hd - 1.2; v += 2.4) for (let u = -hw + 1.1; u < bu - 1.9; u += 2.6) {
         out.push({m: 'wood_table', u, v, yaw: r(u + ',' + v) * 6.28, h: .75});
         out.push({m: 'stool', u: u - .6, v, yaw: 0, h: .46}, {m: 'stool', u: u + .6, v, yaw: 0, h: .46});
       }
@@ -147,8 +149,9 @@ export function furnish(kind, hw, hd, seed = 0) {
       out.push({m: 'potted_plant', u: hw - .5, v: front + .7, yaw: 0, h: 1.1});
     }
   }
+  if (['kebab', 'snack', 'koffie', 'bakker'].includes(kind)) out.push({menu: true, u: 0, v: hd - .06, w: Math.min(hw * 2 - 1, 3.6)});
   lamps();
-  return out.filter(it => it.light || (Math.abs(it.u) < hw && Math.abs(it.v) < hd));
+  return out.filter(it => it.light || it.menu || (Math.abs(it.u) < hw && Math.abs(it.v) < hd));
 }
 
 export const SHOP_MODELS = ['display_fridge', 'chips_shelf', 'cash_register', 'shopping_cart', 'atm', 'display_case', 'wood_table', 'stool',

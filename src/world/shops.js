@@ -64,6 +64,32 @@ function mats() {
   M.lit = [M.floorTile, M.floorWood, M.wall, M.ceil, M.counter, M.top];
   return M;
 }
+const ACCENT = {super: '#2f6fb3', kebab: '#b8322a', snack: '#d97a1e', cafe: '#4a2e1c', koffie: '#3d5c3a', bakker: '#9a6b3c', winkel: '#5b6470', apotheek: '#2d8a76'};
+const accCache = {};
+function accentMat(kind) {
+  return accCache[kind] || (accCache[kind] = (() => {
+    const m = stdMat({map: tileTexture(ACCENT[kind] || '#666', '#e6e2da', {n: 6, jitter: .08}), roughness: .3});
+    m.emissive = new THREE.Color(0xfff1dc); m.emissiveMap = m.map; m.emissiveIntensity = .22; m.userData.base = .22;
+    M.lit.push(m); return m;
+  })());
+}
+const MENU = {
+  kebab: ['Döner broodje  6,50', 'Durum döner  7,50', 'Kapsalon  9,00', 'Lahmacun  4,50', 'Falafel schotel  10,-', 'Ayran  2,00'],
+  snack: ['Patat  3,20', 'Frikandel  2,40', 'Kroket  2,60', 'Kapsalon  9,00', 'Bitterballen (8)  5,50', 'Cola  2,50'],
+  koffie: ['Espresso  2,90', 'Cappuccino  3,60', 'Flat white  3,90', 'Latte  3,90', 'Thee  2,80', 'Appeltaart  4,50'],
+  bakker: ['Volkoren  3,10', 'Krentenbol  0,95', 'Croissant  1,60', 'Appelflap  2,10', 'Tompouce  2,40', 'Slagroomtaart  18,-'],
+};
+function menuMat(I) {
+  const m = new THREE.MeshStandardMaterial({roughness: .5, emissive: 0xffffff, emissiveIntensity: .5});
+  m.map = m.emissiveMap = canvasTex(1024, 256, (g, w, h) => {
+    g.fillStyle = '#16181b'; g.fillRect(0, 0, w, h);
+    g.fillStyle = ACCENT[I.kind] || '#555'; g.fillRect(0, 0, w, 44);
+    g.fillStyle = '#fff'; g.font = 'bold 34px Helvetica, Arial, sans-serif'; g.textAlign = 'center'; g.fillText(I.name.toUpperCase(), w / 2, 34);
+    g.textAlign = 'left'; g.font = '30px Helvetica, Arial, sans-serif';
+    (MENU[I.kind] || []).forEach((t, k) => { const [a, b] = t.split(/\s{2,}/); const x = 40 + (k % 2) * 500, y = 96 + Math.floor(k / 2) * 58; g.fillStyle = '#f2ede2'; g.fillText(a, x, y); g.fillStyle = '#f4c542'; g.textAlign = 'right'; g.fillText(b, x + 440, y); g.textAlign = 'left'; });
+  });
+  return m;
+}
 function signMat(I) {
   const m = new THREE.MeshStandardMaterial({roughness: .45, emissive: 0xffffff, emissiveIntensity: .35});
   m.map = m.emissiveMap = canvasTex(1024, 128, (g, w, h) => {
@@ -89,6 +115,11 @@ async function buildShop(I) {
   P.box(wood ? m.floorWood : m.floorTile, 0, -.05, 0, hw * 2, .1, hd * 2, 0, wood ? 2 : 1.2);
   P.box(m.ceil, 0, H + .05, 0, hw * 2, .1, hd * 2);
   P.wall(m.wall, [-hw, hd], [hw, hd], 0, H, .12, 2, -.06);
+  // lambrisering / tegelband in de huiskleur van de zaak
+  const acc = accentMat(I.kind);
+  P.wall(acc, [-hw, hd - .07], [hw, hd - .07], 0, 1.2, .04, 1, -.02);
+  P.wall(acc, [-hw + .07, -hd], [-hw + .07, hd], 0, 1.2, .04, 1, .02);
+  P.wall(acc, [hw - .07, hd], [hw - .07, -hd], 0, 1.2, .04, 1, .02);
   P.wall(m.wall, [-hw, -hd], [-hw, hd], 0, H, .12, 2, .06);
   P.wall(m.wall, [hw, hd], [hw, -hd], 0, H, .12, 2, .06);
   // pui: glas met stijlen, deuropening, borstwering-plint, kopse dagkanten en een gevelband met naambord
@@ -110,6 +141,10 @@ async function buildShop(I) {
   for (const it of I.layout) {
     if (it.box) P.box(m[it.mat] || m.counter, it.u, (it.y || 0) + it.box[1] / 2, it.v, it.box[0], it.box[1], it.box[2], it.yaw || 0);
     if (it.spit || (it.fallback === 'spit' && !(await RWr.loadModel(it.m)))) { P.cyl(m.steel, it.u, 1.1, it.v, .02, .02, 1.5, 6); P.cyl(m.meat, it.u, 1.05, it.v, .16, .24, .75, 12); P.box(m.steel, it.u, 1.05, it.v + .35, .6, .9, .05); }
+  }
+  for (const it of I.layout) if (it.menu) {
+    const mb = new THREE.Mesh(new THREE.PlaneGeometry(it.w, .8), menuMat(I));
+    mb.position.set(it.u, 2.35, it.v - .05); mb.rotation.y = Math.PI; g.add(mb);
   }
   P.build(g, {shadow: false});
   panels.build(g, {shadow: false});
@@ -152,7 +187,7 @@ function disposeShop(I) {
 export function updateShops(scene, camera, dt, nightF = 0) {
   sceneR = scene;
   if (!SHOPS.list.length) return;
-  if (nightF !== night) { night = nightF; if (M) for (const mm of M.lit) mm.emissiveIntensity = mm.userData.base * (1 + night * 1.6); }
+  if (nightF !== night) { night = nightF; if (M) for (const mm of M.lit) mm.emissiveIntensity = mm.userData.base * (1 + night * .5); }
   checkT -= dt; if (checkT > 0) return; checkT = .4;
   const cx = camera.position.x, cz = camera.position.z;
   const near = [];
@@ -170,7 +205,7 @@ export function updateShops(scene, camera, dt, nightF = 0) {
       buildShop(I).then(g => { I.group = g; SHOPS.built++; }).catch(e => console.warn('winkel', I.name, e)).finally(() => { SHOPS.building = false; });
     }
   }
-  for (const I of SHOPS.list) if (I.group?.userData.sign) I.group.userData.sign.emissiveIntensity = .35 + night * 1.2;
+  for (const I of SHOPS.list) if (I.group?.userData.sign) I.group.userData.sign.emissiveIntensity = .35 + night * .7;
 }
 export const shopsInfo = () => ({count: SHOPS.list.length, built: SHOPS.built, names: SHOPS.list.map(I => I.name), hash: shopHash(SHOPS.list.map(I => I.id).join())});
 // camerastandpunten voor tests/QA: 'buiten' (pui vanaf de straat) of 'binnen' (vanaf de deur naar achteren)
@@ -178,6 +213,6 @@ export function shopCamera(id, mode = 'buiten') {
   const I = SHOPS.list.find(s => s.id === id || s.name === id); if (!I) return null;
   const P = (u, v, y) => { const [x, z] = localToWorld(I, u, v); return [x, I.floor + y, z]; };
   return mode === 'binnen' ? {position: P(I.door.u * .5, -I.hd + .6, 1.65), target: P(0, I.hd, 1.1)}
-    : {position: P(I.door.u, -I.hd - 9, 1.7), target: P(I.door.u, -I.hd, 1.8)};
+    : (() => { const [x, z] = localToWorld(I, I.door.u, -I.hd - 9); return {position: [x, RWr.groundAt(x, z) + 1.7, z], target: P(I.door.u, -I.hd, 1.8)}; })();
 }
 export function shopSpot(id) { const I = SHOPS.list.find(s => s.id === id || s.name === id); return I ? localToWorld(I, I.door.u, -I.hd + 1.2) : null; }
