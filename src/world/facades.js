@@ -186,7 +186,7 @@ float fGlass=0.,fRough=.9,fMetal=0.;vec3 fEmit=vec3(0.);
     fRough=mix(wr,.04,fGlass);
     // kamerlicht: overdag gedempt daglicht, 's nachts lampen
     float nightOn=lit*uNight;
-    fEmit+=room*fGlass*(uInterior*.32+nightOn*1.35)*(1.-.4*uWet);
+    fEmit+=room*fGlass*(uInterior*.32+nightOn*.95)*(1.-.4*uWet);
   }
   // regen: donkerder en glanzender
   diffuseColor.rgb*=1.-.28*uWet*(1.-fGlass);

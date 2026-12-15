@@ -134,7 +134,7 @@ async function buildShop(I) {
   for (const u of [d0, d1]) P.box(m.frame, u, (GLASS_H + .25) / 2, v0, .1, GLASS_H + .25, .14);
   P.box(m.plinth, 0, GLASS_H + .3 + (H - GLASS_H - .3) / 2 + .05, v0 - .03, hw * 2 + .1, H - GLASS_H - .2, .18);
   P.box(m.plinth, 0, -.6, v0 - .05, hw * 2 + .2, 1.2, .2);
-  for (const u of [-hw - .05, hw + .05]) P.box(m.plinth, u, H / 2 - .4, v0 - .55, .1, H + .8, 1.2);
+  for (const u of [-hw - .05, hw + .05]) P.box(m.plinth, u, H / 2 - .4, v0 - .2, .1, H + .8, .5); // dagkant tot in de gevellijn
   // plafondpanelen
   const panels = new Parts();
   for (const it of I.layout) if (it.light) panels.box(m.panel, it.u, H - .02, it.v, 1.2, .04, .3);

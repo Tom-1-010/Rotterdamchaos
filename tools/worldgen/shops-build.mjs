@@ -26,6 +26,10 @@ const blds = [];
 for (const b of byId.values()) {
   if (/gesloopt|niet gerealiseerd|ingetrokken/i.test(b.a.status || '')) continue;
   if (KEEP_PHOTO[b.id.replace('NL.IMBAG.Pand.', '')]) continue;
+  // te laag of met schuin dak tot op de begane grond: geen ruimte voor een winkel van 3,4 m hoog
+  const g0 = b.a.b3_h_maaiveld ?? 0;
+  let low = Infinity; for (const v of b.vertices) if (v[2] > g0 + .8 && v[2] < low) low = v[2]; // laagste dak-/lijstpunt boven maaiveld
+  if (!(low - g0 >= 3.9)) continue;
   const ring = b.lod0[0][0].map(i => toLocal(b.vertices[i][0], b.vertices[i][1]));
   const xs = ring.map(p => p[0]), zs = ring.map(p => p[1]);
   blds.push({id: b.id, ring, min: [Math.min(...xs), Math.min(...zs)], max: [Math.max(...xs), Math.max(...zs)], h: b.a.b3_h_dak_50p ?? b.a.b3_h_maaiveld});

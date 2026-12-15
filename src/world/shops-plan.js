@@ -149,7 +149,7 @@ export function furnish(kind, hw, hd, seed = 0) {
       out.push({m: 'potted_plant', u: hw - .5, v: front + .7, yaw: 0, h: 1.1});
     }
   }
-  if (['kebab', 'snack', 'koffie', 'bakker'].includes(kind)) out.push({menu: true, u: 0, v: hd - .06, w: Math.min(hw * 2 - 1, 3.6)});
+  if (['kebab', 'snack', 'koffie', 'bakker'].includes(kind)) out.push({menu: true, u: 0, v: hd - .1, w: Math.min(hw * 2 - 1, 3.6)});
   lamps();
   return out.filter(it => it.light || it.menu || (Math.abs(it.u) < hw && Math.abs(it.v) < hd));
 }

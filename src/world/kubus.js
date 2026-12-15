@@ -83,4 +83,4 @@ export async function registerKubus(RW, scene, url) {
   scene.add(group);
   Object.assign(KUBUS, {cubes: d.cubes.length, supers: d.supers.length, group, edge: +a.toFixed(2)});
 }
-export function setKubusNight(f) { if (mats) for (const m of mats.slice(0, 2)) m.emissiveIntensity = f * 1.4; }
+export function setKubusNight(f) { if (mats) for (const m of mats.slice(0, 2)) m.emissiveIntensity = f * .9; }
