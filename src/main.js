@@ -9,7 +9,7 @@ import {createWorld} from './world/loader.js';
 import {WorldRuntime} from './world/runtime.js';
 import {registerEmc,updateEmc,setEmcNight} from './world/emc.js';
 import {MaterialLibrary} from './assets/materials.js';
-import {PerformanceController,detectProfile,PROFILES} from './engine/performance.js';
+import {PerformanceController,detectProfile,PROFILES,effectiveViewScale} from './engine/performance.js';
 import {cranes,dynamicProps,flags,lampPools,peds,pickups,ships,vehicles} from './entities/registry.js';
 import {resetFollow,followDistance} from './engine/follow-camera.js';
 import {createLife,advance,impact,witness,vehicleContact} from './game/life.js';
@@ -1524,9 +1524,13 @@ const perf=new PerformanceController({
 function applyPerf(s){
   const pr=Math.max(.5,Math.min(BASE_PIXEL_RATIO,s.pixelRatioMax)*s.resolutionScale);
   if(Math.abs(renderer.getPixelRatio()-pr)>.01){renderer.setPixelRatio(pr);renderer.setSize(innerWidth,innerHeight);}
-  sunLight.castShadow=s.shadowOn;
-  if(s.shadowOn&&sunLight.shadow.mapSize.x!==s.shadowSize){sunLight.shadow.mapSize.set(s.shadowSize,s.shadowSize);if(sunLight.shadow.map){sunLight.shadow.map.dispose();sunLight.shadow.map=null;}}
-  PERF.viewScale=s.viewDistance/330*s.viewScale;PERF.pedLimit=IS_DEV_WORLD?0:s.pedLimit;trafficTarget=IS_DEV_WORLD?0:s.trafficTarget;
+  const wantShadow=!!s.shadowOn;
+  if(sunLight.castShadow!==wantShadow){sunLight.castShadow=wantShadow;renderer.shadowMap.needsUpdate=true;}
+  if(wantShadow&&sunLight.shadow.mapSize.x!==s.shadowSize){sunLight.shadow.mapSize.set(s.shadowSize,s.shadowSize);if(sunLight.shadow.map){sunLight.shadow.map.dispose();sunLight.shadow.map=null;}renderer.shadowMap.needsUpdate=true;}
+  // Let op: niet vermenigvuldigen met de vorige PERF.viewScale (dat maakte de schaal cumulatief kleiner).
+  PERF.viewScale=effectiveViewScale(s);PERF.pedLimit=IS_DEV_WORLD?0:s.pedLimit;trafficTarget=IS_DEV_WORLD?0:s.trafficTarget;
+  PERF.detailRadius=s.detailRadius??120;PERF.animHzFar=s.animHzFar??4;
+  RW.streamScale=Math.max(.55,Math.min(1,PERF.viewScale));
 }
 applyPerf(perf.state);
 
@@ -2680,7 +2684,7 @@ function updateDayCycle(dt){
   setTramNight(nightFactor);setBoatsNight(nightFactor);setPleinNight(nightFactor);setMaastorenNight(nightFactor);setDoelwaterNight(nightFactor);setMeentNight(nightFactor);
   setBikeNight(nightFactor);
   setEmcNight(nightFactor);
-  if(RW.setFacadeGlow)RW.setFacadeGlow(.1+.32*(1-nightFactor)*clamp(sunLight.intensity/2.6,.4,1));
+  if(RW.setFacadeGlow)RW.setFacadeGlow(.1+.32*(1-nightFactor)*clamp(sunLight.intensity/2.6,.4,1),nightFactor);
   for(const v of vehicles){
     const parts=v.group.userData.parts;
     if(parts?.headMat)parts.headMat.emissiveIntensity=v.controls?.lightsOn?3.1:.3+nightFactor*2.6;
@@ -3598,8 +3602,11 @@ function initWorld(){
 /* ================= HOOFDLOOP ================= */
 let lastNow=performance.now();
 let mapDrawT=0; // kaart op ~8 fps tekenen i.p.v. elke frame (canvas2d + shadowBlur is traag)
+let shadowFrame=0; // 0/1: schaduwmap om de andere echte frame bijwerken (zie stage.js)
 function animate(nowMs){
   requestAnimationFrame(animate);
+  // Testhaak: visuals/tests kunnen de rAF-simulatie pauzeren en alleen met advanceTime() frames renderen
+  if(window.__rcPauseLoop)return;
   simulate(nowMs);
 }
 function simulate(nowMs,step,render=true){
@@ -3669,6 +3676,9 @@ function simulate(nowMs,step,render=true){
     for(let pi=0;pi<peds.length;pi++){const ped=peds[pi];ped.group.visible=pi<PERF.pedLimit&&ped.group.position.distanceToSquared(camera.position)<180*180;}
     if(worldEngine)worldEngine.runtime.update(player.group.position.x,player.group.position.z,camera.position);
     if(!IS_DEV_WORLD){updateRealWorld(camera,dt,t,nightFactor);updateEmc(camera);updateMaastoren(camera,player.group.position);}
+    // Schaduwmap: bij vaste tijdstappen (tests/API) altijd vers; in de rAF-lus om de andere frame.
+    if(step!==undefined||G.paused||!G.started||renderer.shadowMap.needsUpdate)renderer.shadowMap.needsUpdate=true;
+    else{shadowFrame=(shadowFrame+1)&1;renderer.shadowMap.needsUpdate=shadowFrame===0;}
     renderer.render(scene,camera);
     if(adaptivePerf)perf.sample(dtRaw);
   }
