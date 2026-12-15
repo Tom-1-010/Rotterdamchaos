@@ -11,6 +11,7 @@ import {RGBELoader} from 'three/examples/jsm/loaders/RGBELoader.js';
 import {mergeGeometries} from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import {buildProps, updatePropsNight} from './streetprops.js';
 import {loadEmcData, EMC_URL, prepareZones, cullGeometry, cullGeometryBy} from './emc-data.js';
+import {facadeMaterial as bagFacadeMaterial, facadeRoofMaterial, makeMask} from './facades.js';
 import {services, buildStorefronts, updateStorefrontsNight} from './storefronts.js';
 import {registerStadhuisplein} from './stadhuisplein.js';
 import {registerDoelwater} from './doelwater.js';
@@ -392,9 +393,13 @@ float rwHash(vec2 p){ p = fract(p * vec2(123.34, 456.21)); p += dot(p, p + 45.32
 float rwNoise(vec2 p){ vec2 i = floor(p), f = fract(p); vec2 u = f * f * (3. - 2. * f);
   return mix(mix(rwHash(i), rwHash(i + vec2(1, 0)), u.x), mix(rwHash(i + vec2(0, 1)), rwHash(i + vec2(1, 1)), u.x), u.y); }
 float rwN1, rwN2;`;
+// Regen (weather.js): natte, donkere straten met plassen. Gedeeld door alle antiTile-materialen.
+const rwWet = {value: 0};
+RW.setWet = v => { rwWet.value = v; };
 function antiTile(m, rotate) {
   m.onBeforeCompile = sh => {
-    sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\n' + NOISE_GLSL)
+    sh.uniforms.rwWet = rwWet;
+    sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nuniform float rwWet;float rwPud;\n' + NOISE_GLSL)
       .replace('#include <map_fragment>', `#ifdef USE_MAP
         rwN1 = rwNoise(vMapUv * .11) * .6 + rwNoise(vMapUv * .37 + 7.) * .4;
         rwN2 = rwNoise(vMapUv * 1.7 + 3.);
@@ -403,10 +408,14 @@ function antiTile(m, rotate) {
         tA = mix(tA, tB, smoothstep(.3, .7, rwNoise(vMapUv * .23 + 11.)));` : ''}
         tA.rgb *= mix(.84, 1.1, rwN1) * mix(.95, 1.04, rwN2);
         diffuseColor *= tA;
+        // nat: donkerder (water in de poriën) en plassen in de lage delen
+        rwPud = rwWet * smoothstep(.56, .7, rwNoise(vMapUv * .19 + 5.) * .7 + rwNoise(vMapUv * .9) * .3);
+        diffuseColor.rgb *= mix(1., .58, rwWet) * mix(1., .55, rwPud);
       #endif`)
-      .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nroughnessFactor = clamp(roughnessFactor * mix(.82, 1.08, rwN1), .05, 1.);');
+      .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nroughnessFactor = clamp(roughnessFactor * mix(.82, 1.08, rwN1), .05, 1.);\n#ifdef USE_MAP\nroughnessFactor = mix(roughnessFactor, roughnessFactor * .38, rwWet); roughnessFactor = mix(roughnessFactor, .03, rwPud);\n#endif')
+      .replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>\n#ifdef USE_MAP\nnormal = normalize(mix(normal, normalize(vNormal), rwPud));\n#endif');
   };
-  m.customProgramCacheKey = () => 'anti' + (rotate ? 'R' : 'T');
+  m.customProgramCacheKey = () => 'anti2' + (rotate ? 'R' : 'T');
 }
 let waterMat = null;
 function makeWaterMaterial() {
@@ -865,15 +874,25 @@ export async function loadRealWorld(ctx, onProgress = () => {}) {
   { const emc = await loadEmcData(EMC_URL); RW.emcZones = [...(emc?.zones ? prepareZones(emc.zones) : []), ...mtZones]; }
   // Stadhuisplein: eigen replica's van de pleinwanden (3D BAG + Mapillary) i.p.v. fotomodel
   RW.pleinZones = await loadPleinPanden();
+  // Gevels voor de hele stad (3D BAG + procedurele gevelshader, zie facades.js); ?facades=0 = alleen fotomodel
+  RW.facadeIndex = null; RW.facadeMask = null;
+  if (typeof location === 'undefined' || new URLSearchParams(location.search).get('facades') !== '0') {
+    try {
+      const fi = await getJSON(WURL + 'facades/index.json');
+      RW.facadeMask = makeMask(await loadRaster(WURL + 'facades/mask.png'), fi.x0, fi.z0);
+      RW.facadeIndex = fi;
+    } catch (e) { console.warn('gevels niet geladen', e); }
+  }
   // bruggen en gebouwen: alles laden (lage textuur) zodat de skyline altijd zichtbaar is
-  const jobs = [...brIndex.chunks.map(c => ({kind: 'bridges', c})), ...bIndex.chunks.map(c => ({kind: 'buildings', c}))];
+  const jobs = [...brIndex.chunks.map(c => ({kind: 'bridges', c})), ...bIndex.chunks.map(c => ({kind: 'buildings', c})),
+    ...(RW.facadeIndex ? RW.facadeIndex.chunks.map(c => ({kind: 'facades', c: {...c, cx: +c.key.split('_')[0], cz: +c.key.split('_')[1]}})) : [])];
   const start = ctx.focus || {x: 0, z: 0};
   jobs.sort((a, b) => Math.hypot(a.c.min[0] + a.c.max[0] - 2 * start.x, a.c.min[2] + a.c.max[2] - 2 * start.z) - Math.hypot(b.c.min[0] + b.c.max[0] - 2 * start.x, b.c.min[2] + b.c.max[2] - 2 * start.z));
   let done = 0;
   const worker = async () => {
     while (jobs.length) {
       const j = jobs.shift();
-      try { await loadBuildingChunk(j.kind, j.c, chunk(j.c.cx, j.c.cz)); } catch (e) { console.warn('chunk', j.kind, j.c.key, e); }
+      try { if (j.kind === 'facades') await loadFacadeChunk(j.c); else await loadBuildingChunk(j.kind, j.c, chunk(j.c.cx, j.c.cz)); } catch (e) { console.warn('chunk', j.kind, j.c.key, e); }
       done++;
       step(.15 + .75 * done / (done + jobs.length), 'gebouwen ' + done);
     }
@@ -1039,6 +1058,9 @@ async function loadBuildingChunk(kind, info, ch) {
     if (kind === 'buildings' && RW.interiors.length) cullGeometryBy(baked, (x, y, z) => { const I = RW.interiorAt(x, z, -.8); return !!I && y < I.ceil + .4; });
     // nagebouwde panden (structures.js): fotomodel binnen de footprint weghalen
     if (kind === 'buildings' && RW.structures.list.length) RW.stats.structCulled = (RW.stats.structCulled || 0) + cullGeometryBy(baked, (x, y, z) => RW.structures.culls(x, y, z));
+    // panden met een nieuwe gevel (facades.js): fotomodel binnen de voetafdruk weghalen
+    if (kind === 'buildings' && RW.facadeMask) RW.stats.facadeCulled = (RW.stats.facadeCulled || 0) + cullGeometryBy(baked, (x, y, z) => RW.facadeMask(x, z));
+    if (!(baked.index ? baked.index.count : baked.attributes.position.count)) continue;
     const o = new THREE.Mesh(baked, src.material);
     o.matrixAutoUpdate = false;
     root.add(o);
@@ -1069,6 +1091,30 @@ async function loadBuildingChunk(kind, info, ch) {
   scene.add(root);
   root.updateMatrixWorld(true);
   RW.stats.buildings++;
+}
+// Gevelchunk (3D BAG): muren met de procedurele gevelshader, daken met de gemeten dakkleur.
+// Dezelfde uitsnijzones als bij het fotomodel gelden ook hier (eigen replica's en begaanbare panden gaan voor).
+async function loadFacadeChunk(info) {
+  const g = await gltf.loadAsync(`${WURL}facades/${info.key}.glb`);
+  g.scene.updateMatrixWorld(true);
+  const root = new THREE.Group(); root.name = 'gevels ' + info.key;
+  const list = [];
+  g.scene.traverse(o => { if (o.isMesh) list.push(o); });
+  for (const src of list) {
+    const geo = bakeWorld(src.geometry, src.matrixWorld);
+    if (RW.emcZones?.length) cullGeometry(geo, RW.emcZones);
+    if (RW.pleinZones?.length) cullGeometry(geo, RW.pleinZones);
+    if (RW.interiors.length) cullGeometryBy(geo, (x, y, z) => { const I = RW.interiorAt(x, z, -.8); return !!I && y < I.ceil + .4; });
+    if (RW.structures.list.length) cullGeometryBy(geo, (x, y, z) => RW.structures.culls(x, y, z));
+    if (!(geo.index ? geo.index.count : geo.attributes.position.count)) continue;
+    const walls = src.name === 'walls' || src.parent?.name === 'walls' || !!geo.attributes._fa;
+    const m = new THREE.Mesh(geo, walls ? bagFacadeMaterial() : facadeRoofMaterial());
+    m.castShadow = m.receiveShadow = true; m.matrixAutoUpdate = false;
+    root.add(m);
+  }
+  scene.add(root);
+  root.updateMatrixWorld(true);
+  RW.stats.facades = (RW.stats.facades || 0) + 1;
 }
 // Erasmusbrug: pyloon, tuien en dekranden in het lichtblauw van de brug; overige kunstwerken in beton
 const ERASMUS = {cx: -64, cz: -93, ax: .8106, az: .5856, len: 330, half: 26};

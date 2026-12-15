@@ -75,15 +75,16 @@ export function createApi(ctx){
       list:()=>materials.list()
     },
     lighting:{
-      /** set({timeOfDay:18.5, freezeTime:true, exposure:1, fogScale:1}) */
+      /** set({timeOfDay:18.5, freezeTime:true, exposure:1, weather:'helder'|'bewolkt'|'regen', instant:true}) */
       set:cfg=>{
         if(cfg.timeOfDay!==undefined)game.setTime(num(cfg.timeOfDay,12));
         if(cfg.freezeTime!==undefined)game.freezeTime(!!cfg.freezeTime);
         if(cfg.exposure!==undefined)renderer.toneMappingExposure=num(cfg.exposure,1);
         if(cfg.sunIntensityScale!==undefined)game.setLightScale(num(cfg.sunIntensityScale,1));
+        if(cfg.weather!==undefined)game.setWeather?.(String(cfg.weather),cfg.instant!==false);
         return api.lighting.get();
       },
-      get:()=>({timeOfDay:game.getTime(),exposure:renderer.toneMappingExposure,frozen:game.isTimeFrozen()}),
+      get:()=>({timeOfDay:game.getTime(),exposure:renderer.toneMappingExposure,frozen:game.isTimeFrozen(),weather:game.getWeather?.()||null}),
       setEnvironment:async hdriId=>{const {environment}=await assetLoader.loadHDRI(hdriId);scene.environment=environment;return true;}
     },
     camera:{
