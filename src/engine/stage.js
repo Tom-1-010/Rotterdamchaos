@@ -56,7 +56,8 @@ export const skyMat=new THREE.ShaderMaterial({
   float sd=max(dot(d,normalize(sunDir)),0.);c+=sunCol*(pow(sd,900.)*6.+pow(sd,24.)*.12);
   vec3 nc=mix(nightHor,nightTop,pow(max(d.y,0.),.5));c=mix(c,nc,night);
   float n=fract(sin(dot(gl_FragCoord.xy,vec2(12.9898,78.233)))*43758.5453);
-  gl_FragColor=vec4(pow(c,vec3(1./2.2))+(n-.5)/255.,1.);}`
+  // alpha 0 = hemelmasker voor de nabewerking (postfx.js): daar geen tonemapping
+  gl_FragColor=vec4(pow(c,vec3(1./2.2))+(n-.5)/255.,0.);}`
 });
 skyMat.toneMapped=false;
 export const skyDome=new THREE.Mesh(new THREE.SphereGeometry(4000,48,24),skyMat);skyDome.frustumCulled=false;skyDome.renderOrder=-1;scene.add(skyDome);

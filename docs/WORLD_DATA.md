@@ -75,3 +75,70 @@ VIEWS='[{"name":"lucht","cam":[-380,120,-380],"look":[60,10,120]},{"name":"markt
 ```
 
 Het script wacht tot alles geladen is en maakt screenshots: titel, start, plus elk opgegeven standpunt. Daarnaast rapporteert het consolefouten, draw calls, driehoeken en de streamingstatus.
+
+## Gevels voor de hele stad (3D BAG + procedurele gevelshader)
+
+De fotogrammetrie van 3D Rotterdam is van dichtbij wazig: vlakke "spiegelwanden" zonder ramen of diepte. Daarom heeft
+elk pand in het speelgebied (7.700 panden) een eigen gevel gekregen:
+
+```
+NODE_USE_ENV_PROXY=1 node tools/worldgen/bag-fetch.mjs   # 3D BAG-downloadtegels (data.3dbag.nl, CityJSON) → cache/3dbag/
+node tools/worldgen/facade-build.mjs                     # → public/world/facades/<chunk>.glb + index.json + mask.png (±1 min)
+```
+
+- **Geometrie**: 3D BAG LoD 2.2 (CC BY 4.0, 3DGI et al.), muren en daken per 250 m-chunk. De OGC-API van 3D BAG geeft bij
+  grote bbox's onvolledige pagina's; daarom worden de officiële tegels gebruikt (`bag-tiles.json`, uit `tile_index.fgb`).
+- **Kleur**: per pand bemonsterd op de 3D Rotterdam-fotogevels (stralen loodrecht op elke muur, ±145.000 monsters).
+  Ramen en schaduw worden eruit gefilterd (`robustColor`); het donkere aandeel geeft een schatting van het glasaandeel.
+  Daken krijgen de gemeten dakkleur.
+- **Stijl** (`tools/worldgen/facade-style.mjs`, getest): historisch (<1940), wederopbouw (<1972), naoorlogs (<1995), modern,
+  vliesgevel (veel glas/hoogbouw) of laagbouw. Ook traveebreedte, verdiepingshoogte (uit `b3_bouwlagen` waar bekend),
+  raamverhouding, strookramen, plinthoogte en materiaal (baksteen, beton/steen, glas/metaal, stuc).
+- **Muursoort**: een muur tegen een buurpand wordt een blinde scheidingsmuur. Een straatgevel met een OSM-zaak ervoor
+  krijgt een winkelpui met lichtreclame; andere straatgevels krijgen een plint met voordeuren.
+- **Shader** (`src/world/facades.js`):
+  - baksteen in halfsteens verband, betonpanelen, vliesgevel of stuc;
+  - kozijnen, roeden, dorpels en lateien;
+  - kamers achter het glas (interior mapping) met meubels, schilderijen en zonwering;
+  - regenstrepen en vuil;
+  - 's nachts ±40 % verlichte ramen;
+  - bij regen natte, donkere gevels.
+  
+  Op afstand vervaagt het detail naar de gemiddelde kleur, dus geen moiré. Twee drawcalls per chunk.
+- **Fotomodel**: `mask.png` (1 m) markeert de vervangen voetafdrukken plus 1 m. Daar snijdt `realworld.js` de fotogrammetrie
+  weg. Bestaande replica's (Maastoren, Erasmus MC, Stadhuisplein, Doelwater, Meent, Skihut) gaan voor: hun uitsnijzones
+  gelden ook voor de nieuwe gevels.
+- **Landmarks met ornament** houden tot fase C het fotomodel (lijst `KEEP_PHOTO` in `facade-build.mjs`, op BAG-id):
+  Markthal, Kubuswoningen, Potlood, Centraal, Stadhuis, Postkantoor, Witte Huis, Laurenskerk, Hotel New York, Euromast.
+- `?facades=0` toont de oude situatie, voor vergelijking.
+
+## Nabewerking en weer
+
+- `src/engine/postfx.js`: de scène wordt in een HDR-rendertarget getekend (half float, 4× MSAA). Daarna volgen bloom (alleen
+  echt heldere delen overdag; lampen en ramen 's nachts) en één eindpass met ACES-tonemapping, kleurgrading, vignet en
+  filmkorrel. De kleurgrading volgt de situatie: split-toning, warmer gouden uur, koeler en minder verzadigd bij regen.
+  De hemelkoepel schrijft alpha 0 en wordt niet opnieuw getonemapt.
+  - Profiel `low` en `?post=0`: direct renderen, zoals voorheen.
+  - `medium`: grading zonder bloom.
+  - Drawcall-statistieken gaan alleen over de scène.
+- `src/world/weather.js`: helder, bewolkt of regen. Bewolking dempt de zon, maakt de lucht en mist grijzer en het zicht korter.
+  Regen tekent strepen rond de camera (één drawcall) en maakt straten nat, met donkere poriën en spiegelende plassen
+  (`RW.setWet`, alle `antiTile`-grondmaterialen). Straten drogen langzaam op. Het weer wisselt vanzelf (niet bij bevroren
+  tijd). Sturen kan via `rc.lighting.set({weather:'regen'})` of `window.__weather('bewolkt', true)`.
+
+## Begaanbare winkels (fase E)
+
+`node tools/worldgen/shops-build.mjs [--max 60]` koppelt OSM-zaken (`osm.json` → `pois`, via Overture, ODbL) aan de
+3D BAG-voetafdruk achter de dichtstbijzijnde straatgevel en past daar een binnenruimte in (`src/world/shops-plan.js`,
+puur, getest in `test/unit/shops.test.js`). Uitvoer: `public/world/shops.json`. Selectie: drukste winkelstraten eerst,
+met een maximum per soort (super, kebab, snack, café, koffie, bakker, winkel, drogist).
+
+Runtime (`src/world/shops.js`):
+- `registerShops` (in `loadRealWorld`, na het gevelindex) registreert elk interieur met `RW.addInterior` (botsing,
+  vloerhoogte, camera). Panden met fotomodel, Stadhuisplein-replica's, Erasmus MC en bestaande interieurs worden overgeslagen.
+- De gevelshader snijdt ter plaatse de pui weg (`setFacadeCuts`, max. 8 dichtstbijzijnde winkels binnen 160 m).
+- Binnen 70 m wordt de winkel gebouwd: glazen pui met deur en naambord, vloer, wanden, plafondpanelen en inrichting per
+  soort (Sketchfab-modellen + Meshy-generaties, op aanvraag geladen via `RW.loadModel`); boven 110 m opgeruimd.
+- Testhaak: `window.__shops.info()`, `.camera(id,'buiten'|'binnen')`, `.spot(id)`; `?shops=0` zet het uit.
+
+Beperking: binnenkant is een interpretatie (geen echte interieurfoto's); bovenverdiepingen blijven dicht.

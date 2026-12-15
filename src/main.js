@@ -10,6 +10,9 @@ import {WorldRuntime} from './world/runtime.js';
 import {registerEmc,updateEmc,setEmcNight} from './world/emc.js';
 import {MaterialLibrary} from './assets/materials.js';
 import {PerformanceController,detectProfile,PROFILES,effectiveViewScale} from './engine/performance.js';
+import {createPostFX} from './engine/postfx.js';
+import {setFacadeLight} from './world/facades.js';
+import {createRain,stepWeather,nextWeather,weatherLight,WEATHER_KINDS} from './world/weather.js';
 import {cranes,dynamicProps,flags,lampPools,peds,pickups,ships,vehicles} from './entities/registry.js';
 import {resetFollow,followDistance} from './engine/follow-camera.js';
 import {createLife,advance,impact,witness,vehicleContact} from './game/life.js';
@@ -32,6 +35,8 @@ import {buildStadhuisplein,setPleinNight,pleinUpdate,SKIHUT,pleinInfo} from './w
 import {doelwaterLOD,buildDoelwater,setDoelwaterNight,doelwaterUpdate,doelwaterInfo,DW} from './world/doelwater.js';
 import {meentLOD,buildMeent,setMeentNight,meentUpdate,meentInfo,MG} from './world/meent-garage.js';
 import {buildMaastoren,updateMaastoren,setMaastorenNight,maastorenSpot,mtInfo} from './world/maastoren.js';
+import {shopsInfo,shopCamera,shopSpot,shopOutside} from './world/shops.js';
+import {KUBUS} from './world/kubus.js';
 import {UNITS as MT_UNITS,LIFT_STOPS as MT_STOPS,liftSpot as mtLiftSpot,liftFloorAt as mtFloorAt,boxWorld as mtBoxWorld,MT} from './world/maastoren-data.js';
 import {createPropertyStore} from './game/property.js';
 import {createMaastorenUI} from './game/maastoren-ui.js';
@@ -1525,6 +1530,9 @@ const IS_DEV_WORLD=!!new URLSearchParams(location.search).get('world')&&new URLS
 const BASE_PIXEL_RATIO=Math.min(devicePixelRatio,innerWidth<820?1.5:2);
 const PERF={viewScale:1,pedLimit:99,dynamicRes:1};
 const gfxParam=new URLSearchParams(location.search).get('gfx');
+// Nabewerking (bloom, kleurgrading, vignet); ?post=0 schakelt uit. Profiel low tekent altijd direct.
+const POST_PARAM=new URLSearchParams(location.search).get('post');
+const postfx=createPostFX(renderer);
 const perf=new PerformanceController({
   profile:PROFILES[gfxParam]?gfxParam:detectProfile({mobile:matchMedia('(pointer:coarse)').matches||innerWidth<820,cores:navigator.hardwareConcurrency||4,memoryGB:navigator.deviceMemory||4,width:innerWidth,
     gpu:(()=>{try{const e=renderer.getContext().getExtension('WEBGL_debug_renderer_info');return e?renderer.getContext().getParameter(e.UNMASKED_RENDERER_WEBGL):'';}catch{return '';}})()}),
@@ -1541,6 +1549,7 @@ function applyPerf(s){
   PERF.viewScale=effectiveViewScale(s);PERF.pedLimit=IS_DEV_WORLD?0:s.pedLimit;trafficTarget=IS_DEV_WORLD?0:s.trafficTarget;
   PERF.detailRadius=s.detailRadius??120;PERF.animHzFar=s.animHzFar??4;
   RW.streamScale=Math.max(.55,Math.min(1,PERF.viewScale));
+  postfx.setQuality(POST_PARAM==='0'?'low':(perf.profileName||'high'));
 }
 applyPerf(perf.state);
 
@@ -1557,6 +1566,15 @@ function rcCameraLook(v,{distance=5.2,height=1.65,fov=58}={}){
   camera.fov=fov;camera.updateProjectionMatrix();
 }
 const LIGHT={scale:1,timeFrozen:false};
+// Weer: kind 'helder'|'bewolkt'|'regen'; wet/overcast/rain 0..1 (zie updateWeather)
+const WEATHER={kind:'helder',wet:0,overcast:0,rain:0,timer:420,locked:false};
+const rain=createRain(scene);
+function setWeather(kind,instant=false){
+  if(!WEATHER_KINDS[kind])throw new Error('onbekend weer '+kind+' (helder|bewolkt|regen)');
+  WEATHER.kind=kind;WEATHER.locked=true;if(instant)stepWeather(WEATHER,0,true);updateDayCycle(0);return {...WEATHER};
+}
+window.__weather=setWeather;
+const _grey=new THREE.Color();
 function updateCamera(dt,t){
   if(CAM_OVERRIDE.active){   // AI-API / visuele tests: vaste camera (rc.camera.setPosition)
     camera.position.copy(CAM_OVERRIDE.position);camera.lookAt(CAM_OVERRIDE.target);
@@ -2653,6 +2671,9 @@ function stopColor(a,b,key,t,out){out.setHex(a[key]);_c3.setHex(b[key]);out.lerp
 let nightFactor=0,envSet=false;
 const HDRI_SUN_AZ=.628; // azimut van de zon in de HDRI-foto (gemeten)
 function updateDayCycle(dt){
+  // weer: automatisch wisselen (niet bij bevroren tijd/tests of als het via de API is vastgezet)
+  if(G.started&&!LIGHT.timeFrozen&&!WEATHER.locked){WEATHER.timer-=dt;if(WEATHER.timer<0){WEATHER.kind=nextWeather(WEATHER.kind,Math.random());WEATHER.timer=300+Math.random()*420;}}
+  stepWeather(WEATHER,dt);
   if(G.started&&!LIGHT.timeFrozen)G.timeMinutes=(G.timeMinutes+dt*2)%(24*60); // 1 echte seconde = 2 spelminuten
   if(!envSet&&RW.envMap){scene.environment=RW.envMap;skyMat.uniforms.map.value=RW.skyTexture;envSet=true;}
   skyDome.visible=!!skyMat.uniforms.map.value;
@@ -2673,6 +2694,14 @@ function updateDayCycle(dt){
     scene.traverse(o=>{const m=o.material;if(!m)return;for(const mm of Array.isArray(m)?m:[m]){if('envMapIntensity' in mm){if(mm.userData.envBase===undefined)mm.userData.envBase=mm.envMapIntensity;mm.envMapIntensity=mm.userData.envBase*envI;}}});
   }
   skyMat.uniforms.night.value=lerp(a.night,b.night,t);
+  // bewolking/regen: minder zon, grijzere lucht en mist, dichter zicht
+  {const wl=weatherLight(WEATHER);
+    sunLight.intensity*=wl.sun;hemi.intensity*=wl.hemi;scene.fog.near*=wl.fogNear;scene.fog.far*=wl.fogFar;
+    const tn=skyMat.uniforms.tint.value,gl=(tn.r*.3+tn.g*.59+tn.b*.11)*(1-wl.skyDark);
+    tn.lerp(_grey.setRGB(gl,gl,gl*1.04),wl.skyGrey);
+    const fc=scene.fog.color,fl=(fc.r*.3+fc.g*.59+fc.b*.11)*(1-wl.skyDark*.6);fc.lerp(_grey.setRGB(fl,fl*1.01,fl*1.05),wl.skyGrey);
+    skyMat.uniforms.haze.value.copy(fc);
+    RW.setWet?.(WEATHER.wet);}
   // zonnebaan (06:00–20:00), maximale hoogte ~55° (Rotterdam, zomer)
   const focus=G.started?player.group.position:camera.position;
   const prog=clamp((h-6)/14,0,1);
@@ -2701,11 +2730,14 @@ function updateDayCycle(dt){
     sunLight.intensity=.22;
   }
   nightFactor=clamp(lerp(a.night,b.night,t)*1.15,0,1);
+  // gouden uur: lage zon (overdag), kleurgrading in de nabewerking
+  postfx.setLook({night:nightFactor,golden:isDay?clamp(1-(elev-.05)/.3,0,1)*(1-nightFactor):0,wet:WEATHER.wet,overcast:WEATHER.overcast});
   if(scene.userData.starMat)scene.userData.starMat.opacity=nightFactor*.9;
   updateDeckNight(nightFactor);
   setTramNight(nightFactor);setBoatsNight(nightFactor);setPleinNight(nightFactor);setMaastorenNight(nightFactor);setDoelwaterNight(nightFactor);setMeentNight(nightFactor);
   setBikeNight(nightFactor);
   setEmcNight(nightFactor);
+  setFacadeLight({night:nightFactor,interior:clamp(sunLight.intensity/2.6,.08,1)*(isDay?1:.15),wet:WEATHER.wet,time:G.timeMinutes});
   if(RW.setFacadeGlow)RW.setFacadeGlow(.1+.32*(1-nightFactor)*clamp(sunLight.intensity/2.6,.4,1),nightFactor);
   for(const v of vehicles){
     const parts=v.group.userData.parts;
@@ -3637,7 +3669,7 @@ function simulate(nowMs,step,render=true){
   lastNow=nowMs;
   const dt=wheel.state.step(clamp(dtRaw,0,.05));
   dtSafe=dt;
-  if(!player.group){renderer.render(scene,camera);return;}
+  if(!player.group){postfx.render(scene,camera,t);return;}
   if(!G.paused&&!G.mapOpen&&!(mtUI&&(mtUI.isOpen||mtUI.busy))){
     if(G.started&&!G.dead){
       G.elapsed+=dt;
@@ -3697,11 +3729,12 @@ function simulate(nowMs,step,render=true){
     for(const v of vehicles)v.group.visible=v.group.position.distanceToSquared(camera.position)<450*450;
     for(let pi=0;pi<peds.length;pi++){const ped=peds[pi];ped.group.visible=pi<PERF.pedLimit&&ped.group.position.distanceToSquared(camera.position)<180*180;}
     if(worldEngine)worldEngine.runtime.update(player.group.position.x,player.group.position.z,camera.position);
+    rain.update(camera.position,t,WEATHER.rain,nightFactor);
     if(!IS_DEV_WORLD){updateRealWorld(camera,dt,t,nightFactor);updateEmc(camera);updateMaastoren(camera,player.group.position);}
     // Schaduwmap: bij vaste tijdstappen (tests/API) altijd vers; in de rAF-lus om de andere frame.
     if(step!==undefined||G.paused||!G.started||renderer.shadowMap.needsUpdate)renderer.shadowMap.needsUpdate=true;
     else{shadowFrame=(shadowFrame+1)&1;renderer.shadowMap.needsUpdate=shadowFrame===0;}
-    renderer.render(scene,camera);
+    postfx.render(scene,camera,t);
     if(adaptivePerf)perf.sample(dtRaw);
   }
 }
@@ -3731,8 +3764,10 @@ window.__debugView=v=>{
     const fx=Math.sin(ry),fz=Math.cos(ry);G.debugCam={cam:[p.x-fx*4.5+fz*1.5,p.y+1.9,p.z-fz*4.5-fx*1.5],look:[p.x+fx*2,p.y+.9,p.z+fz*2],fov:50};}
 };
 window.__stopPose=name=>stopSignPose(name);
+// begaanbare winkels (shops.js): info, camerastandpunt en speler naar binnen
+window.__shops={info:()=>shopsInfo(),camera:(id,mode)=>shopCamera(id,mode),spot:id=>shopSpot(id),outside:(id,d)=>shopOutside(id,d),kubus:()=>({cubes:KUBUS.cubes,supers:KUBUS.supers,edge:KUBUS.edge})};
 window.__stats=()=>({calls:renderer.info.render.calls,tris:renderer.info.render.triangles,geos:renderer.info.memory.geometries,texs:renderer.info.memory.textures,
-  rw:RW.stats,trams:tramInfo(),boats:boatInfo(),plein:pleinInfo,doelwater:doelwaterInfo,meent:meentInfo,structure:(RW.structures&&RW.structures.zoneAt(player.group.position.x,player.group.position.y-.1,player.group.position.z)?.zone.name)||null,interior:(RW.interiorAt&&RW.interiorAt(player.group.position.x,player.group.position.z)?.name)||null,vehicles:vehicles.length,peds:peds.length,cyclists:cyclists.length,player:player.group.position.toArray().map(v=>+v.toFixed(1))});
+  rw:RW.stats,trams:tramInfo(),boats:boatInfo(),plein:pleinInfo,doelwater:doelwaterInfo,meent:meentInfo,shops:shopsInfo().built,structure:(RW.structures&&RW.structures.zoneAt(player.group.position.x,player.group.position.y-.1,player.group.position.z)?.zone.name)||null,interior:(RW.interiorAt&&RW.interiorAt(player.group.position.x,player.group.position.z)?.name)||null,vehicles:vehicles.length,peds:peds.length,cyclists:cyclists.length,player:player.group.position.toArray().map(v=>+v.toFixed(1))});
 // testhaak: wat ligt er onder schermpunt (nx, ny in -1..1)?
 window.__pick=(nx,ny)=>{
   const rc=new THREE.Raycaster();rc.setFromCamera(new THREE.Vector2(nx,ny),camera);
@@ -3815,7 +3850,7 @@ async function initWorldEngine(){
       },
       game:{
         setTime:h=>{G.timeMinutes=((h%24)+24)%24*60;updateDayCycle(0);},getTime:()=>+(G.timeMinutes/60).toFixed(3),
-        freezeTime:f=>{LIGHT.timeFrozen=f;},isTimeFrozen:()=>LIGHT.timeFrozen,setLightScale:v=>{LIGHT.scale=v;updateDayCycle(0);},
+        freezeTime:f=>{LIGHT.timeFrozen=f;},isTimeFrozen:()=>LIGHT.timeFrozen,setLightScale:v=>{LIGHT.scale=v;updateDayCycle(0);},setWeather,getWeather:()=>({kind:WEATHER.kind,wet:+WEATHER.wet.toFixed(2),overcast:+WEATHER.overcast.toFixed(2),rain:+WEATHER.rain.toFixed(2)}),
         setCameraOverride:c=>{
           if(!c){CAM_OVERRIDE.active=false;return;}
           CAM_OVERRIDE.active=true;CAM_OVERRIDE.position.set(...c.position);CAM_OVERRIDE.target.set(...(c.target||[c.position[0],c.position[1],c.position[2]-10]));CAM_OVERRIDE.fov=c.fov||56;

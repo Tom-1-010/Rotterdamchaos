@@ -10,3 +10,13 @@ test/visual/vehicle-current/
 .cache/
 data/streetref/**/queue.json
 tools/meshy/raw/
+tools/worldgen/meshy/bar_taps.glb
+tools/worldgen/meshy/bread_rack.glb
+tools/worldgen/meshy/clothes_rack.glb
+tools/worldgen/meshy/doner_grill.glb
+tools/worldgen/meshy/espresso_machine.glb
+tools/worldgen/meshy/fruit_stand.glb
+tools/worldgen/meshy/pharmacy_shelf.glb
+tools/worldgen/meshy/scooter.glb
+tools/worldgen/meshy/underground_bin.glb
+tools/worldgen/meshy/wheelie_bin.glb

@@ -54,6 +54,396 @@
       ]
     },
     {
+      "id": "meshy.bar_taps",
+      "category": "prop",
+      "name": "tapzuil met drie kranen",
+      "source": {
+        "provider": "meshy",
+        "url": "https://www.meshy.ai",
+        "retrieved": "2026-12-15",
+        "author": "Meshy text-to-3D (projecteigenaar)"
+      },
+      "license": {
+        "id": "Meshy-Generated",
+        "url": "https://www.meshy.ai/terms-of-use",
+        "attribution": "Meshy text-to-3D, taak 01a279af-20a7-7387-9500-00c8cae627bd"
+      },
+      "files": {
+        "main": "models/props/bar_taps.glb"
+      },
+      "tags": [
+        "model",
+        "meshy",
+        "bar_taps"
+      ],
+      "cost": {
+        "triangles": 5934,
+        "drawCalls": 1,
+        "textureBytes": 149674,
+        "fileBytes": 289208
+      },
+      "dimensions": {
+        "width": 0.428,
+        "height": 0.55,
+        "depth": 0.293
+      },
+      "materials": [
+        ""
+      ],
+      "animations": []
+    },
+    {
+      "id": "meshy.bread_rack",
+      "category": "prop",
+      "name": "broodrek met broden",
+      "source": {
+        "provider": "meshy",
+        "url": "https://www.meshy.ai",
+        "retrieved": "2026-12-15",
+        "author": "Meshy text-to-3D (projecteigenaar)"
+      },
+      "license": {
+        "id": "Meshy-Generated",
+        "url": "https://www.meshy.ai/terms-of-use",
+        "attribution": "Meshy text-to-3D, taak 01a279af-d00b-746b-9258-b35266c4f275"
+      },
+      "files": {
+        "main": "models/props/bread_rack.glb"
+      },
+      "tags": [
+        "model",
+        "meshy",
+        "bread_rack"
+      ],
+      "cost": {
+        "triangles": 15000,
+        "drawCalls": 1,
+        "textureBytes": 220808,
+        "fileBytes": 463612
+      },
+      "dimensions": {
+        "width": 1.314,
+        "height": 2,
+        "depth": 0.443
+      },
+      "materials": [
+        ""
+      ],
+      "animations": []
+    },
+    {
+      "id": "meshy.clothes_rack",
+      "category": "prop",
+      "name": "kledingrek met kleding",
+      "source": {
+        "provider": "meshy",
+        "url": "https://www.meshy.ai",
+        "retrieved": "2026-12-15",
+        "author": "Meshy text-to-3D (projecteigenaar)"
+      },
+      "license": {
+        "id": "Meshy-Generated",
+        "url": "https://www.meshy.ai/terms-of-use",
+        "attribution": "Meshy text-to-3D, taak 01a279af-968a-73a1-a9bc-652be2a46823"
+      },
+      "files": {
+        "main": "models/props/clothes_rack.glb"
+      },
+      "tags": [
+        "model",
+        "meshy",
+        "clothes_rack"
+      ],
+      "cost": {
+        "triangles": 15000,
+        "drawCalls": 1,
+        "textureBytes": 294286,
+        "fileBytes": 625392
+      },
+      "dimensions": {
+        "width": 1.434,
+        "height": 1.6,
+        "depth": 0.409
+      },
+      "materials": [
+        ""
+      ],
+      "animations": []
+    },
+    {
+      "id": "meshy.doner_grill",
+      "category": "prop",
+      "name": "verticale dönergrill met vleeskegel",
+      "source": {
+        "provider": "meshy",
+        "url": "https://www.meshy.ai",
+        "retrieved": "2026-12-15",
+        "author": "Meshy text-to-3D (projecteigenaar)"
+      },
+      "license": {
+        "id": "Meshy-Generated",
+        "url": "https://www.meshy.ai/terms-of-use",
+        "attribution": "Meshy text-to-3D, taak 01a279af-1fa5-728d-b308-b88cd5619a6e"
+      },
+      "files": {
+        "main": "models/props/doner_grill.glb"
+      },
+      "tags": [
+        "model",
+        "meshy",
+        "doner_grill"
+      ],
+      "cost": {
+        "triangles": 10000,
+        "drawCalls": 1,
+        "textureBytes": 69248,
+        "fileBytes": 176940
+      },
+      "dimensions": {
+        "width": 0.489,
+        "height": 1,
+        "depth": 0.548
+      },
+      "materials": [
+        ""
+      ],
+      "animations": []
+    },
+    {
+      "id": "meshy.espresso_machine",
+      "category": "prop",
+      "name": "espressomachine (twee groepen)",
+      "source": {
+        "provider": "meshy",
+        "url": "https://www.meshy.ai",
+        "retrieved": "2026-12-15",
+        "author": "Meshy text-to-3D (projecteigenaar)"
+      },
+      "license": {
+        "id": "Meshy-Generated",
+        "url": "https://www.meshy.ai/terms-of-use",
+        "attribution": "Meshy text-to-3D, taak 01a279af-2005-7626-942f-a7e5f1f0b787"
+      },
+      "files": {
+        "main": "models/props/espresso_machine.glb"
+      },
+      "tags": [
+        "model",
+        "meshy",
+        "espresso_machine"
+      ],
+      "cost": {
+        "triangles": 8000,
+        "drawCalls": 1,
+        "textureBytes": 144528,
+        "fileBytes": 256732
+      },
+      "dimensions": {
+        "width": 0.779,
+        "height": 0.52,
+        "depth": 0.534
+      },
+      "materials": [
+        ""
+      ],
+      "animations": []
+    },
+    {
+      "id": "meshy.fruit_stand",
+      "category": "prop",
+      "name": "groente- en fruitkraam met kratten",
+      "source": {
+        "provider": "meshy",
+        "url": "https://www.meshy.ai",
+        "retrieved": "2026-12-15",
+        "author": "Meshy text-to-3D (projecteigenaar)"
+      },
+      "license": {
+        "id": "Meshy-Generated",
+        "url": "https://www.meshy.ai/terms-of-use",
+        "attribution": "Meshy text-to-3D, taak 01a279af-968b-75eb-afad-47d21381b19b"
+      },
+      "files": {
+        "main": "models/props/fruit_stand.glb"
+      },
+      "tags": [
+        "model",
+        "meshy",
+        "fruit_stand"
+      ],
+      "cost": {
+        "triangles": 14988,
+        "drawCalls": 1,
+        "textureBytes": 180388,
+        "fileBytes": 515136
+      },
+      "dimensions": {
+        "width": 0.988,
+        "height": 1,
+        "depth": 0.625
+      },
+      "materials": [
+        ""
+      ],
+      "animations": []
+    },
+    {
+      "id": "meshy.pharmacy_shelf",
+      "category": "prop",
+      "name": "drogisterijschap",
+      "source": {
+        "provider": "meshy",
+        "url": "https://www.meshy.ai",
+        "retrieved": "2026-12-15",
+        "author": "Meshy text-to-3D (projecteigenaar)"
+      },
+      "license": {
+        "id": "Meshy-Generated",
+        "url": "https://www.meshy.ai/terms-of-use",
+        "attribution": "Meshy text-to-3D, taak 01a279af-6fb6-763e-81a2-ec23c8e6801c"
+      },
+      "files": {
+        "main": "models/props/pharmacy_shelf.glb"
+      },
+      "tags": [
+        "model",
+        "meshy",
+        "pharmacy_shelf"
+      ],
+      "cost": {
+        "triangles": 15000,
+        "drawCalls": 1,
+        "textureBytes": 253050,
+        "fileBytes": 518016
+      },
+      "dimensions": {
+        "width": 1.482,
+        "height": 2,
+        "depth": 0.369
+      },
+      "materials": [
+        ""
+      ],
+      "animations": []
+    },
+    {
+      "id": "meshy.scooter",
+      "category": "prop",
+      "name": "geparkeerde snorscooter",
+      "source": {
+        "provider": "meshy",
+        "url": "https://www.meshy.ai",
+        "retrieved": "2026-12-15",
+        "author": "Meshy text-to-3D (projecteigenaar)"
+      },
+      "license": {
+        "id": "Meshy-Generated",
+        "url": "https://www.meshy.ai/terms-of-use",
+        "attribution": "Meshy text-to-3D, taak 01a279af-229e-771e-a6d1-0611f6f56ad5"
+      },
+      "files": {
+        "main": "models/props/scooter.glb"
+      },
+      "tags": [
+        "model",
+        "meshy",
+        "scooter"
+      ],
+      "cost": {
+        "triangles": 15000,
+        "drawCalls": 1,
+        "textureBytes": 250256,
+        "fileBytes": 471668
+      },
+      "dimensions": {
+        "width": 1.732,
+        "height": 1.15,
+        "depth": 0.774
+      },
+      "materials": [
+        ""
+      ],
+      "animations": []
+    },
+    {
+      "id": "meshy.underground_bin",
+      "category": "prop",
+      "name": "inwerpzuil ondergrondse container",
+      "source": {
+        "provider": "meshy",
+        "url": "https://www.meshy.ai",
+        "retrieved": "2026-12-15",
+        "author": "Meshy text-to-3D (projecteigenaar)"
+      },
+      "license": {
+        "id": "Meshy-Generated",
+        "url": "https://www.meshy.ai/terms-of-use",
+        "attribution": "Meshy text-to-3D, taak 01a279ae-f92d-77a7-8c74-a6ca262fc956"
+      },
+      "files": {
+        "main": "models/props/underground_bin.glb"
+      },
+      "tags": [
+        "model",
+        "meshy",
+        "underground_bin"
+      ],
+      "cost": {
+        "triangles": 5000,
+        "drawCalls": 1,
+        "textureBytes": 122672,
+        "fileBytes": 180732
+      },
+      "dimensions": {
+        "width": 1.112,
+        "height": 1.25,
+        "depth": 1.044
+      },
+      "materials": [
+        ""
+      ],
+      "animations": []
+    },
+    {
+      "id": "meshy.wheelie_bin",
+      "category": "prop",
+      "name": "grijze kliko met groen deksel",
+      "source": {
+        "provider": "meshy",
+        "url": "https://www.meshy.ai",
+        "retrieved": "2026-12-15",
+        "author": "Meshy text-to-3D (projecteigenaar)"
+      },
+      "license": {
+        "id": "Meshy-Generated",
+        "url": "https://www.meshy.ai/terms-of-use",
+        "attribution": "Meshy text-to-3D, taak 01a279ae-f95c-70b9-bd46-e853641fad47"
+      },
+      "files": {
+        "main": "models/props/wheelie_bin.glb"
+      },
+      "tags": [
+        "model",
+        "meshy",
+        "wheelie_bin"
+      ],
+      "cost": {
+        "triangles": 5000,
+        "drawCalls": 1,
+        "textureBytes": 53302,
+        "fileBytes": 123940
+      },
+      "dimensions": {
+        "width": 0.656,
+        "height": 1.07,
+        "depth": 0.542
+      },
+      "materials": [
+        ""
+      ],
+      "animations": []
+    },
+    {
       "id": "polyhaven.bar_chair_round_01",
       "category": "furniture",
       "name": "Bar Chair Round 01",
@@ -6332,6 +6722,812 @@
         "bord",
         "steel",
         "dark"
+      ],
+      "animations": []
+    },
+    {
+      "id": "sketchfab.amsterdammertje",
+      "category": "prop",
+      "name": "City parking asset  \"Amsterdammertje\"",
+      "source": {
+        "provider": "sketchfab",
+        "url": "https://sketchfab.com/3d-models/city-parking-asset-amsterdammertje-cd54b7c41a104b49ab74d2aca7907869",
+        "retrieved": "2026-12-15",
+        "author": "ustoopia"
+      },
+      "license": {
+        "id": "CC-BY",
+        "url": "http://creativecommons.org/licenses/by/4.0/",
+        "attribution": "\"City parking asset  \"Amsterdammertje\"\" door ustoopia (https://sketchfab.com/3d-models/city-parking-asset-amsterdammertje-cd54b7c41a104b49ab74d2aca7907869), CC Attribution"
+      },
+      "files": {
+        "main": "models/props/amsterdammertje.glb"
+      },
+      "tags": [
+        "model",
+        "sketchfab",
+        "amsterdammertje"
+      ],
+      "cost": {
+        "triangles": 3034,
+        "drawCalls": 1,
+        "textureBytes": 0,
+        "fileBytes": 26760
+      },
+      "dimensions": {
+        "width": 0.174,
+        "height": 0.82,
+        "depth": 0.174
+      },
+      "materials": [
+        "Material"
+      ],
+      "animations": []
+    },
+    {
+      "id": "sketchfab.atm",
+      "category": "prop",
+      "name": "ATM Machine",
+      "source": {
+        "provider": "sketchfab",
+        "url": "https://sketchfab.com/3d-models/atm-machine-22ca75eb5e0d4ee0a02c5b5100a55006",
+        "retrieved": "2026-12-15",
+        "author": "oscarherry3d"
+      },
+      "license": {
+        "id": "CC-BY",
+        "url": "http://creativecommons.org/licenses/by/4.0/",
+        "attribution": "\"ATM Machine\" door oscarherry3d (https://sketchfab.com/3d-models/atm-machine-22ca75eb5e0d4ee0a02c5b5100a55006), CC Attribution"
+      },
+      "files": {
+        "main": "models/props/atm.glb"
+      },
+      "tags": [
+        "model",
+        "sketchfab",
+        "atm"
+      ],
+      "cost": {
+        "triangles": 2374,
+        "drawCalls": 6,
+        "textureBytes": 221136,
+        "fileBytes": 286284
+      },
+      "dimensions": {
+        "width": 0.585,
+        "height": 1.75,
+        "depth": 0.644
+      },
+      "materials": [
+        "Atm_Metal",
+        "Atm_Body",
+        "Plastic",
+        "ATM_BlueScreen",
+        "ATM_Keypad",
+        "Atm_Button"
+      ],
+      "animations": []
+    },
+    {
+      "id": "sketchfab.beer_bar",
+      "category": "prop",
+      "name": "Beer_Bar",
+      "source": {
+        "provider": "sketchfab",
+        "url": "https://sketchfab.com/3d-models/beer-bar-e4d0a82b0d6e47e09697276f3e62a246",
+        "retrieved": "2026-12-15",
+        "author": "Viktor_"
+      },
+      "license": {
+        "id": "CC-BY",
+        "url": "http://creativecommons.org/licenses/by/4.0/",
+        "attribution": "\"Beer_Bar\" door Viktor_ (https://sketchfab.com/3d-models/beer-bar-e4d0a82b0d6e47e09697276f3e62a246), CC Attribution"
+      },
+      "files": {
+        "main": "models/props/beer_bar.glb"
+      },
+      "tags": [
+        "model",
+        "sketchfab",
+        "beer_bar"
+      ],
+      "cost": {
+        "triangles": 5259,
+        "drawCalls": 1,
+        "textureBytes": 107612,
+        "fileBytes": 230508
+      },
+      "dimensions": {
+        "width": 2.089,
+        "height": 2.4,
+        "depth": 4.675
+      },
+      "materials": [
+        "Scene_-_Root"
+      ],
+      "animations": []
+    },
+    {
+      "id": "sketchfab.bike_rack",
+      "category": "prop",
+      "name": "CC0 - Bicycle Stand 4",
+      "source": {
+        "provider": "sketchfab",
+        "url": "https://sketchfab.com/3d-models/cc0-bicycle-stand-4-597656d383f94bca8fa098905a126ee1",
+        "retrieved": "2026-12-15",
+        "author": "plaggy"
+      },
+      "license": {
+        "id": "CC-BY",
+        "url": "http://creativecommons.org/licenses/by/4.0/",
+        "attribution": "\"CC0 - Bicycle Stand 4\" door plaggy (https://sketchfab.com/3d-models/cc0-bicycle-stand-4-597656d383f94bca8fa098905a126ee1), CC Attribution"
+      },
+      "files": {
+        "main": "models/props/bike_rack.glb"
+      },
+      "tags": [
+        "model",
+        "sketchfab",
+        "bike_rack"
+      ],
+      "cost": {
+        "triangles": 1864,
+        "drawCalls": 1,
+        "textureBytes": 53592,
+        "fileBytes": 83496
+      },
+      "dimensions": {
+        "width": 3.544,
+        "height": 0.8,
+        "depth": 0.873
+      },
+      "materials": [
+        "BicycleStand4"
+      ],
+      "animations": []
+    },
+    {
+      "id": "sketchfab.bike_signpost",
+      "category": "prop",
+      "name": "Dutch Signpost for bikes",
+      "source": {
+        "provider": "sketchfab",
+        "url": "https://sketchfab.com/3d-models/dutch-signpost-for-bikes-9a2ef4d6f4494d5db9f8ec7e1248fc99",
+        "retrieved": "2026-12-15",
+        "author": "VRVisuals.nl"
+      },
+      "license": {
+        "id": "CC-BY",
+        "url": "http://creativecommons.org/licenses/by/4.0/",
+        "attribution": "\"Dutch Signpost for bikes\" door VRVisuals.nl (https://sketchfab.com/3d-models/dutch-signpost-for-bikes-9a2ef4d6f4494d5db9f8ec7e1248fc99), CC Attribution"
+      },
+      "files": {
+        "main": "models/props/bike_signpost.glb"
+      },
+      "tags": [
+        "model",
+        "sketchfab",
+        "bike_signpost"
+      ],
+      "cost": {
+        "triangles": 50,
+        "drawCalls": 1,
+        "textureBytes": 57672,
+        "fileBytes": 62592
+      },
+      "dimensions": {
+        "width": 1.614,
+        "height": 2.6,
+        "depth": 1.611
+      },
+      "materials": [
+        "Scene_-_Root"
+      ],
+      "animations": []
+    },
+    {
+      "id": "sketchfab.bus_shelter",
+      "category": "prop",
+      "name": "Modern Bus Stop Shelter",
+      "source": {
+        "provider": "sketchfab",
+        "url": "https://sketchfab.com/3d-models/modern-bus-stop-shelter-2904d92a65b947e7bed44319bc320e84",
+        "retrieved": "2026-12-15",
+        "author": "Ottto3d"
+      },
+      "license": {
+        "id": "CC-BY",
+        "url": "http://creativecommons.org/licenses/by/4.0/",
+        "attribution": "\"Modern Bus Stop Shelter\" door Ottto3d (https://sketchfab.com/3d-models/modern-bus-stop-shelter-2904d92a65b947e7bed44319bc320e84), CC Attribution"
+      },
+      "files": {
+        "main": "models/props/bus_shelter.glb"
+      },
+      "tags": [
+        "model",
+        "sketchfab",
+        "bus_shelter"
+      ],
+      "cost": {
+        "triangles": 2904,
+        "drawCalls": 1,
+        "textureBytes": 64774,
+        "fileBytes": 120196
+      },
+      "dimensions": {
+        "width": 3.999,
+        "height": 2.6,
+        "depth": 1.512
+      },
+      "materials": [
+        "bus_stop_material"
+      ],
+      "animations": []
+    },
+    {
+      "id": "sketchfab.cake_display",
+      "category": "prop",
+      "name": "Canarian Cafe - cake display",
+      "source": {
+        "provider": "sketchfab",
+        "url": "https://sketchfab.com/3d-models/canarian-cafe-cake-display-867570f94d654385bb9750248849892b",
+        "retrieved": "2026-12-15",
+        "author": "Lanzaman"
+      },
+      "license": {
+        "id": "CC-BY",
+        "url": "http://creativecommons.org/licenses/by/4.0/",
+        "attribution": "\"Canarian Cafe - cake display\" door Lanzaman (https://sketchfab.com/3d-models/canarian-cafe-cake-display-867570f94d654385bb9750248849892b), CC Attribution"
+      },
+      "files": {
+        "main": "models/props/cake_display.glb"
+      },
+      "tags": [
+        "model",
+        "sketchfab",
+        "cake_display"
+      ],
+      "cost": {
+        "triangles": 5355,
+        "drawCalls": 1,
+        "textureBytes": 29448,
+        "fileBytes": 128912
+      },
+      "dimensions": {
+        "width": 1.737,
+        "height": 1.3,
+        "depth": 0.844
+      },
+      "materials": [
+        "cake_display_UV"
+      ],
+      "animations": []
+    },
+    {
+      "id": "sketchfab.cash_register",
+      "category": "prop",
+      "name": "Cash Register",
+      "source": {
+        "provider": "sketchfab",
+        "url": "https://sketchfab.com/3d-models/cash-register-1efcbed7fd124a89a9265c693d91b655",
+        "retrieved": "2026-12-15",
+        "author": "bretzel44"
+      },
+      "license": {
+        "id": "CC-BY",
+        "url": "http://creativecommons.org/licenses/by/4.0/",
+        "attribution": "\"Cash Register\" door bretzel44 (https://sketchfab.com/3d-models/cash-register-1efcbed7fd124a89a9265c693d91b655), CC Attribution"
+      },
+      "files": {
+        "main": "models/props/cash_register.glb"
+      },
+      "tags": [
+        "model",
+        "sketchfab",
+        "cash_register"
+      ],
+      "cost": {
+        "triangles": 1882,
+        "drawCalls": 3,
+        "textureBytes": 38482,
+        "fileBytes": 84876
+      },
+      "dimensions": {
+        "width": 0.568,
+        "height": 0.35,
+        "depth": 0.395
+      },
+      "materials": [
+        "misc_tex",
+        "glass",
+        "skin_body"
+      ],
+      "animations": []
+    },
+    {
+      "id": "sketchfab.chips_shelf",
+      "category": "prop",
+      "name": "Supermarket Potato Chips Shelf Asset",
+      "source": {
+        "provider": "sketchfab",
+        "url": "https://sketchfab.com/3d-models/supermarket-potato-chips-shelf-asset-4e4ccc3074f0474bbfa23611c46a4029",
+        "retrieved": "2026-12-15",
+        "author": "Rendevr"
+      },
+      "license": {
+        "id": "CC-BY",
+        "url": "http://creativecommons.org/licenses/by/4.0/",
+        "attribution": "\"Supermarket Potato Chips Shelf Asset\" door Rendevr (https://sketchfab.com/3d-models/supermarket-potato-chips-shelf-asset-4e4ccc3074f0474bbfa23611c46a4029), CC Attribution"
+      },
+      "files": {
+        "main": "models/props/chips_shelf.glb"
+      },
+      "tags": [
+        "model",
+        "sketchfab",
+        "chips_shelf"
+      ],
+      "cost": {
+        "triangles": 4919,
+        "drawCalls": 1,
+        "textureBytes": 110064,
+        "fileBytes": 214832
+      },
+      "dimensions": {
+        "width": 3.921,
+        "height": 1.9,
+        "depth": 0.838
+      },
+      "materials": [
+        "Supermarket_Chips_Shelf"
+      ],
+      "animations": []
+    },
+    {
+      "id": "sketchfab.display_case",
+      "category": "prop",
+      "name": "Display Case for Groceries",
+      "source": {
+        "provider": "sketchfab",
+        "url": "https://sketchfab.com/3d-models/display-case-for-groceries-2b777f898a3d4ee9bf124390f0440b31",
+        "retrieved": "2026-12-15",
+        "author": "Kirill Chechin"
+      },
+      "license": {
+        "id": "CC-BY",
+        "url": "http://creativecommons.org/licenses/by/4.0/",
+        "attribution": "\"Display Case for Groceries\" door Kirill Chechin (https://sketchfab.com/3d-models/display-case-for-groceries-2b777f898a3d4ee9bf124390f0440b31), CC Attribution"
+      },
+      "files": {
+        "main": "models/props/display_case.glb"
+      },
+      "tags": [
+        "model",
+        "sketchfab",
+        "display_case"
+      ],
+      "cost": {
+        "triangles": 2691,
+        "drawCalls": 1,
+        "textureBytes": 35018,
+        "fileBytes": 84120
+      },
+      "dimensions": {
+        "width": 0.449,
+        "height": 1.3,
+        "depth": 0.846
+      },
+      "materials": [
+        "export"
+      ],
+      "animations": []
+    },
+    {
+      "id": "sketchfab.display_fridge",
+      "category": "prop",
+      "name": "Retro Display Fridge",
+      "source": {
+        "provider": "sketchfab",
+        "url": "https://sketchfab.com/3d-models/retro-display-fridge-02db5309fbb24c3888841b483c85f485",
+        "retrieved": "2026-12-15",
+        "author": "Coozy"
+      },
+      "license": {
+        "id": "CC-BY",
+        "url": "http://creativecommons.org/licenses/by/4.0/",
+        "attribution": "\"Retro Display Fridge\" door Coozy (https://sketchfab.com/3d-models/retro-display-fridge-02db5309fbb24c3888841b483c85f485), CC Attribution"
+      },
+      "files": {
+        "main": "models/props/display_fridge.glb"
+      },
+      "tags": [
+        "model",
+        "sketchfab",
+        "display_fridge"
+      ],
+      "cost": {
+        "triangles": 1492,
+        "drawCalls": 1,
+        "textureBytes": 65244,
+        "fileBytes": 105476
+      },
+      "dimensions": {
+        "width": 6.583,
+        "height": 2,
+        "depth": 1.719
+      },
+      "materials": [
+        "Scene_-_Root"
+      ],
+      "animations": []
+    },
+    {
+      "id": "sketchfab.dutch_bike",
+      "category": "prop",
+      "name": "Dutch Bicycle",
+      "source": {
+        "provider": "sketchfab",
+        "url": "https://sketchfab.com/3d-models/dutch-bicycle-1967bfe65c164c589351985e7becc8b8",
+        "retrieved": "2026-12-15",
+        "author": "Fairyflosslord7"
+      },
+      "license": {
+        "id": "CC-BY",
+        "url": "http://creativecommons.org/licenses/by/4.0/",
+        "attribution": "\"Dutch Bicycle\" door Fairyflosslord7 (https://sketchfab.com/3d-models/dutch-bicycle-1967bfe65c164c589351985e7becc8b8), CC Attribution"
+      },
+      "files": {
+        "main": "models/props/dutch_bike.glb"
+      },
+      "tags": [
+        "model",
+        "sketchfab",
+        "dutch_bike"
+      ],
+      "cost": {
+        "triangles": 15506,
+        "drawCalls": 1,
+        "textureBytes": 0,
+        "fileBytes": 162480
+      },
+      "dimensions": {
+        "width": 1.697,
+        "height": 1.12,
+        "depth": 0.454
+      },
+      "materials": [
+        "Scene_-_Root"
+      ],
+      "animations": []
+    },
+    {
+      "id": "sketchfab.groceries",
+      "category": "prop",
+      "name": "Groceries Pack! Low poly assets for your games!",
+      "source": {
+        "provider": "sketchfab",
+        "url": "https://sketchfab.com/3d-models/groceries-pack-low-poly-assets-for-your-games-46d7eb7049ac4becae4258518f86818d",
+        "retrieved": "2026-12-15",
+        "author": "tulex_art"
+      },
+      "license": {
+        "id": "CC-BY",
+        "url": "http://creativecommons.org/licenses/by/4.0/",
+        "attribution": "\"Groceries Pack! Low poly assets for your games!\" door tulex_art (https://sketchfab.com/3d-models/groceries-pack-low-poly-assets-for-your-games-46d7eb7049ac4becae4258518f86818d), CC Attribution"
+      },
+      "files": {
+        "main": "models/props/groceries.glb"
+      },
+      "tags": [
+        "model",
+        "sketchfab",
+        "groceries"
+      ],
+      "cost": {
+        "triangles": 20454,
+        "drawCalls": 29,
+        "textureBytes": 774546,
+        "fileBytes": 1148484
+      },
+      "dimensions": {
+        "width": 2,
+        "height": 0.354,
+        "depth": 0.436
+      },
+      "materials": [
+        "sodaShdr",
+        "BananaShdr",
+        "PearShdr",
+        "DetergentShdr",
+        "CerealShdr",
+        "toiletPaperShdr",
+        "ToliletBagShdr",
+        "eggShdr",
+        "EggCoverShdr",
+        "tomatoShdr",
+        "LetuceBagShdr",
+        "LetuceShdr",
+        "DcolaBottleShdr",
+        "DcolaLiquidShdr",
+        "DcolaiLiquidShdr",
+        "butterShdr",
+        "breadShdr",
+        "breadBagShdr",
+        "catchupShdr",
+        "mostardShadr",
+        "potatoChipShdr",
+        "carrotShdr",
+        "onionShdr",
+        "jellyShdr",
+        "jellyGlassShdr",
+        "beerShdr",
+        "beerBottleSdhr",
+        "beerLiquidNcapShdr",
+        "beerPackShdr"
+      ],
+      "animations": []
+    },
+    {
+      "id": "sketchfab.kebab_shop",
+      "category": "prop",
+      "name": "Kebab shop",
+      "source": {
+        "provider": "sketchfab",
+        "url": "https://sketchfab.com/3d-models/kebab-shop-f459501a39da45ac903136fb927b3a10",
+        "retrieved": "2026-12-15",
+        "author": "BaranCapik"
+      },
+      "license": {
+        "id": "CC-BY",
+        "url": "http://creativecommons.org/licenses/by/4.0/",
+        "attribution": "\"Kebab shop\" door BaranCapik (https://sketchfab.com/3d-models/kebab-shop-f459501a39da45ac903136fb927b3a10), CC Attribution"
+      },
+      "files": {
+        "main": "models/props/kebab_shop.glb"
+      },
+      "tags": [
+        "model",
+        "sketchfab",
+        "kebab_shop"
+      ],
+      "cost": {
+        "triangles": 24356,
+        "drawCalls": 25,
+        "textureBytes": 0,
+        "fileBytes": 331236
+      },
+      "dimensions": {
+        "width": 20.224,
+        "height": 3.2,
+        "depth": 20.224
+      },
+      "materials": [
+        "meat",
+        "material",
+        "twigs",
+        "leaves",
+        "foliage",
+        "cabinet",
+        "Material.005",
+        "knives",
+        "background",
+        "grid",
+        "shelving",
+        "gray",
+        "briquette",
+        "plates",
+        "yellow",
+        "purple",
+        "blue",
+        "briquettes_2",
+        "tables",
+        "flue",
+        "chairs",
+        "Window_1",
+        "walls",
+        "ground",
+        "window_2"
+      ],
+      "animations": []
+    },
+    {
+      "id": "sketchfab.market_stall",
+      "category": "prop",
+      "name": "Medieval Market Stall Asset 4/4",
+      "source": {
+        "provider": "sketchfab",
+        "url": "https://sketchfab.com/3d-models/medieval-market-stall-asset-44-cb20f7fb78f84347a1bb3b72403c9944",
+        "retrieved": "2026-12-15",
+        "author": "Uğur Yakışık"
+      },
+      "license": {
+        "id": "CC-BY",
+        "url": "http://creativecommons.org/licenses/by/4.0/",
+        "attribution": "\"Medieval Market Stall Asset 4/4\" door Uğur Yakışık (https://sketchfab.com/3d-models/medieval-market-stall-asset-44-cb20f7fb78f84347a1bb3b72403c9944), CC Attribution"
+      },
+      "files": {
+        "main": "models/props/market_stall.glb"
+      },
+      "tags": [
+        "model",
+        "sketchfab",
+        "market_stall"
+      ],
+      "cost": {
+        "triangles": 2772,
+        "drawCalls": 3,
+        "textureBytes": 450434,
+        "fileBytes": 511312
+      },
+      "dimensions": {
+        "width": 6.465,
+        "height": 2.6,
+        "depth": 6.053
+      },
+      "materials": [
+        "Props_04",
+        "BaseBody_04",
+        "Ground"
+      ],
+      "animations": []
+    },
+    {
+      "id": "sketchfab.nl_traffic_light",
+      "category": "prop",
+      "name": "Dutch Traffic Light",
+      "source": {
+        "provider": "sketchfab",
+        "url": "https://sketchfab.com/3d-models/dutch-traffic-light-51e10b3176ed4554bcc5ce306f8de3ee",
+        "retrieved": "2026-12-15",
+        "author": "tickinggears"
+      },
+      "license": {
+        "id": "CC-BY",
+        "url": "http://creativecommons.org/licenses/by/4.0/",
+        "attribution": "\"Dutch Traffic Light\" door tickinggears (https://sketchfab.com/3d-models/dutch-traffic-light-51e10b3176ed4554bcc5ce306f8de3ee), CC Attribution"
+      },
+      "files": {
+        "main": "models/props/nl_traffic_light.glb"
+      },
+      "tags": [
+        "model",
+        "sketchfab",
+        "nl_traffic_light"
+      ],
+      "cost": {
+        "triangles": 5770,
+        "drawCalls": 1,
+        "textureBytes": 0,
+        "fileBytes": 64152
+      },
+      "dimensions": {
+        "width": 0.854,
+        "height": 3.397,
+        "depth": 0.841
+      },
+      "materials": [
+        "lambert1"
+      ],
+      "animations": []
+    },
+    {
+      "id": "sketchfab.pallets",
+      "category": "prop",
+      "name": "Low Poly | Pallets",
+      "source": {
+        "provider": "sketchfab",
+        "url": "https://sketchfab.com/3d-models/low-poly-pallets-18fbfb830f294b44aa8dff530cc2ea12",
+        "retrieved": "2026-12-15",
+        "author": "Anna Denisova"
+      },
+      "license": {
+        "id": "CC-BY",
+        "url": "http://creativecommons.org/licenses/by/4.0/",
+        "attribution": "\"Low Poly | Pallets\" door Anna Denisova (https://sketchfab.com/3d-models/low-poly-pallets-18fbfb830f294b44aa8dff530cc2ea12), CC Attribution"
+      },
+      "files": {
+        "main": "models/props/pallets.glb"
+      },
+      "tags": [
+        "model",
+        "sketchfab",
+        "pallets"
+      ],
+      "cost": {
+        "triangles": 1824,
+        "drawCalls": 1,
+        "textureBytes": 45054,
+        "fileBytes": 91244
+      },
+      "dimensions": {
+        "width": 2.426,
+        "height": 0.962,
+        "depth": 3.715
+      },
+      "materials": [
+        "Pallet"
+      ],
+      "animations": []
+    },
+    {
+      "id": "sketchfab.pub_counter",
+      "category": "prop",
+      "name": "Pub counter",
+      "source": {
+        "provider": "sketchfab",
+        "url": "https://sketchfab.com/3d-models/pub-counter-e3fe5390541649a0bb4dee299e3b07e7",
+        "retrieved": "2026-12-15",
+        "author": "chris_models"
+      },
+      "license": {
+        "id": "CC-BY",
+        "url": "http://creativecommons.org/licenses/by/4.0/",
+        "attribution": "\"Pub counter\" door chris_models (https://sketchfab.com/3d-models/pub-counter-e3fe5390541649a0bb4dee299e3b07e7), CC Attribution"
+      },
+      "files": {
+        "main": "models/props/pub_counter.glb"
+      },
+      "tags": [
+        "model",
+        "sketchfab",
+        "pub_counter"
+      ],
+      "cost": {
+        "triangles": 6562,
+        "drawCalls": 5,
+        "textureBytes": 236220,
+        "fileBytes": 375784
+      },
+      "dimensions": {
+        "width": 4.308,
+        "height": 1.1,
+        "depth": 1.97
+      },
+      "materials": [
+        "re_ho_02",
+        "re_bar_end_L",
+        "re_bar_side",
+        "re_bar_center",
+        "re_ho_01"
+      ],
+      "animations": []
+    },
+    {
+      "id": "sketchfab.shopping_cart",
+      "category": "prop",
+      "name": "psx shopping cart",
+      "source": {
+        "provider": "sketchfab",
+        "url": "https://sketchfab.com/3d-models/psx-shopping-cart-96534b56f0d9487db08f00f1f9301fa1",
+        "retrieved": "2026-12-15",
+        "author": "Brainsick Games"
+      },
+      "license": {
+        "id": "CC-BY",
+        "url": "http://creativecommons.org/licenses/by/4.0/",
+        "attribution": "\"psx shopping cart\" door Brainsick Games (https://sketchfab.com/3d-models/psx-shopping-cart-96534b56f0d9487db08f00f1f9301fa1), CC Attribution"
+      },
+      "files": {
+        "main": "models/props/shopping_cart.glb"
+      },
+      "tags": [
+        "model",
+        "sketchfab",
+        "shopping_cart"
+      ],
+      "cost": {
+        "triangles": 38,
+        "drawCalls": 1,
+        "textureBytes": 4684,
+        "fileBytes": 8348
+      },
+      "dimensions": {
+        "width": 0.592,
+        "height": 1,
+        "depth": 1.124
+      },
+      "materials": [
+        "material_0"
       ],
       "animations": []
     }

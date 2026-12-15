@@ -5,17 +5,18 @@
  *   node tools/meshy/meshy.mjs rig <image3d-taskId> --height 1.78                                       → rigging-taskId
  *   node tools/meshy/meshy.mjs wait <image-to-3d|rigging> <taskId>                                      → wacht + toont resultaat
  *   node tools/meshy/meshy.mjs fetch        (haalt alle ruwe GLB's uit manifest.json naar tools/meshy/raw/)
+ *   node tools/meshy/meshy.mjs props        (tekst→3D: preview + refine met PBR-textuur voor props.json → tools/worldgen/meshy/<id>.glb)
  * Kosten: ±20 credits per model (+10 textuur), 5 per rig. Gebruik alleen met toestemming van de eigenaar van het account. */
 import fs from 'node:fs/promises';
 import path from 'node:path';
 import {fileURLToPath} from 'node:url';
 
 const DIR = path.dirname(fileURLToPath(import.meta.url));
-const BASE = 'https://api.meshy.ai/openapi/v1/';
+const BASE = 'https://api.meshy.ai/openapi/v1/', BASE2 = 'https://api.meshy.ai/openapi/v2/';
 const KEY = process.env.MESHY_API_KEY;
 if (!KEY) { console.error('MESHY_API_KEY ontbreekt'); process.exit(2); }
 const api = async (p, body) => {
-  const r = await fetch(BASE + p, {method: body ? 'POST' : 'GET', headers: {Authorization: 'Bearer ' + KEY, ...(body ? {'Content-Type': 'application/json'} : {})}, body: body && JSON.stringify(body)});
+  const r = await fetch((p.startsWith('text-to-3d') ? BASE2 : BASE) + p, {method: body ? 'POST' : 'GET', headers: {Authorization: 'Bearer ' + KEY, ...(body ? {'Content-Type': 'application/json'} : {})}, body: body && JSON.stringify(body)});
   const j = await r.json().catch(() => ({}));
   if (!r.ok) throw new Error(`${p}: ${r.status} ${j.message || ''}`);
   return j;
@@ -53,4 +54,19 @@ else if (cmd === 'fetch') {
     await dl(r.result.basic_animations.running_glb_url, run);
     console.log(name, 'ok');
   }
-} else console.log('gebruik: balance | image3d | rig | wait | fetch');
+} else if (cmd === 'props') {
+  // tekst→3D voor rekwisieten (fase F): taak-id's worden in props.json bijgehouden, zodat een herstart niets dubbel betaalt
+  const file = path.join(DIR, 'props.json'), man = JSON.parse(await fs.readFile(file, 'utf8'));
+  const save = () => fs.writeFile(file, JSON.stringify(man, null, 1) + '\n');
+  const only = a1 ? a1.split(',') : null;
+  await Promise.all(Object.entries(man.props).filter(([id]) => !only || only.includes(id)).map(async ([id, p]) => {
+    const out = path.join(DIR, '..', 'worldgen', 'meshy', id + '.glb');
+    if (await fs.stat(out).then(() => true, () => false)) return;
+    if (!p.preview) { p.preview = (await api('text-to-3d', {mode: 'preview', prompt: p.prompt, art_style: 'realistic', ai_model: 'latest', topology: 'triangle', target_polycount: p.polycount || 12000, should_remesh: true})).result; await save(); }
+    await wait('text-to-3d', p.preview);
+    if (!p.refine) { p.refine = (await api('text-to-3d', {mode: 'refine', preview_task_id: p.preview, enable_pbr: true, texture_prompt: p.texture || p.prompt})).result; await save(); }
+    const r = await wait('text-to-3d', p.refine);
+    await dl(r.model_urls.glb, out);
+    console.log(id, 'ok');
+  }));
+} else console.log('gebruik: balance | image3d | rig | wait | fetch | props');

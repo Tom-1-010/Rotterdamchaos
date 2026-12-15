@@ -40,6 +40,18 @@ await step('De Après Skihut is begaanbaar (Stadhuisplein)',async()=>{
   await page.keyboard.down('w');await advance(page,2600);await page.keyboard.up('w');await advance(page,300);
   const b=await page.evaluate(()=>window.__stats());
   assert.equal(b.interior,'De Après Skihut','speler staat op '+JSON.stringify(b.player));});
+await step('winkels begaanbaar (OSM-zaken in 3D BAG-panden) en Kubuswoningen als replica',async()=>{
+  const info=await page.evaluate(()=>window.__shops?.info());
+  if(!info?.count)return; // ontwikkelwereld/zonder echte stad
+  assert.ok(info.count>=30,'winkels: '+info.count);
+  const k=await page.evaluate(()=>window.__shops.kubus());
+  assert.ok(k.cubes>=38&&k.supers===2,'kubussen: '+JSON.stringify(k));
+  const o=await page.evaluate(()=>window.__shops.outside(undefined,3));
+  await page.evaluate(o=>window.__debugView({player:[o.x,o.z,o.yaw]}),o);await advance(page,600);
+  assert.equal((await page.evaluate(()=>window.__stats())).interior,null,'start buiten');
+  await page.keyboard.down('w');await advance(page,2600);await page.keyboard.up('w');await advance(page,300);
+  const b=await page.evaluate(()=>window.__stats());
+  assert.equal(b.interior,o.name,'speler staat op '+JSON.stringify(b.player));});
 await step('Politiebureau Doelwater en garage Meent begaanbaar',async()=>{
   const st=await page.evaluate(()=>window.__stats());
   if(!st.doelwater?.built)return;

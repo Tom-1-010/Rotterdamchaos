@@ -1,0 +1,65 @@
+{
+ "_doc": "Fase F: rekwisieten die nergens gratis te vinden waren (Poly Haven/ambientCG/Sketchfab doorzocht). Meshy text-to-3D preview + refine (PBR). Taak-id's worden door 'node tools/meshy/meshy.mjs props' ingevuld.",
+ "props": {
+  "doner_grill": {
+   "prompt": "vertical doner kebab rotisserie grill machine with a large roasted meat cone on a skewer, stainless steel back burner panel, snack bar equipment",
+   "polycount": 10000,
+   "preview": "01a279ae-76fe-7645-b480-a7c1d2bab76f",
+   "refine": "01a279af-1fa5-728d-b308-b88cd5619a6e"
+  },
+  "espresso_machine": {
+   "prompt": "professional two-group espresso coffee machine on a counter, polished chrome and black, cafe equipment",
+   "polycount": 8000,
+   "preview": "01a279ae-7709-7616-a67b-1e2ec219de6f",
+   "refine": "01a279af-2005-7626-942f-a7e5f1f0b787"
+  },
+  "bread_rack": {
+   "prompt": "bakery wall rack with wooden shelves full of bread loaves, baguettes and rolls in wicker baskets",
+   "polycount": 15000,
+   "preview": "01a279ae-7702-7289-91f0-3fa9a9cdb477",
+   "refine": "01a279af-d00b-746b-9258-b35266c4f275"
+  },
+  "clothes_rack": {
+   "prompt": "chrome clothing rail rack with hanging shirts, jackets and dresses on hangers, fashion store",
+   "polycount": 15000,
+   "preview": "01a279ae-7700-76e7-98b2-aba2ec66c194",
+   "refine": "01a279af-968a-73a1-a9bc-652be2a46823"
+  },
+  "pharmacy_shelf": {
+   "prompt": "drugstore shelving unit full of colorful boxes, shampoo bottles and cosmetics, white metal shelves",
+   "polycount": 15000,
+   "preview": "01a279ae-7716-7262-abfc-6eafbbac541b",
+   "refine": "01a279af-6fb6-763e-81a2-ec23c8e6801c"
+  },
+  "fruit_stand": {
+   "prompt": "supermarket fruit and vegetable display with wooden crates of apples, oranges, bananas, tomatoes and lettuce",
+   "polycount": 15000,
+   "preview": "01a279ae-76ff-7750-9d86-46e0e1efb854",
+   "refine": "01a279af-968b-75eb-afad-47d21381b19b"
+  },
+  "scooter": {
+   "prompt": "parked modern moped scooter, black, with yellow Dutch license plate, side stand down",
+   "polycount": 15000,
+   "preview": "01a279ae-7723-7203-a2e3-126f1562da6d",
+   "refine": "01a279af-229e-771e-a6d1-0611f6f56ad5"
+  },
+  "wheelie_bin": {
+   "prompt": "grey plastic wheelie bin with green lid and two wheels, Dutch municipal household waste container",
+   "polycount": 5000,
+   "preview": "01a279ae-7722-7189-a804-b272014e00f1",
+   "refine": "01a279ae-f95c-70b9-bd46-e853641fad47"
+  },
+  "underground_bin": {
+   "prompt": "dark grey steel column of an underground waste container with a round chute and lid on a square paved concrete platform",
+   "polycount": 5000,
+   "preview": "01a279ae-7711-746d-af12-219a0ecf01b8",
+   "refine": "01a279ae-f92d-77a7-8c74-a6ca262fc956"
+  },
+  "bar_taps": {
+   "prompt": "bar counter beer tap tower with three chrome draft beer taps and drip tray",
+   "polycount": 6000,
+   "preview": "01a279ae-771d-7718-979c-6d8034f3e5ab",
+   "refine": "01a279af-20a7-7387-9500-00c8cae627bd"
+  }
+ }
+}
